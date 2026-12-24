@@ -1,6 +1,6 @@
 ---
 title: Keep the map readable on long trips
-status: ready
+status: done
 owner: antigravity
 depends:
 ---
