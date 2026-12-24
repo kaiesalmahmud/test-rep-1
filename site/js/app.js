@@ -78,14 +78,20 @@ function usePosition() {
   const id = ++request;
   $('use-position').hidden = true;
   $('status').textContent = 'Finding your position…';
+  const explain = () => {
+    $('status').textContent = 'Your position is not available. In Google Maps, type a place instead of “Your location” as the start, then copy the link again.';
+    $('status').classList.add('error');
+  };
+  // Browsers leave this out on pages without a secure connection.
+  if (!navigator.geolocation) {
+    explain();
+    return;
+  }
   // A newer check wins over a slow or late answer.
   const unlessReplaced = (action) => (answer) => id === request && action(answer);
   navigator.geolocation.getCurrentPosition(
     unlessReplaced(({ coords }) => check(null, { lat: coords.latitude, lon: coords.longitude })),
-    unlessReplaced(() => {
-      $('status').textContent = 'Your position is not available. In Google Maps, type a place instead of “Your location” as the start, then copy the link again.';
-      $('status').classList.add('error');
-    }),
+    unlessReplaced(explain),
     { timeout: 15000, maximumAge: 300000 },
   );
 }

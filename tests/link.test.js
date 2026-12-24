@@ -74,4 +74,9 @@ test('starts from the given position only when the link has no start', () => {
     { name: 'Dallas, Texas', lat: 32.7766642, lon: -96.7969879 },
   ]);
   assert.deepEqual(parseDirectionsLink(copied, position), parseDirectionsLink(copied));
+
+  const planned = 'https://www.google.com/maps/dir/My+Location/Dallas/@31,-97,8z/data=!4m13!4m12!1m5!1m1!1s0x1:0x2!2m2!1d-97.74!2d30.26!1m5!1m1!1s0x3:0x4!2m2!1d-96.79!2d32.77';
+  const own = { name: 'Your location', lat: 30.26, lon: -97.74 };
+  assert.deepEqual(parseDirectionsLink(planned).stops[0], own);
+  assert.deepEqual(parseDirectionsLink(planned, position).stops[0], own);
 });

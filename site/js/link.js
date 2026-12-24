@@ -25,10 +25,12 @@ export function parseDirectionsLink(text, position) {
   const link = url.searchParams.has('destination') ? fromQuery(url.searchParams) : fromPath(url.pathname);
   const [start, ...others] = link.stops;
   if (others.length > 0 && others.every((stop) => stop.name) && isOwnLocation(start)) {
-    if (!position) {
+    // A position in the link itself is where the trip was planned from.
+    const from = start.lat === undefined ? position : { lat: start.lat, lon: start.lon };
+    if (!from) {
       throw new MissingStartError('This link starts from “Your location”, and Google does not say where that is. Use your current position, or type a start in Google Maps and copy the link again.');
     }
-    return { ...link, stops: [{ name: 'Your location', ...position }, ...others] };
+    return { ...link, stops: [{ name: 'Your location', ...from }, ...others] };
   }
   if (link.stops.length < 2 || link.stops.some((stop) => !stop.name)) {
     throw new LinkError('The link has no fixed start or destination. In Google Maps, type a place instead of “Your location”, then copy the link again.');
