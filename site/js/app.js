@@ -19,7 +19,10 @@ $('trip').addEventListener('submit', (event) => {
   check();
 });
 $('leave-later').addEventListener('click', () => {
-  $('departure').value = toInput(new Date(trip.better.departure * 1000));
+  const later = toInput(new Date(trip.better.departure * 1000));
+  // The suggestion has a forecast, so the form must accept it too.
+  if (later > $('departure').max) $('departure').max = later;
+  $('departure').value = later;
   check();
 });
 
@@ -48,17 +51,17 @@ async function check() {
     const stops = await locateStops(link.stops);
     const route = await getRoute(stops);
     say('Getting the forecast…');
-    const { forecasts, better } = await getForecasts(samplePoints(route.points, route.duration), departure);
+    const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
     say(link.mode === 'driving' ? '' : `The link is for ${link.mode}, but only driving is supported, so this shows the drive.`);
-    trip = { stops, route, forecasts, better };
+    trip = { stops, route, forecasts, better, hoursCompared };
     show(trip);
   } catch (error) {
     say(error instanceof TypeError ? 'Could not reach the map or weather service. Check your connection and try again.' : error.message, true);
   }
 }
 
-function show({ stops, route, forecasts, better }) {
+function show({ stops, route, forecasts, better, hoursCompared }) {
   const units = $('units').value === 'imperial' ? imperial : metric;
   $('result').hidden = false;
   $('places').textContent = stops.map((stop) => stop.name).join(' → ');
@@ -66,22 +69,31 @@ function show({ stops, route, forecasts, better }) {
   const worst = worstOf(forecasts);
   $('verdict').textContent = worst.level === 0
     ? 'No rough weather expected along the way.'
-    : `${RISK[worst.level]}: ${worst.label.toLowerCase()}${worst.gusts >= 60 ? `, gusts to ${units.speed(worst.gusts)}` : ''} around ${formatTime(worst)}, ${units.distance(worst.distance)} in.`;
+    : `${RISK[worst.level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in.`;
   $('verdict').dataset.level = worst.level;
+  $('advice').textContent = advise(worst, better, hoursCompared, units);
   $('leave-later').hidden = !better;
-  if (better) {
-    const then = worstOf(better.forecasts);
-    $('advice').textContent = `Leaving ${better.hours} h later looks better${then.level ? `, with ${then.label.toLowerCase()} at worst` : ', with no rough weather'}.`;
-    $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
-  } else {
-    $('advice').textContent = 'Waiting up to 12 hours would not improve the weather.';
-  }
+  if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
   $('timeline').replaceChildren(...forecasts.map((point) => row(point, units)));
   draw(route.points, forecasts, units);
 }
 
 function worstOf(forecasts) {
   return forecasts.reduce((a, b) => (b.level > a.level ? b : a));
+}
+
+function nameRisk({ label, gusts }, units) {
+  return label.toLowerCase() + (gusts >= 60 ? `, gusts to ${units.speed(gusts)}` : '');
+}
+
+function advise(worst, better, hoursCompared, units) {
+  if (better) {
+    const then = worstOf(better.forecasts);
+    return `Leaving ${better.hours} h later looks better, with ${then.level ? `${nameRisk(then, units)} at worst` : 'no rough weather'}.`;
+  }
+  if (worst.level === 0) return 'This is a good time to leave.';
+  if (hoursCompared === 0) return 'There is no forecast yet for leaving later.';
+  return `Waiting up to ${hoursCompared} h would not improve the weather.`;
 }
 
 function row(point, units) {

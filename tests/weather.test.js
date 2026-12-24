@@ -28,11 +28,17 @@ test('uses the hour the driver reaches each point', async () => {
   assert.equal(end.temperature, 2);
   assert.equal(end.arrival, 1.6 * hour);
   assert.equal(url.searchParams.get('latitude'), '1.0000,2.0000');
+  // The whole forecast in local days, so no later departure or time zone is cut off.
+  assert.equal(url.searchParams.get('timezone'), 'auto');
+  assert.equal(url.searchParams.get('past_days'), '1');
+  assert.equal(url.searchParams.get('forecast_days'), '16');
 });
 
 test('explains a date without a forecast', async () => {
-  const fetchFn = async () => ({ ok: false, status: 400 });
-  await assert.rejects(getForecasts([{ lat: 1, lon: 1, time: 0 }], 0, fetchFn), /earlier departure/);
+  const fetchFn = async () => ({ ok: true, status: 200, json: async () => place([0, 0, null]) });
+  for (const departure of [2 * hour, 5 * hour]) {
+    await assert.rejects(getForecasts([{ lat: 1, lon: 1, time: 0 }], departure, fetchFn), /earlier departure/);
+  }
 });
 
 // One stop at the start and one an hour later, sharing the same weather.
@@ -71,18 +77,8 @@ test('looks no further than 12 hours, or the end of the forecast', async () => {
   // The clear hour at the end cannot count, since the trip outlasts it.
   assert.equal((await forecast([61, 61, 61, 0])).better.hours, 2);
   assert.equal((await forecast([61, 61, 61, 0, null, null])).better.hours, 2);
-});
-
-test('does not ask for dates past the end of the forecast', async () => {
-  const now = Date.now() / 1000;
-  let url;
-  const fetchFn = async (asked) => {
-    url = new URL(asked);
-    return { ok: false, status: 400 };
-  };
-  await assert.rejects(getForecasts(trip, now + 14.9 * 24 * hour, fetchFn));
-  const last = new Date((now + 15 * 24 * hour) * 1000).toISOString().slice(0, 10);
-  assert.equal(url.searchParams.get('end_date'), last);
+  assert.equal((await forecast([61, 61, 61, 61])).hoursCompared, 2);
+  assert.equal((await forecast(Array(20).fill(61))).hoursCompared, 12);
 });
 
 test('rates conditions by how much they matter to a driver', () => {

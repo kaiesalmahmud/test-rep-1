@@ -2,33 +2,26 @@
 // for a better time to leave.
 
 const HOUR = 3600;
-const DAY = 24 * HOUR;
 const MAX_WAIT_HOURS = 12;
-// The forecast covers today and the 15 days after it.
-const LAST_DAY = 15;
 export const FORECAST_DAYS = 14;
 
 export async function getForecasts(samples, departure, fetchFn = fetch) {
-  const arrival = departure + samples.at(-1).time;
-  // Dates are local to each place, so ask for a day extra on both sides, plus
-  // the time covered by leaving later.
-  const date = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
   const query = new URLSearchParams({
     latitude: samples.map((sample) => sample.lat.toFixed(4)).join(),
     longitude: samples.map((sample) => sample.lon.toFixed(4)).join(),
     hourly: 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m',
     timeformat: 'unixtime',
     timezone: 'auto',
-    start_date: date(departure - DAY),
-    end_date: date(Math.min(arrival + MAX_WAIT_HOURS * HOUR + DAY, Math.max(arrival, Date.now() / 1000 + LAST_DAY * DAY))),
+    // Everything there is, since days are counted in each place's own time.
+    past_days: 1,
+    forecast_days: 16,
   });
   const response = await fetchFn(`https://api.open-meteo.com/v1/forecast?${query}`);
-  if (response.status === 400) throw new Error(TOO_FAR);
   if (!response.ok) throw new Error('The weather service is not answering. Try again in a minute.');
   const places = [await response.json()].flat();
   const forecasts = forecastsAt(samples, places, departure);
-  if (!forecasts) throw new Error(TOO_FAR);
-  return { forecasts, better: betterDeparture(samples, places, departure, forecasts) };
+  if (!forecasts) throw new Error('There is no forecast that far ahead. Pick an earlier departure.');
+  return { forecasts, ...compareLater(samples, places, departure, forecasts) };
 }
 
 // The forecast along the way for one departure, or null where it runs out.
@@ -40,16 +33,20 @@ function forecastsAt(samples, places, departure) {
   return forecasts.every((point) => point.known) ? forecasts : null;
 }
 
-// The earliest later departure with the least risk, or null if none beats now.
-function betterDeparture(samples, places, departure, forecasts) {
-  let best = { forecasts, risk: totalRisk(forecasts) };
+// Finds the earliest later departure with the least risk. `better` is null if
+// none beats now, and `hoursCompared` is how far ahead the forecast allowed.
+function compareLater(samples, places, departure, forecasts) {
+  let best = { risk: totalRisk(forecasts) };
+  let hoursCompared = 0;
   for (let hours = 1; hours <= MAX_WAIT_HOURS; hours++) {
     const later = forecastsAt(samples, places, departure + hours * HOUR);
-    if (later && totalRisk(later) < best.risk) {
+    if (!later) break;
+    hoursCompared = hours;
+    if (totalRisk(later) < best.risk) {
       best = { hours, departure: departure + hours * HOUR, forecasts: later, risk: totalRisk(later) };
     }
   }
-  return best.hours ? best : null;
+  return { better: best.hours ? best : null, hoursCompared };
 }
 
 // One hazardous point outweighs any number that only need care.
@@ -73,8 +70,6 @@ function pickHour({ hourly, utc_offset_seconds: offset }, arrival) {
   };
   return { ...weather, ...describe(weather.code), level: riskLevel(weather) };
 }
-
-const TOO_FAR = 'There is no forecast that far ahead. Pick an earlier departure.';
 
 const CONDITIONS = [
   [[0], '☀️', 'Clear'], [[1], '🌤️', 'Mostly clear'], [[2], '⛅', 'Partly cloudy'], [[3], '☁️', 'Cloudy'],
