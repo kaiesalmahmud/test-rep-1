@@ -1,0 +1,56 @@
+# Claude on GitHub: reviews every pull request, and answers @claude in comments.
+# Off until the repository variable CLAUDE_ENABLED is "true". It also needs the
+# Claude GitHub App and the CLAUDE_CODE_OAUTH_TOKEN secret (docs/PIPELINE.md).
+name: Claude
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+jobs:
+  review:
+    # Pull requests from forks get no secrets, so they are skipped.
+    if: >-
+      vars.CLAUDE_ENABLED == 'true' && github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Review pull request ${{ github.event.pull_request.number }} in ${{ github.repository }}.
+            Follow .agents/skills/review-branch/SKILL.md. Read the diff with
+            "gh pr diff" and post one comment on the pull request with
+            "gh pr comment", ending with the verdict line.
+          claude_args: |
+            --allowedTools "Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
+
+  mention:
+    if: >-
+      vars.CLAUDE_ENABLED == 'true' && github.event_name != 'pull_request' &&
+      contains(github.event.comment.body, '@claude')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

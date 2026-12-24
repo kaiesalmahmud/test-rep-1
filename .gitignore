@@ -1,0 +1,18 @@
+# Secrets never go in the repository (it is public)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Personal tool settings
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+
+# Common build output
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/

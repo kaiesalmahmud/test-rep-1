@@ -1,0 +1,27 @@
+# Project
+
+- **Goal:** paste a Google Maps directions link and see the weather along the
+  drive, at the time you would reach each part of it.
+- **Must have:** reads full Google Maps directions links, shows the route on a map
+  with the forecast along it, lets you choose when you leave, works on a phone,
+  and is online at GitHub Pages.
+- **Not doing:** a server, accounts, paid services or API keys. Everything runs in
+  the browser.
+- **Stack:** plain HTML, CSS and JavaScript modules in `site/`, with no build step.
+  Leaflet draws the map. Tests use Node's own test runner (`node --test`).
+- **Quality bar:** correct times and places first, then clear messages when
+  something cannot be done, then speed.
+
+## Services
+
+All are free, need no key, and answer calls from a web page.
+
+| Service | Used for | Limits to respect |
+| --- | --- | --- |
+| [Open-Meteo](https://open-meteo.com/en/terms) | Forecast | Non-commercial, under 10,000 calls a day |
+| [OSRM demo server](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) | Driving route | Light use, credit shown |
+| [Photon](https://photon.komoot.io/) | Finding places without coordinates | Fair use |
+| [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) | Map picture | Credit shown |
+
+Short `maps.app.goo.gl` links cannot be read, because Google does not let a web
+page follow them.

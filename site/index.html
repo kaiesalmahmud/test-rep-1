@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Route Weather</title>
+  <meta name="description" content="Paste a Google Maps directions link and see the weather along the drive.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌦️</text></svg>">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Route Weather</h1>
+    <p>The forecast for each stretch of the drive, at the time you get there.</p>
+  </header>
+  <main>
+    <form id="trip">
+      <label class="wide">Google Maps directions link
+        <input id="link" type="text" inputmode="url" autocomplete="off" required placeholder="https://www.google.com/maps/dir/…">
+      </label>
+      <label>Leaving
+        <input id="departure" type="datetime-local" required>
+      </label>
+      <label>Units
+        <select id="units"><option value="imperial">°F, miles</option><option value="metric">°C, km</option></select>
+      </label>
+      <button>Show weather</button>
+    </form>
+    <p id="status" role="status"></p>
+    <section id="result" hidden>
+      <h2 id="places"></h2>
+      <p id="totals"></p>
+      <p id="verdict"></p>
+      <div id="map"></div>
+      <ol id="timeline"></ol>
+      <p class="note">Times are local to each place and leave out stops and traffic. The road taken can differ from the one Google picked.</p>
+    </section>
+  </main>
+  <footer>
+    <p>The places in your link are sent to the services that answer: routes by <a href="https://project-osrm.org/">OSRM</a>, place search by <a href="https://photon.komoot.io/">Photon</a>, weather by <a href="https://open-meteo.com/">Open-Meteo</a>. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Nothing is stored here.</p>
+  </footer>
+</body>
+</html>
