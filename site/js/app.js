@@ -23,7 +23,7 @@ $('leave-later').addEventListener('click', () => {
   // The suggestion has a forecast, so the form must accept it too.
   if (later > $('departure').max) $('departure').max = later;
   $('departure').value = later;
-  check();
+  check(trip);
 });
 
 // The departure field holds the viewer's own clock time.
@@ -35,7 +35,8 @@ function setUpDeparture() {
 }
 setUpDeparture();
 
-async function check() {
+// Checks the link in the form, or a route that was already found.
+async function check(found) {
   const id = ++request;
   const say = (text, isError = false) => {
     if (id !== request) return;
@@ -45,20 +46,26 @@ async function check() {
   $('result').hidden = true;
   trip = null;
   try {
-    const link = parseDirectionsLink($('link').value);
-    const departure = Math.max(new Date($('departure').value) / 1000, Date.now() / 1000 - 3600);
-    say('Finding the route…');
-    const stops = await locateStops(link.stops);
-    const route = await getRoute(stops);
+    // Whole minutes, like the field, so a suggested time is checked unchanged.
+    const anHourAgo = Math.floor(Date.now() / 60000) * 60 - 3600;
+    const departure = Math.max(new Date($('departure').value) / 1000, anHourAgo);
+    const { stops, route, mode } = found ?? await findRoute(say);
     say('Getting the forecast…');
     const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
-    say(link.mode === 'driving' ? '' : `The link is for ${link.mode}, but only driving is supported, so this shows the drive.`);
-    trip = { stops, route, forecasts, better, hoursCompared };
+    say(mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`);
+    trip = { stops, route, mode, forecasts, better, hoursCompared };
     show(trip);
   } catch (error) {
     say(error instanceof TypeError ? 'Could not reach the map or weather service. Check your connection and try again.' : error.message, true);
   }
+}
+
+async function findRoute(say) {
+  const { stops: named, mode } = parseDirectionsLink($('link').value);
+  say('Finding the route…');
+  const stops = await locateStops(named);
+  return { stops, route: await getRoute(stops), mode };
 }
 
 function show({ stops, route, forecasts, better, hoursCompared }) {
