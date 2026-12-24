@@ -1,6 +1,6 @@
 ---
 title: Accept links that start from Your location
-status: proposed
+status: ready
 owner: claude
 depends:
 ---
