@@ -4,7 +4,11 @@ const MODES = ['driving', 'bicycling', 'walking', 'transit'];
 
 export class LinkError extends Error {}
 
-export function parseDirectionsLink(text) {
+// Only the start is missing, so the viewer's own position can stand in for it.
+export class MissingStartError extends LinkError {}
+
+// `position` is where to start if the link starts from “Your location”.
+export function parseDirectionsLink(text, position) {
   let url;
   try {
     // Shared text often has words around the link.
@@ -19,7 +23,16 @@ export function parseDirectionsLink(text) {
     throw new LinkError('That is not a Google Maps directions link. It should start with https://www.google.com/maps/dir/');
   }
   const link = url.searchParams.has('destination') ? fromQuery(url.searchParams) : fromPath(url.pathname);
-  if (link.stops.length < 2 || link.stops.some((stop) => !stop.name)) {
+  const [start, ...others] = link.stops;
+  if (others.length > 0 && !others.some(isMissing) && isOwnLocation(start)) {
+    // A position in the link itself is where the trip was planned from.
+    const from = start.lat === undefined ? position : { lat: start.lat, lon: start.lon };
+    if (!from) {
+      throw new MissingStartError('This link starts from “Your location”, and Google does not say where that is. Use your current position, or type a start in Google Maps and copy the link again.');
+    }
+    return { ...link, stops: [{ name: 'Your location', ...from }, ...others] };
+  }
+  if (link.stops.length < 2 || link.stops.some(isMissing)) {
     throw new LinkError('The link has no fixed start or destination. In Google Maps, type a place instead of “Your location”, then copy the link again.');
   }
   return link;
@@ -60,6 +73,15 @@ function decode(part) {
   } catch {
     return part;
   }
+}
+
+function isOwnLocation({ name }) {
+  return !name || /^(my|your|current) location$/i.test(name);
+}
+
+// “Your location” is only a place if the link also has its position.
+function isMissing(stop) {
+  return stop.lat === undefined && isOwnLocation(stop);
 }
 
 function toStop(name) {

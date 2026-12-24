@@ -44,7 +44,7 @@ h2 { margin: 1.5rem 0 0; font-size: 1.25rem; line-height: 1.3; overflow-wrap: an
 #verdict[data-level="1"] { color: var(--care); }
 #verdict[data-level="2"] { color: var(--hazard); }
 #advice { margin: 0 0 .75rem; }
-#leave-later { width: auto; margin-bottom: 1rem; padding-inline: 1.25rem; }
+#leave-later, #use-position { width: auto; margin-bottom: 1rem; padding-inline: 1.25rem; }
 #map { height: 22rem; border-radius: .75rem; border: 1px solid var(--line); isolation: isolate; }
 .pin { display: grid; place-items: center; font-size: 1.125rem; background: #fff; border: 1px solid #8a958e; border-radius: 50%; }
 #timeline { list-style: none; margin: 1rem 0; padding: 0; }

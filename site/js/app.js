@@ -1,4 +1,4 @@
-import { parseDirectionsLink } from './link.js';
+import { parseDirectionsLink, MissingStartError } from './link.js';
 import { locateStops, getRoute, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
 import { visibleMarkers, MARKER_SIZE } from './markers.js';
@@ -29,6 +29,8 @@ $('leave-later').addEventListener('click', () => {
   check(trip);
 });
 
+$('use-position').addEventListener('click', usePosition);
+
 // The departure field holds the viewer's own clock time.
 const toInput = (date) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
@@ -38,8 +40,9 @@ function setUpDeparture() {
 }
 setUpDeparture();
 
-// Checks the link in the form, or a route that was already found.
-async function check(found) {
+// Checks the link in the form, or a route that was already found. `position` is
+// the viewer's own, for a link that starts from “Your location”.
+async function check(found, position) {
   const id = ++request;
   const say = (text, isError = false) => {
     if (id !== request) return;
@@ -47,12 +50,13 @@ async function check(found) {
     $('status').classList.toggle('error', isError);
   };
   $('result').hidden = true;
+  $('use-position').hidden = true;
   trip = null;
   try {
     // Whole minutes, like the field, so a suggested time is checked unchanged.
     const anHourAgo = Math.floor(Date.now() / 60000) * 60 - 3600;
     const departure = Math.max(new Date($('departure').value) / 1000, anHourAgo);
-    const { stops, route, mode } = found ?? await findRoute(say);
+    const { stops, route, mode } = found ?? await findRoute(say, position);
     say('Getting the forecast…');
     const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
@@ -60,12 +64,40 @@ async function check(found) {
     trip = { stops, route, mode, forecasts, better, hoursCompared };
     show(trip);
   } catch (error) {
+    if (error instanceof MissingStartError) {
+      say(error.message);
+      $('use-position').hidden = false;
+      return;
+    }
     say(error instanceof TypeError ? 'Could not reach the map or weather service. Check your connection and try again.' : error.message, true);
   }
 }
 
-async function findRoute(say) {
-  const { stops: named, mode } = parseDirectionsLink($('link').value);
+// The browser asks for permission here, so only a click may lead to it.
+function usePosition() {
+  const id = ++request;
+  $('use-position').hidden = true;
+  $('status').textContent = 'Finding your position…';
+  const explain = () => {
+    $('status').textContent = 'Your position is not available. In Google Maps, type a place instead of “Your location” as the start, then copy the link again.';
+    $('status').classList.add('error');
+  };
+  // Browsers leave this out on pages without a secure connection.
+  if (!navigator.geolocation) {
+    explain();
+    return;
+  }
+  // A newer check wins over a slow or late answer.
+  const unlessReplaced = (action) => (answer) => id === request && action(answer);
+  navigator.geolocation.getCurrentPosition(
+    unlessReplaced(({ coords }) => check(null, { lat: coords.latitude, lon: coords.longitude })),
+    unlessReplaced(explain),
+    { timeout: 15000, maximumAge: 300000 },
+  );
+}
+
+async function findRoute(say, position) {
+  const { stops: named, mode } = parseDirectionsLink($('link').value, position);
   say('Finding the route…');
   const stops = await locateStops(named);
   return { stops, route: await getRoute(stops), mode };
