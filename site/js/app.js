@@ -12,21 +12,31 @@ let layer;
 let trip;
 let request = 0;
 
-setUpDeparture();
 $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => trip && show(trip));
 $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
   check();
 });
+$('leave-later').addEventListener('click', () => {
+  const later = toInput(new Date(trip.better.departure * 1000));
+  // The suggestion has a forecast, so the form must accept it too.
+  if (later > $('departure').max) $('departure').max = later;
+  $('departure').value = later;
+  check(trip);
+});
+
+// The departure field holds the viewer's own clock time.
+const toInput = (date) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 function setUpDeparture() {
-  const local = (date) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  $('departure').value = local(new Date());
-  $('departure').max = local(new Date(Date.now() + FORECAST_DAYS * 86400000));
+  $('departure').value = toInput(new Date());
+  $('departure').max = toInput(new Date(Date.now() + FORECAST_DAYS * 86400000));
 }
+setUpDeparture();
 
-async function check() {
+// Checks the link in the form, or a route that was already found.
+async function check(found) {
   const id = ++request;
   const say = (text, isError = false) => {
     if (id !== request) return;
@@ -36,34 +46,61 @@ async function check() {
   $('result').hidden = true;
   trip = null;
   try {
-    const link = parseDirectionsLink($('link').value);
-    const departure = Math.max(new Date($('departure').value) / 1000, Date.now() / 1000 - 3600);
-    say('Finding the route…');
-    const stops = await locateStops(link.stops);
-    const route = await getRoute(stops);
+    // Whole minutes, like the field, so a suggested time is checked unchanged.
+    const anHourAgo = Math.floor(Date.now() / 60000) * 60 - 3600;
+    const departure = Math.max(new Date($('departure').value) / 1000, anHourAgo);
+    const { stops, route, mode } = found ?? await findRoute(say);
     say('Getting the forecast…');
-    const forecasts = await getForecasts(samplePoints(route.points, route.duration), departure);
+    const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
-    say(link.mode === 'driving' ? '' : `The link is for ${link.mode}, but only driving is supported, so this shows the drive.`);
-    trip = { stops, route, forecasts };
+    say(mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`);
+    trip = { stops, route, mode, forecasts, better, hoursCompared };
     show(trip);
   } catch (error) {
     say(error instanceof TypeError ? 'Could not reach the map or weather service. Check your connection and try again.' : error.message, true);
   }
 }
 
-function show({ stops, route, forecasts }) {
+async function findRoute(say) {
+  const { stops: named, mode } = parseDirectionsLink($('link').value);
+  say('Finding the route…');
+  const stops = await locateStops(named);
+  return { stops, route: await getRoute(stops), mode };
+}
+
+function show({ stops, route, forecasts, better, hoursCompared }) {
   const units = $('units').value === 'imperial' ? imperial : metric;
   $('result').hidden = false;
   $('places').textContent = stops.map((stop) => stop.name).join(' → ');
   $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving`;
-  const worst = forecasts.reduce((a, b) => (b.level > a.level ? b : a));
+  const worst = worstOf(forecasts);
   $('verdict').textContent = worst.level === 0
     ? 'No rough weather expected along the way.'
-    : `${RISK[worst.level]}: ${worst.label.toLowerCase()}${worst.gusts >= 60 ? `, gusts to ${units.speed(worst.gusts)}` : ''} around ${formatTime(worst)}, ${units.distance(worst.distance)} in.`;
+    : `${RISK[worst.level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in.`;
   $('verdict').dataset.level = worst.level;
+  $('advice').textContent = advise(worst, better, hoursCompared, units);
+  $('leave-later').hidden = !better;
+  if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
   $('timeline').replaceChildren(...forecasts.map((point) => row(point, units)));
   draw(route.points, forecasts, units);
+}
+
+function worstOf(forecasts) {
+  return forecasts.reduce((a, b) => (b.level > a.level ? b : a));
+}
+
+function nameRisk({ label, gusts }, units) {
+  return label.toLowerCase() + (gusts >= 60 ? `, gusts to ${units.speed(gusts)}` : '');
+}
+
+function advise(worst, better, hoursCompared, units) {
+  if (better) {
+    const then = worstOf(better.forecasts);
+    return `Leaving ${better.hours} h later looks better, with ${then.level ? `${nameRisk(then, units)} at worst` : 'no rough weather'}.`;
+  }
+  if (worst.level === 0) return 'This is a good time to leave.';
+  if (hoursCompared === 0) return 'There is no forecast yet for leaving later.';
+  return `Waiting up to ${hoursCompared} h would not improve the weather.`;
 }
 
 function row(point, units) {

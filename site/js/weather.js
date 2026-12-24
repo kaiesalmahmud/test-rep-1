@@ -1,26 +1,57 @@
-// Gets the forecast for each point at the time the driver reaches it.
+// Gets the forecast for each point at the time the driver reaches it, and looks
+// for a better time to leave.
 
-const DAY = 86400;
+const HOUR = 3600;
+const MAX_WAIT_HOURS = 12;
 export const FORECAST_DAYS = 14;
 
 export async function getForecasts(samples, departure, fetchFn = fetch) {
-  const arrivals = samples.map((sample) => departure + sample.time);
-  // Dates are local to each place, so ask for a day extra on both sides.
-  const date = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
   const query = new URLSearchParams({
     latitude: samples.map((sample) => sample.lat.toFixed(4)).join(),
     longitude: samples.map((sample) => sample.lon.toFixed(4)).join(),
     hourly: 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m',
     timeformat: 'unixtime',
     timezone: 'auto',
-    start_date: date(arrivals[0] - DAY),
-    end_date: date(arrivals.at(-1) + DAY),
+    // Everything there is, since days are counted in each place's own time.
+    past_days: 1,
+    forecast_days: 16,
   });
   const response = await fetchFn(`https://api.open-meteo.com/v1/forecast?${query}`);
-  if (response.status === 400) throw new Error('There is no forecast that far ahead. Pick an earlier departure.');
   if (!response.ok) throw new Error('The weather service is not answering. Try again in a minute.');
   const places = [await response.json()].flat();
-  return samples.map((sample, i) => ({ ...sample, arrival: arrivals[i], ...pickHour(places[i], arrivals[i]) }));
+  const forecasts = forecastsAt(samples, places, departure);
+  if (!forecasts) throw new Error('There is no forecast that far ahead. Pick an earlier departure.');
+  return { forecasts, ...compareLater(samples, places, departure, forecasts) };
+}
+
+// The forecast along the way for one departure, or null where it runs out.
+function forecastsAt(samples, places, departure) {
+  const forecasts = samples.map((sample, i) => {
+    const arrival = departure + sample.time;
+    return { ...sample, arrival, ...pickHour(places[i], arrival) };
+  });
+  return forecasts.every((point) => point.known) ? forecasts : null;
+}
+
+// Finds the earliest later departure with the least risk. `better` is null if
+// none beats now, and `hoursCompared` is how far ahead the forecast allowed.
+function compareLater(samples, places, departure, forecasts) {
+  let best = { risk: totalRisk(forecasts) };
+  let hoursCompared = 0;
+  for (let hours = 1; hours <= MAX_WAIT_HOURS; hours++) {
+    const later = forecastsAt(samples, places, departure + hours * HOUR);
+    if (!later) break;
+    hoursCompared = hours;
+    if (totalRisk(later) < best.risk) {
+      best = { hours, departure: departure + hours * HOUR, forecasts: later, risk: totalRisk(later) };
+    }
+  }
+  return { better: best.hours ? best : null, hoursCompared };
+}
+
+// One hazardous point outweighs any number that only need care.
+function totalRisk(forecasts) {
+  return forecasts.reduce((total, { level }) => total + [0, 1, 1000][level], 0);
 }
 
 function pickHour({ hourly, utc_offset_seconds: offset }, arrival) {
@@ -30,6 +61,7 @@ function pickHour({ hourly, utc_offset_seconds: offset }, arrival) {
   });
   const weather = {
     offset,
+    known: hourly.weather_code[best] !== null && Math.abs(hourly.time[best] - arrival) <= HOUR / 2,
     code: hourly.weather_code[best],
     temperature: hourly.temperature_2m[best],
     rainChance: hourly.precipitation_probability[best],
