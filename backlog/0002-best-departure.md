@@ -1,6 +1,6 @@
 ---
 title: Suggest a better time to leave
-status: proposed
+status: ready
 owner: claude
 depends:
 ---
