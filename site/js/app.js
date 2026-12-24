@@ -1,6 +1,7 @@
 import { parseDirectionsLink } from './link.js';
 import { locateStops, getRoute, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
+import { visibleMarkers, MARKER_SIZE } from './markers.js';
 
 const $ = (id) => document.getElementById(id);
 const RISK = ['Fine', 'Take care', 'Hazardous'];
@@ -9,6 +10,8 @@ const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: 
 
 let map;
 let layer;
+let markerLayer;
+let markers = [];
 let trip;
 let request = 0;
 
@@ -130,25 +133,46 @@ function draw(points, forecasts, units) {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
     layer = L.featureGroup().addTo(map);
+    markerLayer = L.layerGroup().addTo(map);
+    map.on('zoomend', updateMarkers);
   }
   map.invalidateSize();
   layer.clearLayers();
+  markerLayer.clearLayers();
   const colors = ['--fine', '--care', '--hazard'].map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim());
   for (let i = 0; i < forecasts.length - 1; i++) {
     const [from, to] = [forecasts[i], forecasts[i + 1]];
     const line = points.filter((point) => point.time >= from.time && point.time <= to.time).map((point) => [point.lat, point.lon]);
     L.polyline(line, { color: colors[Math.max(from.level, to.level)], weight: 6 }).addTo(layer);
   }
-  for (const point of forecasts) {
+  markers = forecasts.map((point) => {
     const name = `${formatTime(point)}: ${point.label}, ${units.temperature(point.temperature)}`;
-    L.marker([point.lat, point.lon], {
+    const marker = L.marker([point.lat, point.lon], {
       title: name,
       alt: name,
       zIndexOffset: point.level * 1000,
-      icon: L.divIcon({ className: 'pin', html: point.icon, iconSize: [32, 32] }),
-    }).bindPopup(name).addTo(layer);
-  }
-  map.fitBounds(layer.getBounds(), { padding: [24, 24] });
+      icon: L.divIcon({ className: 'pin', html: point.icon, iconSize: [MARKER_SIZE, MARKER_SIZE] }),
+    }).bindPopup(name);
+    return { point, marker };
+  });
+  const bounds = layer.getBounds();
+  for (const point of forecasts) bounds.extend([point.lat, point.lon]);
+  map.fitBounds(bounds, { padding: [24, 24] });
+  updateMarkers();
+}
+
+function updateMarkers() {
+  if (!map || !markers.length || map.getZoom() === undefined) return;
+  const zoom = map.getZoom();
+  const keep = visibleMarkers(
+    markers.map((item) => item.point),
+    (point) => map.project([point.lat, point.lon], zoom),
+  );
+  markers.forEach(({ marker }, i) => {
+    const shown = markerLayer.hasLayer(marker);
+    if (keep.has(i) && !shown) markerLayer.addLayer(marker);
+    else if (!keep.has(i) && shown) markerLayer.removeLayer(marker);
+  });
 }
 
 function formatTime({ arrival, offset }) {

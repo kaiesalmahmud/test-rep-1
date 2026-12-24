@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { visibleMarkers, MARKER_SIZE, MIN_MARKER_GAP } from '../site/js/markers.js';
+
+// Standard Web Mercator projection matching Leaflet's EPSG:3857 map.project.
+function project({ lat, lon }, zoom) {
+  const scale = 256 * 2 ** zoom;
+  const sinLat = Math.sin((lat * Math.PI) / 180);
+  const x = ((lon + 180) / 360) * scale;
+  const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
+  return { x, y };
+}
+
+// 24 evenly spaced points from Seattle to Minneapolis. On a 375px-wide screen
+// (293px usable after page and fitBounds padding), the first zoom level is 3.
+function seattleToMinneapolis(levels = {}) {
+  return Array.from({ length: 24 }, (_, i) => {
+    const t = i / 23;
+    return {
+      lat: 47.6062 + (44.9778 - 47.6062) * t,
+      lon: -122.3321 + (-93.2650 - -122.3321) * t,
+      level: levels[i] ?? 0,
+    };
+  });
+}
+
+test('keeps markers from overlapping for Seattle to Minneapolis at the first zoom level', () => {
+  const points = seattleToMinneapolis();
+  const keep = visibleMarkers(points, (point) => project(point, 3));
+  assert.ok(keep.size >= 2 && keep.size < points.length);
+  assert.ok(keep.has(0) && keep.has(points.length - 1));
+
+  const kept = [...keep];
+  for (let i = 0; i < kept.length; i++) {
+    for (let j = i + 1; j < kept.length; j++) {
+      const a = project(points[kept[i]], 3);
+      const b = project(points[kept[j]], 3);
+      assert.ok(
+        Math.abs(a.x - b.x) >= MARKER_SIZE || Math.abs(a.y - b.y) >= MARKER_SIZE,
+        `markers ${kept[i]} and ${kept[j]} overlap`,
+      );
+    }
+  }
+});
+
+test('brings hidden markers back when zooming in', () => {
+  const points = seattleToMinneapolis();
+  const counts = [3, 4, 5, 6].map((zoom) => visibleMarkers(points, (point) => project(point, zoom)).size);
+  assert.ok(counts[1] > counts[0], `expected zoom 4 (${counts[1]}) > zoom 3 (${counts[0]})`);
+  assert.ok(counts[2] > counts[1], `expected zoom 5 (${counts[2]}) > zoom 4 (${counts[1]})`);
+  assert.equal(counts[3], 24);
+});
+
+test('keeps the most hazardous points when markers overlap', () => {
+  const points = seattleToMinneapolis({ 1: 2, 2: 1, 22: 1 });
+  const keep = visibleMarkers(points, (point) => project(point, 3));
+  assert.ok(keep.has(1), 'hazardous point should stay visible');
+  assert.ok(!keep.has(0), 'fine start should yield to nearby hazard');
+  assert.ok(!keep.has(2), 'care point should yield to nearby hazard');
+  assert.ok(keep.has(22), 'care point should stay visible over fine end');
+  assert.ok(!keep.has(23), 'fine end should yield to nearby care point');
+
+  const stacked = [{ level: 0, x: 0, y: 0 }, { level: 1, x: 0, y: 0 }, { level: 2, x: 0, y: 0 }];
+  assert.deepEqual([...visibleMarkers(stacked, (point) => point)], [2]);
+});
+
+test('avoids bounding-box overlap on diagonals and handles boundaries and short lists', () => {
+  const identity = (point) => point;
+  assert.equal(visibleMarkers([{ level: 0, x: 0, y: 0 }, { level: 0, x: MIN_MARKER_GAP, y: 0 }], identity).size, 2);
+  assert.equal(visibleMarkers([{ level: 0, x: 0, y: 0 }, { level: 0, x: MIN_MARKER_GAP - 1, y: 0 }], identity).size, 1);
+  // Diagonal distance is ~35.4px (> 32px), but 32x32 marker boxes would still overlap.
+  assert.equal(visibleMarkers([{ level: 0, x: 0, y: 0 }, { level: 0, x: 25, y: 25 }], identity).size, 1);
+  assert.equal(visibleMarkers([], identity).size, 0);
+  assert.deepEqual([...visibleMarkers([{ level: 1, x: 10, y: 20 }], identity)], [0]);
+});
