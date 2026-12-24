@@ -24,7 +24,7 @@ export function parseDirectionsLink(text, position) {
   }
   const link = url.searchParams.has('destination') ? fromQuery(url.searchParams) : fromPath(url.pathname);
   const [start, ...others] = link.stops;
-  if (others.length > 0 && others.every((stop) => stop.name) && isOwnLocation(start)) {
+  if (others.length > 0 && !others.some(isMissing) && isOwnLocation(start)) {
     // A position in the link itself is where the trip was planned from.
     const from = start.lat === undefined ? position : { lat: start.lat, lon: start.lon };
     if (!from) {
@@ -32,7 +32,7 @@ export function parseDirectionsLink(text, position) {
     }
     return { ...link, stops: [{ name: 'Your location', ...from }, ...others] };
   }
-  if (link.stops.length < 2 || link.stops.some((stop) => !stop.name)) {
+  if (link.stops.length < 2 || link.stops.some(isMissing)) {
     throw new LinkError('The link has no fixed start or destination. In Google Maps, type a place instead of “Your location”, then copy the link again.');
   }
   return link;
@@ -77,6 +77,11 @@ function decode(part) {
 
 function isOwnLocation({ name }) {
   return !name || /^(my|your|current) location$/i.test(name);
+}
+
+// “Your location” is only a place if the link also has its position.
+function isMissing(stop) {
+  return stop.lat === undefined && isOwnLocation(stop);
 }
 
 function toStop(name) {
