@@ -1,0 +1,13 @@
+{
+  "baseBranch": "main",
+  "checks": [],
+  "protectedPaths": [
+    ".github/",
+    ".agents/",
+    ".claude/",
+    "scripts/",
+    "pipeline.json",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ]
+}

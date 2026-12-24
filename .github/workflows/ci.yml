@@ -1,0 +1,20 @@
+name: CI
+
+# Every push, so a task branch is checked before its pull request is even open.
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test the pipeline itself
+        shell: pwsh
+        run: ./scripts/test-pipeline.ps1
+      - name: Run all checks
+        shell: pwsh
+        run: ./scripts/check.ps1
