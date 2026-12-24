@@ -1,0 +1,97 @@
+// Reads the stops out of a Google Maps directions link.
+
+const MODES = ['driving', 'bicycling', 'walking', 'transit'];
+
+export class LinkError extends Error {}
+
+export function parseDirectionsLink(text) {
+  let url;
+  try {
+    // Shared text often has words around the link.
+    url = new URL(text.match(/https?:\/\/\S+/)?.[0] ?? `https://${text.trim()}`);
+  } catch {
+    throw new LinkError('That is not a link. Copy the address of a Google Maps directions page.');
+  }
+  if (/(^|\.)goo\.gl$/.test(url.hostname)) {
+    throw new LinkError('Short links cannot be read here. Open it in a browser, wait for the map, then copy the full address from the address bar.');
+  }
+  if (!/(^|\.)google(\.[a-z]{2,3}){1,2}$/.test(url.hostname) || !url.pathname.startsWith('/maps/dir')) {
+    throw new LinkError('That is not a Google Maps directions link. It should start with https://www.google.com/maps/dir/');
+  }
+  const link = url.searchParams.has('destination') ? fromQuery(url.searchParams) : fromPath(url.pathname);
+  if (link.stops.length < 2 || link.stops.some((stop) => !stop.name)) {
+    throw new LinkError('The link has no fixed start or destination. In Google Maps, type a place instead of “Your location”, then copy the link again.');
+  }
+  return link;
+}
+
+function fromQuery(query) {
+  const names = [query.get('origin') ?? '', ...(query.get('waypoints') ?? '').split('|').filter(Boolean), query.get('destination')];
+  return { stops: names.map(toStop), mode: query.get('travelmode') ?? 'driving' };
+}
+
+function fromPath(pathname) {
+  const parts = pathname.split('/').slice(3);
+  const end = parts.findIndex((part) => /^@-?\d|^data=/.test(part));
+  const names = end === -1 ? parts : parts.slice(0, end);
+  if (end === -1 && names.at(-1) === '') names.pop();
+  const stops = names.map((part) => toStop(decode(part)));
+
+  const data = parts.find((part) => part.startsWith('data='));
+  const directions = data ? findDirections(parseData(decode(data.slice(5)))) : null;
+  if (!directions) return { stops, mode: 'driving' };
+
+  const places = directions.filter((item) => item.id === '1' && item.children);
+  if (places.length === stops.length) {
+    places.forEach((place, i) => {
+      const point = place.children.find((item) => item.id === '2' && item.children)?.children;
+      const lon = Number(point?.find((item) => item.id === '1' && item.type === 'd')?.value);
+      const lat = Number(point?.find((item) => item.id === '2' && item.type === 'd')?.value);
+      if (isPosition(lat, lon)) Object.assign(stops[i], { lat, lon });
+    });
+  }
+  const mode = directions.find((item) => item.id === '3' && item.type === 'e');
+  return { stops, mode: MODES[mode?.value] ?? 'driving' };
+}
+
+function decode(part) {
+  try {
+    return decodeURIComponent(part.replace(/\+/g, ' ')).trim();
+  } catch {
+    return part;
+  }
+}
+
+function toStop(name) {
+  const match = name.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (match && isPosition(Number(match[1]), Number(match[2]))) {
+    return { name: name.trim(), lat: Number(match[1]), lon: Number(match[2]) };
+  }
+  return { name: name.trim() };
+}
+
+function isPosition(lat, lon) {
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+}
+
+// The data part is a flattened tree: "!2m3" is item 2, holding the next 3 items.
+function parseData(data) {
+  const tokens = data.split('!').slice(1);
+  let next = 0;
+  const read = (end) => {
+    const items = [];
+    while (next < end) {
+      const [, id, type, value] = tokens[next++].match(/^(\d+)([a-z])(.*)$/s) ?? [];
+      const item = { id, type, value };
+      if (type === 'm') item.children = read(Math.min(end, next + Number(value)));
+      items.push(item);
+    }
+    return items;
+  };
+  return read(tokens.length);
+}
+
+function findDirections(items) {
+  const inner = (list) => list?.find((item) => item.id === '4' && item.children)?.children;
+  return inner(inner(items)) ?? null;
+}

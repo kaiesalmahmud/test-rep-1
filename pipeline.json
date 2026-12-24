@@ -1,6 +1,6 @@
 {
   "baseBranch": "main",
-  "checks": [],
+  "checks": [{ "name": "tests", "command": "node --test" }],
   "protectedPaths": [
     ".github/",
     ".agents/",

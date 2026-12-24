@@ -1,0 +1,124 @@
+import { parseDirectionsLink } from './link.js';
+import { locateStops, getRoute, samplePoints } from './route.js';
+import { getForecasts, FORECAST_DAYS } from './weather.js';
+
+const $ = (id) => document.getElementById(id);
+const RISK = ['Fine', 'Take care', 'Hazardous'];
+const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km` };
+const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi` };
+
+let map;
+let layer;
+let trip;
+let request = 0;
+
+setUpDeparture();
+$('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
+$('units').addEventListener('change', () => trip && show(trip));
+$('trip').addEventListener('submit', (event) => {
+  event.preventDefault();
+  check();
+});
+
+function setUpDeparture() {
+  const local = (date) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  $('departure').value = local(new Date());
+  $('departure').max = local(new Date(Date.now() + FORECAST_DAYS * 86400000));
+}
+
+async function check() {
+  const id = ++request;
+  const say = (text, isError = false) => {
+    if (id !== request) return;
+    $('status').textContent = text;
+    $('status').classList.toggle('error', isError);
+  };
+  $('result').hidden = true;
+  trip = null;
+  try {
+    const link = parseDirectionsLink($('link').value);
+    const departure = Math.max(new Date($('departure').value) / 1000, Date.now() / 1000 - 3600);
+    say('Finding the route…');
+    const stops = await locateStops(link.stops);
+    const route = await getRoute(stops);
+    say('Getting the forecast…');
+    const forecasts = await getForecasts(samplePoints(route.points, route.duration), departure);
+    if (id !== request) return;
+    say(link.mode === 'driving' ? '' : `The link is for ${link.mode}, but only driving is supported, so this shows the drive.`);
+    trip = { stops, route, forecasts };
+    show(trip);
+  } catch (error) {
+    say(error instanceof TypeError ? 'Could not reach the map or weather service. Check your connection and try again.' : error.message, true);
+  }
+}
+
+function show({ stops, route, forecasts }) {
+  const units = $('units').value === 'imperial' ? imperial : metric;
+  $('result').hidden = false;
+  $('places').textContent = stops.map((stop) => stop.name).join(' → ');
+  $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving`;
+  const worst = forecasts.reduce((a, b) => (b.level > a.level ? b : a));
+  $('verdict').textContent = worst.level === 0
+    ? 'No rough weather expected along the way.'
+    : `${RISK[worst.level]}: ${worst.label.toLowerCase()}${worst.gusts >= 60 ? `, gusts to ${units.speed(worst.gusts)}` : ''} around ${formatTime(worst)}, ${units.distance(worst.distance)} in.`;
+  $('verdict').dataset.level = worst.level;
+  $('timeline').replaceChildren(...forecasts.map((point) => row(point, units)));
+  draw(route.points, forecasts, units);
+}
+
+function row(point, units) {
+  const item = document.createElement('li');
+  item.dataset.level = point.level;
+  const add = (className, text) => {
+    const span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    item.append(span);
+  };
+  add('time', formatTime(point));
+  add('distance', units.distance(point.distance));
+  add('icon', point.icon);
+  item.lastChild.setAttribute('aria-hidden', 'true');
+  add('label', point.level ? `${point.label} · ${RISK[point.level]}` : point.label);
+  add('temperature', units.temperature(point.temperature));
+  add('detail', `${point.rainChance ?? 0}% rain or snow · wind ${units.speed(point.wind)}, gusts ${units.speed(point.gusts)}`);
+  return item;
+}
+
+function draw(points, forecasts, units) {
+  if (!map) {
+    map = L.map('map', { scrollWheelZoom: false });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+    layer = L.featureGroup().addTo(map);
+  }
+  map.invalidateSize();
+  layer.clearLayers();
+  const colors = ['--fine', '--care', '--hazard'].map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+  for (let i = 0; i < forecasts.length - 1; i++) {
+    const [from, to] = [forecasts[i], forecasts[i + 1]];
+    const line = points.filter((point) => point.time >= from.time && point.time <= to.time).map((point) => [point.lat, point.lon]);
+    L.polyline(line, { color: colors[Math.max(from.level, to.level)], weight: 6 }).addTo(layer);
+  }
+  for (const point of forecasts) {
+    const name = `${formatTime(point)}: ${point.label}, ${units.temperature(point.temperature)}`;
+    L.marker([point.lat, point.lon], {
+      title: name,
+      alt: name,
+      zIndexOffset: point.level * 1000,
+      icon: L.divIcon({ className: 'pin', html: point.icon, iconSize: [32, 32] }),
+    }).bindPopup(name).addTo(layer);
+  }
+  map.fitBounds(layer.getBounds(), { padding: [24, 24] });
+}
+
+function formatTime({ arrival, offset }) {
+  return new Date((arrival + offset) * 1000).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+}
+
+function formatDuration(seconds) {
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
