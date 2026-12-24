@@ -75,6 +75,9 @@ function Assert-AllowedChanges([string]$OnlyUnder) {
 }
 
 function Invoke-Agent([string]$Tool, [string]$Prompt, [switch]$ReadOnly) {
+    # Nobody is there to approve a command, and agy ends the whole run when one is
+    # refused. The pipeline runs git and the checks, so agents only need files.
+    $Prompt = "You are running unattended. The current branch is $(Invoke-Git branch --show-current), already confirmed as the right one. Do not run any terminal command, not even git or the checks, and do not open anything in .git or outside this repository: it would be refused and end your run. Read, search and edit with your file tools only. The pipeline runs the checks after you.`n`n$Prompt"
     Write-Host "-- $Tool is $(if ($ReadOnly) { 'reviewing' } else { 'working' })..."
     $before = (@(Invoke-Git status --porcelain) + @(Invoke-Git diff HEAD)) -join "`n"
     $ErrorActionPreference = 'Continue'
