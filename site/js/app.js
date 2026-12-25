@@ -3,6 +3,7 @@ import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
 import { worstOf, nameRisk, advise } from './advice.js';
+import { readClipboard } from './paste.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
@@ -49,16 +50,15 @@ $('change').addEventListener('click', () => {
 });
 
 // Some browsers let a page read the clipboard, after asking.
-$('paste').hidden = !navigator.clipboard?.readText;
+$('paste').hidden = !(navigator.clipboard?.read || navigator.clipboard?.readText);
 $('paste').addEventListener('click', async () => {
-  try {
-    const text = (await navigator.clipboard.readText()).trim();
-    if (text) $('link').value = text;
-  } catch {
-    // Not allowed, so the field is ready for pasting by hand.
-    $('link').focus();
-  }
+  // An empty answer and a refusal both leave pasting by hand.
+  const text = await readClipboard(navigator.clipboard).catch(() => '');
+  if (text) $('link').value = text;
+  else $('link').focus();
+  $('paste-status').textContent = text ? '' : 'Nothing was pasted. Touch and hold the link field, or right-click it, then choose Paste.';
 });
+$('link').addEventListener('input', () => { $('paste-status').textContent = ''; });
 $('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
 
 // The departure field holds the viewer's own clock time.
