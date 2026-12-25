@@ -7,6 +7,7 @@ const copied = 'https://www.google.com/maps/dir/Austin,+Texas/Waco,+Texas/Dallas
 test('reads every stop and its position from a copied address', () => {
   assert.deepEqual(parseDirectionsLink(copied), {
     mode: 'driving',
+    avoid: [],
     stops: [
       { name: 'Austin, Texas', lat: 30.267153, lon: -97.7430608 },
       { name: 'Waco, Texas', lat: 31.5575916, lon: -97.1289922 },
@@ -108,6 +109,7 @@ test('reads a link shared from the iPhone app, with its positions', () => {
   const link = `https://maps.google.com/?geocode=${geocode(30.267153, -97.743061)};${geocode(31.557592, -97.128992)}&daddr=Waco,+TX&saddr=Austin,+TX&dirflg=dt&g_st=ic`;
   const trip = {
     mode: 'driving',
+    avoid: ['tolls'],
     stops: [{ name: 'Austin, TX', lat: 30.267153, lon: -97.743061 }, { name: 'Waco, TX', lat: 31.557592, lon: -97.128992 }],
   };
   assert.deepEqual(parseDirectionsLink(link), trip);
@@ -116,7 +118,7 @@ test('reads a link shared from the iPhone app, with its positions', () => {
 
 test('reads stops on the way and the way of travelling from the older form', () => {
   const link = parseDirectionsLink(`https://maps.google.com/maps?saddr=Austin&daddr=Waco+to:Dallas&dirflg=b&geocode=;${geocode(31.5, -97.1)};`);
-  assert.deepEqual(link, { mode: 'bicycling', stops: [{ name: 'Austin' }, { name: 'Waco', lat: 31.5, lon: -97.1 }, { name: 'Dallas' }] });
+  assert.deepEqual(link, { mode: 'bicycling', avoid: [], stops: [{ name: 'Austin' }, { name: 'Waco', lat: 31.5, lon: -97.1 }, { name: 'Dallas' }] });
 });
 
 test('ignores positions it cannot read or match to a stop', () => {
@@ -124,4 +126,18 @@ test('ignores positions it cannot read or match to a stop', () => {
   for (const codes of ['nonsense;%25%25', geocode(31.5, -97.1), `${geocode(95, 0)};AAAA`]) {
     assert.deepEqual(parseDirectionsLink(`https://maps.google.com/?saddr=Austin&daddr=Waco&geocode=${codes}`).stops, names, codes);
   }
+});
+
+test('reads what the driver wants to avoid from every form of link', () => {
+  const places = '!1m5!1m1!1s0x1:0x2!2m2!1d-97.74!2d30.26!1m5!1m1!1s0x3:0x4!2m2!1d-96.79!2d32.77';
+  const cases = [
+    [`https://www.google.com/maps/dir/Austin/Dallas/@31,-98,8z/data=!4m16!4m15${places}!2m1!2b1!3e0`, ['tolls']],
+    [`https://www.google.com/maps/dir/Austin/Dallas/@31,-98,8z/data=!4m16!4m15${places}!2m1!1b1!3e0`, ['highways']],
+    [`https://www.google.com/maps/dir/Austin/Dallas/@31,-98,8z/data=!4m17!4m16${places}!2m2!1b1!2b1!3e0`, ['highways', 'tolls']],
+    ['https://maps.google.com/?saddr=Austin&daddr=Dallas&dirflg=dht', ['highways', 'tolls']],
+    ['https://maps.google.com/?saddr=Austin&daddr=Dallas&dirflg=d', []],
+    ['https://www.google.com/maps/dir/?api=1&origin=Austin&destination=Dallas&avoid=tolls,ferries', ['tolls']],
+    ['https://www.google.com/maps/dir/Austin/Dallas/', []],
+  ];
+  for (const [link, avoid] of cases) assert.deepEqual(parseDirectionsLink(link).avoid, avoid, link);
 });

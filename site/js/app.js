@@ -1,6 +1,6 @@
 import { parseDirectionsLink, MissingStartError } from './link.js';
 import { expandShortLink } from './short-link.js';
-import { locateStops, getRoute, samplePoints } from './route.js';
+import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
 import { visibleMarkers, MARKER_SIZE } from './markers.js';
 
@@ -57,12 +57,12 @@ async function check(found, position) {
     // Whole minutes, like the field, so a suggested time is checked unchanged.
     const anHourAgo = Math.floor(Date.now() / 60000) * 60 - 3600;
     const departure = Math.max(new Date($('departure').value) / 1000, anHourAgo);
-    const { stops, route, mode } = found ?? await findRoute(say, position);
+    const { stops, routes, route, note } = found ?? await findRoutes(say, position);
     say('Getting the forecast…');
     const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
-    say(mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`);
-    trip = { stops, route, mode, forecasts, better, hoursCompared };
+    say(note);
+    trip = { stops, routes, route, note, forecasts, better, hoursCompared };
     show(trip);
   } catch (error) {
     if (error instanceof MissingStartError) {
@@ -97,18 +97,24 @@ function usePosition() {
   );
 }
 
-async function findRoute(say, position) {
+async function findRoutes(say, position) {
   say('Finding the route…');
-  const { stops: named, mode } = parseDirectionsLink(await expandShortLink($('link').value), position);
+  const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink($('link').value), position);
   const stops = await locateStops(named);
-  return { stops, route: await getRoute(stops), mode };
+  const { routes, ignoredAvoid } = await getRoutes(stops, avoid);
+  const notes = [];
+  if (mode !== 'driving') notes.push(`The link is for ${mode}, but only driving is supported, so this shows the drive.`);
+  if (ignoredAvoid) notes.push(`This route may use ${avoid.join(' and ')}, which your link avoids. They could not be avoided for this trip.`);
+  return { stops, routes, route: routes[0], note: notes.join(' ') };
 }
 
-function show({ stops, route, forecasts, better, hoursCompared }) {
+function show({ stops, routes, route, forecasts, better, hoursCompared }) {
   const units = $('units').value === 'imperial' ? imperial : metric;
   $('result').hidden = false;
   $('places').textContent = stops.map((stop) => stop.name).join(' → ');
-  $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving`;
+  $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}`;
+  $('routes').hidden = routes.length < 2;
+  $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
   const worst = worstOf(forecasts);
   $('verdict').textContent = worst.level === 0
     ? 'No rough weather expected along the way.'
@@ -119,6 +125,17 @@ function show({ stops, route, forecasts, better, hoursCompared }) {
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
   $('timeline').replaceChildren(...forecasts.map((point) => row(point, units)));
   draw(route.points, forecasts, units);
+}
+
+function routeButton(option, chosen, units) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('aria-pressed', chosen);
+  const name = document.createElement('strong');
+  name.textContent = option.name ? `Via ${option.name}` : 'Other route';
+  button.append(name, ` ${units.distance(option.distance)}, ${formatDuration(option.duration)}${option.tolls ? ', tolls' : ''}`);
+  button.addEventListener('click', () => chosen || check({ ...trip, route: option }));
+  return button;
 }
 
 function worstOf(forecasts) {

@@ -1,6 +1,7 @@
 // Reads the stops out of a Google Maps directions link.
 
 const MODES = ['driving', 'bicycling', 'walking', 'transit'];
+const AVOIDABLE = ['highways', 'tolls'];
 
 export class LinkError extends Error {}
 
@@ -42,7 +43,8 @@ export function parseDirectionsLink(text, position) {
 
 function fromQuery(query) {
   const names = [query.get('origin') ?? '', ...(query.get('waypoints') ?? '').split('|').filter(Boolean), query.get('destination')];
-  return { stops: names.map(toStop), mode: query.get('travelmode') ?? 'driving' };
+  const avoid = (query.get('avoid') ?? '').split(/[,|]/);
+  return { stops: names.map(toStop), mode: query.get('travelmode') ?? 'driving', avoid: AVOIDABLE.filter((road) => avoid.includes(road)) };
 }
 
 // The older form, which the iPhone app still shares. `geocode` has one code for
@@ -51,8 +53,13 @@ function fromOlderQuery(query) {
   const stops = [query.get('saddr') ?? '', ...query.get('daddr').split(/\s+to:/)].map(toStop);
   const codes = (query.get('geocode') ?? '').split(';');
   if (codes.length === stops.length) codes.forEach((code, i) => Object.assign(stops[i], readGeocode(code)));
-  const mode = { b: 'bicycling', w: 'walking', r: 'transit' }[query.get('dirflg')?.[0]];
-  return { stops, mode: mode ?? 'driving' };
+  // The first letter is the way of travelling, and the others what to avoid.
+  const [mode, ...avoid] = query.get('dirflg') ?? '';
+  return {
+    stops,
+    mode: { b: 'bicycling', w: 'walking', r: 'transit' }[mode] ?? 'driving',
+    avoid: AVOIDABLE.filter((road) => avoid.includes(road[0])),
+  };
 }
 
 // A code starts with the latitude and longitude in millionths of a degree, each
@@ -80,7 +87,7 @@ function fromPath(pathname) {
 
   const data = parts.find((part) => part.startsWith('data='));
   const directions = data ? findDirections(parseData(decode(data.slice(5)))) : null;
-  if (!directions) return { stops, mode: 'driving' };
+  if (!directions) return { stops, mode: 'driving', avoid: [] };
 
   const places = directions.filter((item) => item.id === '1' && item.children);
   if (places.length === stops.length) {
@@ -92,7 +99,9 @@ function fromPath(pathname) {
     });
   }
   const mode = directions.find((item) => item.id === '3' && item.type === 'e');
-  return { stops, mode: MODES[mode?.value] ?? 'driving' };
+  const settings = directions.find((item) => item.id === '2' && item.children)?.children ?? [];
+  const avoid = AVOIDABLE.filter((road, i) => settings.some((item) => item.id === String(i + 1) && item.type === 'b' && item.value === '1'));
+  return { stops, mode: MODES[mode?.value] ?? 'driving', avoid };
 }
 
 function decode(part) {

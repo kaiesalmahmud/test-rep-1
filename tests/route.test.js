@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { locateStops, getRoute, timePoints, samplePoints } from '../site/js/route.js';
+import { locateStops, getRoute, getRoutes, timePoints, samplePoints } from '../site/js/route.js';
 
 const answer = (body, ok = true) => async () => ({ ok, json: async () => body });
 const line = [[0, 0], [1, 0], [2, 0]];
@@ -42,4 +42,73 @@ test('looks up only stops without a position', async () => {
 test('says which place was not found, and when there is no road', async () => {
   await assert.rejects(locateStops([{ name: 'Nowhere' }], answer({ features: [] })), /“Nowhere”/);
   await assert.rejects(getRoute([{ lat: 0, lon: 0 }, { lat: 1, lon: 1 }], answer({ code: 'NoRoute' }, false)), /no driving route/);
+});
+
+// Valhalla's way of writing a line: differences in millionths of a degree.
+function encode(points) {
+  let last = [0, 0];
+  let text = '';
+  for (const point of points) {
+    const now = point.map((degrees) => Math.round(degrees * 1e6));
+    for (const i of [0, 1]) {
+      let value = now[i] - last[i];
+      value = value < 0 ? ~(value << 1) : value << 1;
+      while (value >= 32) {
+        text += String.fromCharCode((32 | (value & 31)) + 63);
+        value >>>= 5;
+      }
+      text += String.fromCharCode(value + 63);
+    }
+    last = now;
+  }
+  return text;
+}
+
+const move = (begin, end, time, length, ...names) => ({ begin_shape_index: begin, end_shape_index: end, time, length, street_names: names });
+const tripOf = (legs, summary) => ({ trip: { legs, summary: { has_toll: false, ...summary } } });
+const ends = [{ lat: 30, lon: -90 }, { lat: 30, lon: -88 }];
+// Two equal pieces of road, the second three times as slow.
+const eastward = { shape: encode([[30, -90], [30, -89], [30, -88]]), maneuvers: [move(0, 1, 100, 96, 'I 16 East'), move(1, 2, 300, 97, 'I 95 South', 'US 1'), move(2, 2, 0, 0)] };
+
+test('offers each route with its roads, tolls and times', async () => {
+  let asked;
+  const other = tripOf([{ ...eastward, maneuvers: [move(0, 2, 500, 200, 'US 84')] }], { length: 200, time: 500, has_toll: true });
+  const { routes, ignoredAvoid } = await getRoutes(ends, ['tolls'], async (url) => {
+    asked = new URL(url);
+    return { ok: true, json: async () => ({ ...tripOf([eastward], { length: 193, time: 400 }), alternates: [other] }) };
+  });
+  const question = JSON.parse(asked.searchParams.get('json'));
+  assert.deepEqual(question.locations, ends);
+  assert.deepEqual(question.costing_options, { auto: { use_tolls: 0 } });
+  assert.equal(question.alternates, 2);
+  assert.equal(ignoredAvoid, false);
+  assert.deepEqual(routes.map(({ name, distance, duration, tolls }) => ({ name, distance, duration, tolls })), [
+    { name: 'I-16 and I-95', distance: 193000, duration: 400, tolls: false },
+    { name: 'US 84', distance: 200000, duration: 500, tolls: true },
+  ]);
+  assert.deepEqual(routes[0].points.map(({ lat, lon, time }) => [lat, lon, Math.round(time)]), [[30, -90, 0], [30, -89, 100], [30, -88, 400]]);
+});
+
+test('joins the parts of a trip with stops on the way', async () => {
+  const second = { shape: encode([[30, -88], [31, -88]]), maneuvers: [move(0, 1, 200, 111, 'I 65 North')] };
+  const { routes } = await getRoutes([...ends, { lat: 31, lon: -88 }], [], answer(tripOf([eastward, second], { length: 304, time: 600 })));
+  assert.equal(routes.length, 1);
+  assert.deepEqual(routes[0].points.map(({ lat, lon, time }) => [lat, lon, Math.round(time)]), [[30, -90, 0], [30, -89, 100], [30, -88, 400], [31, -88, 600]]);
+});
+
+test('falls back to the other service, and says what was not avoided', async () => {
+  const osrm = { code: 'Ok', routes: [{ distance: 2000, duration: 400, geometry: { coordinates: line }, legs: [{ annotation: { duration: [100, 300] } }] }] };
+  const failures = [
+    async () => ({ ok: false, json: async () => ({ error_code: 154 }) }),
+    async () => ({ ok: false, json: async () => { throw new SyntaxError('a web page'); } }),
+    async () => { throw new TypeError('offline'); },
+  ];
+  for (const failure of failures) {
+    const fetchFn = async (url) => (url.includes('valhalla') ? failure() : { ok: true, json: async () => osrm });
+    for (const avoid of [[], ['tolls']]) {
+      const { routes, ignoredAvoid } = await getRoutes(ends, avoid, fetchFn);
+      assert.equal(ignoredAvoid, avoid.length > 0);
+      assert.deepEqual(routes.map((route) => [route.name, route.distance, route.points.length]), [['', 2000, 3]]);
+    }
+  }
 });
