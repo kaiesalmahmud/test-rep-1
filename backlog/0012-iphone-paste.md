@@ -1,6 +1,6 @@
 ---
 title: Make the Paste button work on an iPhone
-status: ready
+status: done
 owner: claude
 depends:
 ---
