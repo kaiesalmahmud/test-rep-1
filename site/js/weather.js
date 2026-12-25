@@ -9,7 +9,7 @@ export async function getForecasts(samples, departure, fetchFn = fetch) {
   const query = new URLSearchParams({
     latitude: samples.map((sample) => sample.lat.toFixed(4)).join(),
     longitude: samples.map((sample) => sample.lon.toFixed(4)).join(),
-    hourly: 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m',
+    hourly: 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,is_day',
     timeformat: 'unixtime',
     timezone: 'auto',
     // Everything there is, since days are counted in each place's own time.
@@ -68,7 +68,7 @@ function pickHour({ hourly, utc_offset_seconds: offset }, arrival) {
     wind: hourly.wind_speed_10m[best],
     gusts: hourly.wind_gusts_10m[best],
   };
-  return { ...weather, ...describe(weather.code), level: riskLevel(weather) };
+  return { ...weather, ...describe(weather.code, hourly.is_day[best] !== 0), level: riskLevel(weather) };
 }
 
 const CONDITIONS = [
@@ -80,9 +80,10 @@ const CONDITIONS = [
   [[85, 86], '🌨️', 'Snow showers'], [[95], '⛈️', 'Thunderstorm'], [[96, 99], '⛈️', 'Thunderstorm with hail'],
 ];
 
-export function describe(code) {
+export function describe(code, isDay = true) {
   const [, icon, label] = CONDITIONS.find(([codes]) => codes.includes(code)) ?? [null, '❔', 'No forecast'];
-  return { icon, label };
+  // Codes 0 to 2 let the sky show, so their icons have a sun by day.
+  return { icon: !isDay && [0, 1, 2].includes(code) ? '🌙' : icon, label };
 }
 
 // 0 is fine, 1 needs care, 2 is hazardous. Gusts are in km/h.
