@@ -42,6 +42,7 @@ test('keeps the start of a shared trip for a day, but no old time from the form'
   assert.deepEqual(choose(minute + 2 * hour, minute + hour), [minute + hour, false, false]);
   assert.deepEqual(choose(minute - 10 * hour, minute - 10 * hour), [minute - 10 * hour, true, false]);
   assert.deepEqual(choose(minute - 25 * hour, minute - 25 * hour), [minute, false, true]);
+  assert.deepEqual(choose(0, 0), [minute, false, true]);
 });
 
 test('ticks the shared stops, even if the list moved them slightly', () => {

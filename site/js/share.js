@@ -33,7 +33,7 @@ export function chooseDeparture(typed, shared, now) {
   // Whole minutes, like the form, so a suggested time is checked unchanged.
   const minute = Math.floor(now / 60) * 60;
   const anHourAgo = minute - 3600;
-  if (!shared) return { departure: Math.max(typed, anHourAgo), isUnderWay: false, isOld: false };
+  if (shared === undefined) return { departure: Math.max(typed, anHourAgo), isUnderWay: false, isOld: false };
   // Someone following a shared trip sees it as planned while it is under way.
   const isOld = shared < minute - 24 * 3600;
   return { departure: isOld ? minute : shared, isUnderWay: !isOld && shared < anHourAgo, isOld };

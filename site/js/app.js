@@ -97,7 +97,7 @@ async function share() {
       if (error.name === 'AbortError') return;
     }
   }
-  $('share-status').textContent = await copy(url) ? `Link copied. ${warning}` : `Copy this link to share the trip: ${url}`;
+  $('share-status').textContent = await copy(url) ? `Link copied. ${warning}` : `Copy this link to share the trip. ${warning} ${url}`;
 }
 
 async function copy(text) {
@@ -120,10 +120,11 @@ async function check(found, position, shared) {
     $('status').textContent = text;
     $('status').classList.toggle('error', isError);
   };
+  // While it can still be measured.
+  if (map) resizeMap(false);
   $('result').hidden = true;
   $('use-position').hidden = true;
   $('share-status').textContent = '';
-  if (map) resizeMap(false);
   trip = null;
   try {
     const typed = new Date($('departure').value) / 1000;
