@@ -3,6 +3,7 @@ import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
 import { nameTowns } from './towns.js';
+import { loadWaffleHouses, placesNear, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { visibleMarkers, MARKER_SIZE } from './markers.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,13 +16,17 @@ let layer;
 let markerLayer;
 let markers = [];
 let trip;
+let lastFound;
 let request = 0;
+let waffleRequest = 0;
 
 $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => trip && show(trip));
 $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
-  check();
+  // The same link keeps its route while stops are chosen on it.
+  const isPlanned = lastFound?.link === $('link').value && lastFound.route.waffles?.some((place) => place.chosen);
+  check(isPlanned ? lastFound : null);
 });
 $('leave-later').addEventListener('click', () => {
   const later = toInput(new Date(trip.better.departure * 1000));
@@ -32,6 +37,7 @@ $('leave-later').addEventListener('click', () => {
 });
 
 $('use-position').addEventListener('click', usePosition);
+$('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
 
 // The departure field holds the viewer's own clock time.
 const toInput = (date) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -46,6 +52,7 @@ setUpDeparture();
 // the viewer's own, for a link that starts from “Your location”.
 async function check(found, position) {
   const id = ++request;
+  waffleRequest += 1;
   const say = (text, isError = false) => {
     if (id !== request) return;
     $('status').textContent = text;
@@ -58,14 +65,16 @@ async function check(found, position) {
     // Whole minutes, like the field, so a suggested time is checked unchanged.
     const anHourAgo = Math.floor(Date.now() / 60000) * 60 - 3600;
     const departure = Math.max(new Date($('departure').value) / 1000, anHourAgo);
-    const { stops, routes, route, mode } = found ?? await findRoutes(say, position);
+    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position);
+    if (id === request) lastFound = { link, stops, routes, route, mode, avoid };
     say('Getting the forecast…');
     const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
     say(explainRoute(mode, route));
-    trip = { stops, routes, route, mode, forecasts, better, hoursCompared };
+    trip = { link, stops, routes, route, mode, avoid, forecasts, better, hoursCompared };
     show(trip);
     addTowns(trip, () => id === request);
+    addWaffles(trip);
   } catch (error) {
     if (error instanceof MissingStartError) {
       say(error.message);
@@ -101,10 +110,11 @@ function usePosition() {
 
 async function findRoutes(say, position) {
   say('Finding the route…');
-  const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink($('link').value), position);
+  const link = $('link').value;
+  const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink(link), position);
   const stops = await locateStops(named);
   const routes = await getRoutes(stops, avoid);
-  return { stops, routes, route: routes[0], mode };
+  return { link, stops, routes, route: routes[0], mode, avoid };
 }
 
 // Says where the route differs from what the link asks for.
@@ -146,7 +156,114 @@ function chosenUnits() {
   return $('units').value === 'imperial' ? imperial : metric;
 }
 
-function show({ stops, routes, route, forecasts, better, hoursCompared }) {
+// Lists the Waffle Houses if the option is on. They are kept with the route, so
+// the chosen stops survive a new departure time.
+async function addWaffles(shown) {
+  const id = ++waffleRequest;
+  const { route, avoid } = shown;
+  const isShown = () => id === waffleRequest;
+  if ($('show-waffles').checked && !route.waffles) {
+    $('waffles').hidden = false;
+    $('waffle-list').replaceChildren();
+    $('waffle-plan').hidden = true;
+    $('waffle-status').textContent = 'Looking for Waffle Houses…';
+    try {
+      const places = await loadWaffleHouses();
+      route.waffles ??= placesNear(route.points, places);
+    } catch {
+      if (isShown()) $('waffle-status').textContent = 'The list of Waffle Houses did not load. Switch the option off and on to try again.';
+      return;
+    }
+    if (!isShown()) return;
+  }
+  showWaffles(shown);
+  if (!$('show-waffles').checked) return;
+  // Null means it was tried and cannot be measured.
+  const unknown = route.waffles.filter((place) => place.detour === undefined);
+  await measureDetours(route.points, unknown, avoid, (place, seconds) => {
+    place.detour = seconds;
+    $('waffle-list').children[route.waffles.indexOf(place)].querySelector('.detour').textContent = nameDetour(place);
+    showPlan(shown);
+  }, isShown);
+}
+
+function showWaffles(shown) {
+  const { route: { waffles }, forecasts } = shown;
+  const isOn = $('show-waffles').checked && Boolean(waffles);
+  // While on, the section stays, since it may hold a message instead of a list.
+  $('waffles').hidden = !$('show-waffles').checked;
+  if (isOn) {
+    const units = chosenUnits();
+    $('waffle-status').textContent = waffles.length
+      ? `${waffles.length} within ${units === imperial ? '3 miles' : '5 km'} of the road, open 24 hours unless noted. Tick the ones to stop at.`
+      : 'There are none close to this route.';
+    $('waffle-list').replaceChildren(...waffles.map((place) => waffleRow(place, shown, units)));
+    showPlan(shown);
+  }
+  drawMarkers(forecasts, isOn ? waffles : [], chosenUnits());
+}
+
+function waffleRow(place, shown, units) {
+  const item = document.createElement('li');
+  const label = document.createElement('label');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.checked = Boolean(place.chosen);
+  box.addEventListener('change', () => {
+    place.chosen = box.checked;
+    showPlan(shown);
+    updateMarkers();
+  });
+  const add = (className, text) => {
+    const span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    label.append(span);
+  };
+  label.append(box);
+  add('town', `${place.city}, ${place.state}`);
+  add('detour', nameDetour(place));
+  const { forecasts } = shown;
+  // Times are local to the nearest point with a forecast.
+  const { offset } = forecasts.reduce((a, b) => (Math.abs(b.time - place.time) < Math.abs(a.time - place.time) ? b : a));
+  const arrival = forecasts[0].arrival + place.time;
+  add('stop', `${units.distance(place.distance)}, ${formatTime({ arrival, offset })} · ${place.address}${nameHours(place)}`);
+  item.append(label);
+  return item;
+}
+
+// The usual 24 hours are said once, above the list.
+function nameHours({ hours }) {
+  if (hours === '24 hours') return '';
+  return hours ? ` · open ${hours}` : ' · hours not known';
+}
+
+function nameDetour({ detour }) {
+  if (detour === undefined) return '…';
+  return detour === null ? 'detour not known' : formatExtra(detour, '+');
+}
+
+function formatExtra(seconds, sign = '') {
+  return seconds < 30 ? 'under 1 min' : sign + formatDuration(seconds);
+}
+
+function showPlan({ stops, route, avoid }) {
+  const chosen = route.waffles.filter((place) => place.chosen);
+  $('waffle-plan').hidden = chosen.length === 0;
+  if (chosen.length === 0) return;
+  const { seconds, unknown } = extraDriving(chosen);
+  const count = `${chosen.length} ${chosen.length === 1 ? 'stop' : 'stops'}`;
+  const waypoints = chosen.length + stops.length - 2;
+  const notes = [unknown === chosen.length ? `${count}, extra driving not known.` : `${count}, ${formatExtra(seconds)} of extra driving${unknown ? `, not counting ${unknown} without a time` : ''}.`];
+  if (waypoints > MAX_STOPS) notes.push(`Google Maps takes at most ${MAX_STOPS} stops on the way, so choose fewer.`);
+  else if (waypoints > 3) notes.push('A phone’s browser may keep only the first 3 stops.');
+  $('waffle-total').textContent = notes.join(' ');
+  $('waffle-link').hidden = waypoints > MAX_STOPS;
+  $('waffle-link').href = planLink(stops, route.points, chosen, avoid);
+}
+
+function show(shown) {
+  const { stops, routes, route, forecasts, better, hoursCompared } = shown;
   const units = chosenUnits();
   $('result').hidden = false;
   $('places').textContent = stops.map((stop) => stop.name).join(' → ');
@@ -159,7 +276,8 @@ function show({ stops, routes, route, forecasts, better, hoursCompared }) {
   $('leave-later').hidden = !better;
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
   $('timeline').replaceChildren(...forecasts.map((point) => row(point, units)));
-  draw(route.points, forecasts, units);
+  draw(route.points, forecasts);
+  showWaffles(shown);
 }
 
 function routeButton(option, chosen, units) {
@@ -210,7 +328,7 @@ function row(point, units) {
   return item;
 }
 
-function draw(points, forecasts, units) {
+function draw(points, forecasts) {
   if (!map) {
     map = L.map('map', { scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -223,14 +341,20 @@ function draw(points, forecasts, units) {
   }
   map.invalidateSize();
   layer.clearLayers();
-  markerLayer.clearLayers();
   const colors = ['--fine', '--care', '--hazard'].map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim());
   for (let i = 0; i < forecasts.length - 1; i++) {
     const [from, to] = [forecasts[i], forecasts[i + 1]];
     const line = points.filter((point) => point.time >= from.time && point.time <= to.time).map((point) => [point.lat, point.lon]);
     L.polyline(line, { color: colors[Math.max(from.level, to.level)], weight: 6 }).addTo(layer);
   }
-  markers = forecasts.map((point) => {
+  const bounds = layer.getBounds();
+  for (const point of forecasts) bounds.extend([point.lat, point.lon]);
+  map.fitBounds(bounds, { padding: [24, 24] });
+}
+
+function drawMarkers(forecasts, waffles, units) {
+  markerLayer.clearLayers();
+  const weather = forecasts.map((point) => {
     const name = `${formatTime(point)}: ${point.label}, ${units.temperature(point.temperature)}`;
     const marker = L.marker([point.lat, point.lon], {
       title: name,
@@ -240,9 +364,22 @@ function draw(points, forecasts, units) {
     }).bindPopup(name);
     return { point, marker };
   });
-  const bounds = layer.getBounds();
-  for (const point of forecasts) bounds.extend([point.lat, point.lon]);
-  map.fitBounds(bounds, { padding: [24, 24] });
+  const stops = waffles.map((place) => {
+    const name = `Waffle House, ${place.city}, ${place.state}`;
+    const marker = L.marker([place.lat, place.lon], {
+      title: name,
+      alt: name,
+      icon: L.divIcon({ className: 'pin', html: '🧇', iconSize: [MARKER_SIZE, MARKER_SIZE] }),
+    }).bindPopup(() => {
+      const text = document.createElement('span');
+      text.textContent = Number.isFinite(place.detour) ? `${name}: ${nameDetour(place)}` : name;
+      return text;
+    });
+    // Weather comes first where there is no room for both, unless this is a chosen stop.
+    return { point: { lat: place.lat, lon: place.lon, get level() { return place.chosen ? 3 : -1; } }, marker };
+  });
+  // The trip's start and end stay first and last, since those are kept longest.
+  markers = [weather[0], ...stops, ...weather.slice(1)];
   updateMarkers();
 }
 
