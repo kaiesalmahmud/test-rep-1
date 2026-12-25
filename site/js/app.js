@@ -3,7 +3,8 @@ import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
 import { nameTowns } from './towns.js';
-import { loadWaffleHouses, placesNear, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
+import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
+import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { visibleMarkers, MARKER_SIZE } from './markers.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +18,8 @@ let markerLayer;
 let markers = [];
 let trip;
 let lastFound;
+let opened;
+let fitted;
 let request = 0;
 let waffleRequest = 0;
 
@@ -26,17 +29,17 @@ $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
   // The same link keeps its route while stops are chosen on it.
   const isPlanned = lastFound?.link === $('link').value && lastFound.route.waffles?.some((place) => place.chosen);
-  check(isPlanned ? lastFound : null);
+  // The page now shows more than the shared link it was opened with.
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
 });
 $('leave-later').addEventListener('click', () => {
-  const later = toInput(new Date(trip.better.departure * 1000));
-  // The suggestion has a forecast, so the form must accept it too.
-  if (later > $('departure').max) $('departure').max = later;
-  $('departure').value = later;
+  setDeparture(trip.better.departure);
   check(trip);
 });
 
 $('use-position').addEventListener('click', usePosition);
+$('share').addEventListener('click', share);
 $('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
 
 // The departure field holds the viewer's own clock time.
@@ -48,9 +51,68 @@ function setUpDeparture() {
 }
 setUpDeparture();
 
+function setDeparture(seconds) {
+  const value = toInput(new Date(seconds * 1000));
+  // This time is known to be good, so the form must accept it too.
+  if (value > $('departure').max) $('departure').max = value;
+  $('departure').value = value;
+}
+
+// Shows the trip in the page's own address, if it holds a shared one.
+function openShared() {
+  const shared = readShareLink(location.hash);
+  if (!shared) return;
+  $('link').value = shared.link;
+  if (shared.units) $('units').value = shared.units;
+  setDeparture(shared.leave ?? Date.now() / 1000);
+  $('show-waffles').checked = shared.waffles;
+  opened = { ...shared, departure: $('departure').value };
+  check(null, shared.from, shared);
+}
+openShared();
+window.addEventListener('hashchange', openShared);
+
+async function share() {
+  const { link, stops: [start], route, forecasts } = trip;
+  const waffles = $('show-waffles').checked;
+  const url = makeShareLink(location.href, {
+    link,
+    leave: forecasts[0].arrival,
+    units: $('units').value,
+    length: route.distance,
+    from: start.name === 'Your location' ? start : undefined,
+    waffles,
+    // Before the list has loaded, the stops are still those of the shared link.
+    picks: route.waffles?.filter((place) => place.chosen) ?? route.picks,
+  });
+  const warning = 'Anyone who has it can see the places in your trip.';
+  // Phones have a share menu worth using. Elsewhere, copying is quicker.
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    $('share-status').textContent = warning.replace('it', 'the link');
+    try {
+      await navigator.share({ title: `Weather from ${start.name} to ${trip.stops.at(-1).name}`, url });
+      return;
+    } catch (error) {
+      // Closing the menu is a choice, not a problem.
+      if (error.name === 'AbortError') return;
+    }
+  }
+  $('share-status').textContent = await copy(url) ? `Link copied. ${warning}` : `Copy this link to share the trip. ${warning} ${url}`;
+}
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Checks the link in the form, or a route that was already found. `position` is
-// the viewer's own, for a link that starts from “Your location”.
-async function check(found, position) {
+// the viewer's own, for a link that starts from “Your location”. `shared` is
+// what a shared link says about the trip.
+async function check(found, position, shared) {
   const id = ++request;
   waffleRequest += 1;
   const say = (text, isError = false) => {
@@ -58,20 +120,24 @@ async function check(found, position) {
     $('status').textContent = text;
     $('status').classList.toggle('error', isError);
   };
+  // While it can still be measured.
+  if (map) resizeMap(false);
   $('result').hidden = true;
   $('use-position').hidden = true;
+  $('share-status').textContent = '';
   trip = null;
   try {
-    // Whole minutes, like the field, so a suggested time is checked unchanged.
-    const anHourAgo = Math.floor(Date.now() / 60000) * 60 - 3600;
-    const departure = Math.max(new Date($('departure').value) / 1000, anHourAgo);
-    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position);
+    const typed = new Date($('departure').value) / 1000;
+    const isShared = opened?.link === $('link').value && opened.departure === $('departure').value;
+    const { departure, isUnderWay, isOld } = chooseDeparture(typed, isShared ? opened.leave : undefined, Date.now() / 1000);
+    if (isOld) setDeparture(departure);
+    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared);
     if (id === request) lastFound = { link, stops, routes, route, mode, avoid };
     say('Getting the forecast…');
     const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
-    say(explainRoute(mode, route));
-    trip = { link, stops, routes, route, mode, avoid, forecasts, better, hoursCompared };
+    say([isOld ? 'The shared trip started more than a day ago, so this shows leaving now.' : '', explainRoute(mode, route)].join(' ').trim());
+    trip = { link, stops, routes, route, mode, avoid, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay };
     show(trip);
     addTowns(trip, () => id === request);
     addWaffles(trip);
@@ -108,13 +174,17 @@ function usePosition() {
   );
 }
 
-async function findRoutes(say, position) {
+async function findRoutes(say, position, shared) {
   say('Finding the route…');
   const link = $('link').value;
   const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink(link), position);
   const stops = await locateStops(named);
   const routes = await getRoutes(stops, avoid);
-  return { link, stops, routes, route: routes[0], mode, avoid };
+  // The routes have no lasting name, but their lengths tell them apart.
+  const isCloser = (a, b) => Math.abs(a.distance - shared.length) < Math.abs(b.distance - shared.length);
+  const route = shared?.length ? routes.reduce((best, option) => (isCloser(option, best) ? option : best)) : routes[0];
+  route.picks = shared?.picks;
+  return { link, stops, routes, route, mode, avoid };
 }
 
 // Says where the route differs from what the link asks for.
@@ -169,7 +239,10 @@ async function addWaffles(shown) {
     $('waffle-status').textContent = 'Looking for Waffle Houses…';
     try {
       const places = await loadWaffleHouses();
-      route.waffles ??= placesNear(route.points, places);
+      if (!route.waffles) {
+        route.waffles = placesNear(route.points, places);
+        choosePlaces(route.waffles, route.picks ?? []);
+      }
     } catch {
       if (isShown()) $('waffle-status').textContent = 'The list of Waffle Houses did not load. Switch the option off and on to try again.';
       return;
@@ -263,7 +336,7 @@ function showPlan({ stops, route, avoid }) {
 }
 
 function show(shown) {
-  const { stops, routes, route, forecasts, better, hoursCompared } = shown;
+  const { stops, routes, route, forecasts, better, hoursCompared, isUnderWay } = shown;
   const units = chosenUnits();
   $('result').hidden = false;
   $('places').textContent = stops.map((stop) => stop.name).join(' → ');
@@ -272,7 +345,7 @@ function show(shown) {
   $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
   const worst = worstOf(forecasts);
   showVerdict(worst, units);
-  $('advice').textContent = advise(worst, better, hoursCompared, units);
+  $('advice').textContent = isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units);
   $('leave-later').hidden = !better;
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
   $('timeline').replaceChildren(...forecasts.map((point) => row(point, units)));
@@ -338,6 +411,7 @@ function draw(points, forecasts) {
     layer = L.featureGroup().addTo(map);
     markerLayer = L.layerGroup().addTo(map);
     map.on('zoomend', updateMarkers);
+    addSizeButton();
   }
   map.invalidateSize();
   layer.clearLayers();
@@ -349,7 +423,40 @@ function draw(points, forecasts) {
   }
   const bounds = layer.getBounds();
   for (const point of forecasts) bounds.extend([point.lat, point.lon]);
-  map.fitBounds(bounds, { padding: [24, 24] });
+  fitted = { bounds };
+  fitMap();
+}
+
+function fitMap() {
+  map.fitBounds(fitted.bounds, { padding: [24, 24], animate: false });
+  Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
+}
+
+// iPhones have no full screen for a part of a page, so the map covers the page.
+function addSizeButton() {
+  const control = L.control({ position: 'topright' });
+  control.onAdd = () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'map-size';
+    L.DomEvent.disableClickPropagation(button);
+    button.addEventListener('click', () => resizeMap(!$('map').classList.contains('full')));
+    return button;
+  };
+  control.addTo(map);
+  document.addEventListener('keydown', ({ key }) => key === 'Escape' && resizeMap(false));
+  resizeMap(false);
+}
+
+function resizeMap(isFull) {
+  $('map-size').textContent = isFull ? 'Close map' : 'Full screen';
+  if ($('map').classList.contains('full') === isFull) return;
+  // A view the viewer chose stays. The whole route is fitted to the new size.
+  const isWhole = map.getZoom() === fitted.zoom && map.getCenter().equals(fitted.center);
+  $('map').classList.toggle('full', isFull);
+  map.invalidateSize({ animate: false });
+  map.scrollWheelZoom[isFull ? 'enable' : 'disable']();
+  if (isWhole) fitMap();
 }
 
 function drawMarkers(forecasts, waffles, units) {
@@ -366,15 +473,28 @@ function drawMarkers(forecasts, waffles, units) {
   });
   const stops = waffles.map((place) => {
     const name = `Waffle House, ${place.city}, ${place.state}`;
+    const address = `${place.address}, ${place.city}, ${place.state}`;
     const marker = L.marker([place.lat, place.lon], {
       title: name,
       alt: name,
       icon: L.divIcon({ className: 'pin', html: '🧇', iconSize: [MARKER_SIZE, MARKER_SIZE] }),
-    }).bindPopup(() => {
-      const text = document.createElement('span');
-      text.textContent = Number.isFinite(place.detour) ? `${name}: ${nameDetour(place)}` : name;
+    });
+    const note = document.createElement('p');
+    note.setAttribute('role', 'status');
+    marker.bindPopup(() => {
+      const text = document.createElement('div');
+      const line = document.createElement('p');
+      line.textContent = `Waffle House, ${address}${Number.isFinite(place.detour) ? ` (${nameDetour(place)})` : ''}`;
+      text.append(line, note);
       return text;
     });
+    const copyAddress = async () => {
+      note.textContent = '';
+      note.textContent = await copy(address) ? 'Address copied' : 'Copying is not allowed here';
+    };
+    marker.on('click', copyAddress);
+    // Enter opens the popup too, without a click.
+    marker.on('keypress', ({ originalEvent }) => originalEvent.key === 'Enter' && copyAddress());
     // Weather comes first where there is no room for both, unless this is a chosen stop.
     return { point: { lat: place.lat, lon: place.lon, get level() { return place.chosen ? 3 : -1; } }, marker };
   });
