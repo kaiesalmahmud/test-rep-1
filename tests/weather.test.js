@@ -12,6 +12,7 @@ const place = (codes) => ({
     precipitation_probability: codes.map(() => 10),
     wind_speed_10m: codes.map(() => 5),
     wind_gusts_10m: codes.map(() => 9),
+    is_day: codes.map(() => 1),
   },
 });
 
@@ -32,6 +33,27 @@ test('uses the hour the driver reaches each point', async () => {
   assert.equal(url.searchParams.get('timezone'), 'auto');
   assert.equal(url.searchParams.get('past_days'), '1');
   assert.equal(url.searchParams.get('forecast_days'), '16');
+});
+
+test('shows a moon for clear skies in the hours after dark', async () => {
+  const answer = place([0, 0]);
+  answer.hourly.is_day = [1, 0];
+  let url;
+  const fetchFn = async (asked) => {
+    url = new URL(asked);
+    return { ok: true, json: async () => [answer, answer] };
+  };
+  const { forecasts } = await getForecasts([{ lat: 1, lon: 1, time: 0 }, { lat: 2, lon: 2, time: hour }], 0, fetchFn);
+  assert.match(url.searchParams.get('hourly'), /\bis_day\b/);
+  assert.deepEqual(forecasts.map(({ icon, label }) => [icon, label]), [['☀️', 'Clear'], ['🌙', 'Clear']]);
+});
+
+test('changes only icons that show clear sky at night, and no labels', () => {
+  const codes = [0, 1, 2, 3, 45, 61, 71, 95];
+  const icons = (isDay) => codes.map((code) => describe(code, isDay).icon);
+  assert.deepEqual(icons(true), ['☀️', '🌤️', '⛅', '☁️', '🌫️', '🌧️', '🌨️', '⛈️']);
+  assert.deepEqual(icons(false), ['🌙', '🌙', '🌙', '☁️', '🌫️', '🌧️', '🌨️', '⛈️']);
+  for (const code of codes) assert.equal(describe(code, false).label, describe(code, true).label);
 });
 
 test('explains a date without a forecast', async () => {
