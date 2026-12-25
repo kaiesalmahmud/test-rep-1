@@ -3,6 +3,7 @@
 // Run: node tools/update-waffle-houses.mjs
 
 import { writeFile } from 'node:fs/promises';
+import { metresBetween } from '../site/js/route.js';
 
 const get = async (url) => {
   const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
@@ -31,7 +32,14 @@ const hours = (text) => {
   if (!text) return [null];
   return text === 'Mo-Su 00:00-24:00' ? [] : [text.replace(/^Mo-Su (\S+)$/, 'daily $1')];
 };
-const rows = features.map(({ geometry, properties: p }) => {
+// The list can hold an old and a new page for one restaurant. The higher store
+// number is the newer page.
+const unique = [];
+for (const feature of features.sort((a, b) => b.properties.ref - a.properties.ref)) {
+  const [lon, lat] = feature.geometry.coordinates;
+  if (!unique.some((other) => metresBetween(other.geometry.coordinates, [lon, lat]) < 50)) unique.push(feature);
+}
+const rows = unique.map(({ geometry, properties: p }) => {
   const [lon, lat] = geometry.coordinates;
   return JSON.stringify([lat, lon, tidy(p['addr:street_address']), tidy(p['addr:city']), p['addr:state'], ...hours(p.opening_hours)]);
 }).sort();

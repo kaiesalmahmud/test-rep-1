@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { loadWaffleHouses, placesNear, measureDetours, planLink } from '../site/js/waffles.js';
+import { loadWaffleHouses, placesNear, measureDetours, extraDriving, planLink } from '../site/js/waffles.js';
+import { metresBetween } from '../site/js/route.js';
 import { parseDirectionsLink } from '../site/js/link.js';
 
 // A road going east, about 94 km for each degree, at 100 seconds per km.
@@ -49,6 +50,17 @@ test('asks in batches the service accepts, and carries on after one fails', asyn
   assert.deepEqual(seen.map(([, seconds]) => seconds), [...Array(9).fill(null), 60, 60, 60]);
 });
 
+test('knows no detour when the answer has gaps', async () => {
+  const gaps = [[[100, 900], [0, undefined]], [[100], [0, 1000]], [[100, 900]]];
+  for (const rows of gaps) assert.deepEqual(await measure([place(1.5)], async () => matrix(rows)), [['Town 1.5', null]]);
+});
+
+test('adds up the detours that are known', () => {
+  assert.deepEqual(extraDriving([{ detour: 120 }, { detour: 0 }, { detour: 200 }]), { seconds: 320, unknown: 0 });
+  assert.deepEqual(extraDriving([{ detour: 120 }, { detour: null }, {}]), { seconds: 120, unknown: 2 });
+  assert.deepEqual(extraDriving([{}]), { seconds: 0, unknown: 1 });
+});
+
 test('stops asking when the list is no longer shown', async () => {
   let calls = 0;
   let wanted = true;
@@ -72,6 +84,13 @@ test('links to Google Maps with the stops in driving order', () => {
   assert.equal(new URL(planLink(stops, road, [], [])).searchParams.has('avoid'), false);
 });
 
+test('keeps the order of stops when the route doubles back', () => {
+  const back = [0, 1, 2, 1, 0.01, -1].map((lon, i) => ({ lat: 32, lon: lon - 84, distance: i * 94000, time: i }));
+  const stops = [[0, 'A'], [2, 'B'], [0, 'C'], [-1, 'D']].map(([lon, name]) => ({ name, lat: 32, lon: lon - 84 }));
+  const link = planLink(stops, back, [place(0.5, 32, { distance: 330000 })], []);
+  assert.deepEqual(parseDirectionsLink(link).stops.map(({ name }) => name), ['A', 'B', 'Waffle House, 1 Main St, Town 0.5, GA', 'C', 'D']);
+});
+
 test('ships a list of places the page can read', async () => {
   const text = await readFile(new URL('../site/data/waffle-houses.json', import.meta.url), 'utf8');
   const places = await loadWaffleHouses(async () => ({ ok: true, json: async () => JSON.parse(text) }));
@@ -80,5 +99,8 @@ test('ships a list of places the page can read', async () => {
     assert.ok(lat > 24 && lat < 50 && lon > -125 && lon < -66);
     assert.ok(address && city && /^[A-Z]{2}$/.test(state) && (hours === null || hours));
   }
+  // Nobody wants the same one listed twice.
+  const twice = places.filter((a, i) => places.slice(i + 1).some((b) => Math.abs(a.lat - b.lat) < 0.001 && metresBetween([a.lon, a.lat], [b.lon, b.lat]) < 50));
+  assert.deepEqual(twice, []);
   await assert.rejects(loadWaffleHouses(async () => ({ ok: false })), /did not load/);
 });

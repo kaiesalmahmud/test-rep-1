@@ -3,7 +3,7 @@ import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
 import { nameTowns } from './towns.js';
-import { loadWaffleHouses, placesNear, measureDetours, planLink, MAX_STOPS } from './waffles.js';
+import { loadWaffleHouses, placesNear, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { visibleMarkers, MARKER_SIZE } from './markers.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +16,7 @@ let layer;
 let markerLayer;
 let markers = [];
 let trip;
+let lastFound;
 let request = 0;
 let waffleRequest = 0;
 
@@ -23,7 +24,9 @@ $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => trip && show(trip));
 $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
-  check();
+  // The same link keeps its route while stops are chosen on it.
+  const isPlanned = lastFound?.link === $('link').value && lastFound.route.waffles?.some((place) => place.chosen);
+  check(isPlanned ? lastFound : null);
 });
 $('leave-later').addEventListener('click', () => {
   const later = toInput(new Date(trip.better.departure * 1000));
@@ -62,12 +65,13 @@ async function check(found, position) {
     // Whole minutes, like the field, so a suggested time is checked unchanged.
     const anHourAgo = Math.floor(Date.now() / 60000) * 60 - 3600;
     const departure = Math.max(new Date($('departure').value) / 1000, anHourAgo);
-    const { stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position);
+    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position);
+    if (id === request) lastFound = { link, stops, routes, route, mode, avoid };
     say('Getting the forecast…');
     const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
     say(explainRoute(mode, route));
-    trip = { stops, routes, route, mode, avoid, forecasts, better, hoursCompared };
+    trip = { link, stops, routes, route, mode, avoid, forecasts, better, hoursCompared };
     show(trip);
     addTowns(trip, () => id === request);
     addWaffles(trip);
@@ -106,10 +110,11 @@ function usePosition() {
 
 async function findRoutes(say, position) {
   say('Finding the route…');
-  const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink($('link').value), position);
+  const link = $('link').value;
+  const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink(link), position);
   const stops = await locateStops(named);
   const routes = await getRoutes(stops, avoid);
-  return { stops, routes, route: routes[0], mode, avoid };
+  return { link, stops, routes, route: routes[0], mode, avoid };
 }
 
 // Says where the route differs from what the link asks for.
@@ -245,11 +250,10 @@ function showPlan({ stops, route, avoid }) {
   const chosen = route.waffles.filter((place) => place.chosen);
   $('waffle-plan').hidden = chosen.length === 0;
   if (chosen.length === 0) return;
-  const measured = chosen.filter((place) => Number.isFinite(place.detour));
-  const extra = formatExtra(measured.reduce((total, { detour }) => total + detour, 0));
+  const { seconds, unknown } = extraDriving(chosen);
   const count = `${chosen.length} ${chosen.length === 1 ? 'stop' : 'stops'}`;
   const waypoints = chosen.length + stops.length - 2;
-  const notes = [measured.length === chosen.length ? `${count}, ${extra} of extra driving.` : `${count}, at least ${extra} of extra driving.`];
+  const notes = [unknown === chosen.length ? `${count}, extra driving not known.` : `${count}, ${formatExtra(seconds)} of extra driving${unknown ? `, not counting ${unknown} without a time` : ''}.`];
   if (waypoints > MAX_STOPS) notes.push(`Google Maps takes at most ${MAX_STOPS} stops on the way, so choose fewer.`);
   else if (waypoints > 3) notes.push('A phone’s browser may keep only the first 3 stops.');
   $('waffle-total').textContent = notes.join(' ');

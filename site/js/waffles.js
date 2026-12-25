@@ -92,12 +92,19 @@ async function askDetours(points, batch, avoid, fetchFn) {
   const url = `https://valhalla1.openstreetmap.de/sources_to_targets?json=${encodeURIComponent(JSON.stringify(question))}`;
   const response = await fetchFn(url, { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error('No answer from Valhalla');
-  const times = (await response.json()).sources_to_targets.map((row) => row.map(({ time }) => time));
-  const straight = times[0][batch.length];
+  const times = (await response.json()).sources_to_targets;
+  const time = (from, to) => times[from]?.[to]?.time ?? NaN;
+  const straight = time(0, batch.length);
   return batch.map((_, i) => {
-    const [there, back] = [times[0][i], times[i + 1][batch.length]];
-    return [there, back, straight].includes(null) ? null : Math.max(0, there + back - straight);
+    const extra = time(0, i) + time(i + 1, batch.length) - straight;
+    return Number.isFinite(extra) ? Math.max(0, extra) : null;
   });
+}
+
+// The detours together, and how many are left out because they are not known.
+export function extraDriving(chosen) {
+  const known = chosen.filter(({ detour }) => Number.isFinite(detour));
+  return { seconds: known.reduce((total, { detour }) => total + detour, 0), unknown: chosen.length - known.length };
 }
 
 // A Google Maps link for the trip with the chosen places added where the route
@@ -107,8 +114,8 @@ export function planLink(stops, points, chosen, avoid) {
   let reached = 0;
   const own = between.map((stop) => {
     // The trip's own stops keep their order, even if the route doubles back.
-    const nearest = points.reduce((a, b) => (metresFrom(stop, b) < metresFrom(stop, a) ? b : a));
-    reached = Math.max(reached, nearest.distance);
+    const ahead = points.filter((point) => point.distance >= reached);
+    reached = ahead.reduce((a, b) => (metresFrom(stop, b) < metresFrom(stop, a) ? b : a)).distance;
     return { name: nameStop(stop), distance: reached };
   });
   const added = chosen.map((place) => ({ name: `Waffle House, ${place.address}, ${place.city}, ${place.state}`, distance: place.distance }));
