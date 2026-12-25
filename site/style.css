@@ -43,14 +43,14 @@ input, select, button { width: 100%; min-height: 2.75rem; padding: .5rem .75rem;
 input, select { display: block; margin-top: .25rem; font-weight: 400; color: inherit; background: var(--card); border: 1px solid var(--quiet); }
 #link-row { display: flex; gap: .5rem; align-items: end; }
 #link { min-width: 0; }
-#link-help { margin: .25rem 0 0; }
+#link-help, #paste-status { margin: .25rem 0 0; }
 #paste { width: auto; }
 /* iPhones make this field as wide as their longest date unless told not to. */
 #departure { -webkit-appearance: none; appearance: none; min-width: 0; }
 @media (max-width: 30rem) { form { grid-template-columns: 1fr; } }
 button { border: 0; background: var(--sign); color: #fff; font-weight: 600; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--care); outline-offset: 2px; }
-#status:empty, #progress:empty { display: none; }
+#status:empty, #progress:empty, #paste-status:empty { display: none; }
 .error { color: var(--hazard); }
 h2 { margin: 1.5rem 0 0; font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
 #totals { margin: .25rem 0; color: var(--quiet); }
