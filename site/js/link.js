@@ -53,8 +53,8 @@ function fromOlderQuery(query) {
   const stops = [query.get('saddr') ?? '', ...query.get('daddr').split(/\s+to:/)].map(toStop);
   const codes = (query.get('geocode') ?? '').split(';');
   if (codes.length === stops.length) codes.forEach((code, i) => Object.assign(stops[i], readGeocode(code)));
-  // The first letter is the way of travelling, and the others what to avoid.
-  const [mode, ...avoid] = query.get('dirflg') ?? '';
+  // One letter for the way of travelling, if any, then one for each thing to avoid.
+  const [, mode, avoid] = (query.get('dirflg') ?? '').match(/^([dbwr]?)(.*)$/s);
   return {
     stops,
     mode: { b: 'bicycling', w: 'walking', r: 'transit' }[mode] ?? 'driving',

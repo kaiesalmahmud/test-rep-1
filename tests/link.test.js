@@ -136,6 +136,8 @@ test('reads what the driver wants to avoid from every form of link', () => {
     [`https://www.google.com/maps/dir/Austin/Dallas/@31,-98,8z/data=!4m17!4m16${places}!2m2!1b1!2b1!3e0`, ['highways', 'tolls']],
     ['https://maps.google.com/?saddr=Austin&daddr=Dallas&dirflg=dht', ['highways', 'tolls']],
     ['https://maps.google.com/?saddr=Austin&daddr=Dallas&dirflg=d', []],
+    ['https://maps.google.com/?saddr=Austin&daddr=Dallas&dirflg=t', ['tolls']],
+    ['https://maps.google.com/?saddr=Austin&daddr=Dallas&dirflg=ht', ['highways', 'tolls']],
     ['https://www.google.com/maps/dir/?api=1&origin=Austin&destination=Dallas&avoid=tolls,ferries', ['tolls']],
     ['https://www.google.com/maps/dir/Austin/Dallas/', []],
   ];

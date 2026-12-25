@@ -20,15 +20,15 @@ async function locate(stop, fetchFn) {
   return { ...stop, lat, lon };
 }
 
-// The best routes first. `ignoredAvoid` says that the roads to avoid could not be
-// taken into account.
+// The best routes first. Each lists in `unavoided` what it uses, or may use, of
+// the roads to avoid.
 export async function getRoutes(stops, avoid = [], fetchFn = fetch) {
   try {
-    return { routes: await askValhalla(stops, avoid, fetchFn), ignoredAvoid: false };
+    return await askValhalla(stops, avoid, fetchFn);
   } catch {
     // It refuses trips over 1,500 km. OSRM takes those, and explains any other
     // problem, but knows nothing about tolls.
-    return { routes: [await getRoute(stops, fetchFn)], ignoredAvoid: avoid.length > 0 };
+    return [{ ...await getRoute(stops, fetchFn), unavoided: avoid }];
   }
 }
 
@@ -43,10 +43,11 @@ async function askValhalla(stops, avoid, fetchFn) {
   const response = await fetchFn(url, { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error('No answer from Valhalla');
   const { trip, alternates = [] } = await response.json();
-  return [trip, ...alternates.map((other) => other.trip)].map(readTrip);
+  return [trip, ...alternates.map((other) => other.trip)].map((option) => readTrip(option, avoid));
 }
 
-function readTrip({ legs, summary }) {
+function readTrip({ legs, summary }, avoid) {
+  const uses = { tolls: summary.has_toll, highways: summary.has_highway };
   const coordinates = [];
   const durations = [];
   const roads = new Map();
@@ -69,7 +70,8 @@ function readTrip({ legs, summary }) {
   const total = { distance: summary.length * 1000, duration: summary.time };
   return {
     name: [...roads.keys()].filter((name) => main.includes(name)).join(' and '),
-    tolls: summary.has_toll,
+    tolls: uses.tolls,
+    unavoided: avoid.filter((road) => uses[road]),
     ...total,
     points: timePoints(coordinates, durations, total),
   };

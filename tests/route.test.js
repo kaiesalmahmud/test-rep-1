@@ -73,7 +73,7 @@ const eastward = { shape: encode([[30, -90], [30, -89], [30, -88]]), maneuvers: 
 test('offers each route with its roads, tolls and times', async () => {
   let asked;
   const other = tripOf([{ ...eastward, maneuvers: [move(0, 2, 500, 200, 'US 84')] }], { length: 200, time: 500, has_toll: true });
-  const { routes, ignoredAvoid } = await getRoutes(ends, ['tolls'], async (url) => {
+  const routes = await getRoutes(ends, ['tolls'], async (url) => {
     asked = new URL(url);
     return { ok: true, json: async () => ({ ...tripOf([eastward], { length: 193, time: 400 }), alternates: [other] }) };
   });
@@ -81,19 +81,29 @@ test('offers each route with its roads, tolls and times', async () => {
   assert.deepEqual(question.locations, ends);
   assert.deepEqual(question.costing_options, { auto: { use_tolls: 0 } });
   assert.equal(question.alternates, 2);
-  assert.equal(ignoredAvoid, false);
-  assert.deepEqual(routes.map(({ name, distance, duration, tolls }) => ({ name, distance, duration, tolls })), [
-    { name: 'I-16 and I-95', distance: 193000, duration: 400, tolls: false },
-    { name: 'US 84', distance: 200000, duration: 500, tolls: true },
+  assert.deepEqual(routes.map(({ points, ...route }) => route), [
+    { name: 'I-16 and I-95', distance: 193000, duration: 400, tolls: false, unavoided: [] },
+    { name: 'US 84', distance: 200000, duration: 500, tolls: true, unavoided: ['tolls'] },
   ]);
   assert.deepEqual(routes[0].points.map(({ lat, lon, time }) => [lat, lon, Math.round(time)]), [[30, -90, 0], [30, -89, 100], [30, -88, 400]]);
 });
 
 test('joins the parts of a trip with stops on the way', async () => {
   const second = { shape: encode([[30, -88], [31, -88]]), maneuvers: [move(0, 1, 200, 111, 'I 65 North')] };
-  const { routes } = await getRoutes([...ends, { lat: 31, lon: -88 }], [], answer(tripOf([eastward, second], { length: 304, time: 600 })));
+  const routes = await getRoutes([...ends, { lat: 31, lon: -88 }], [], answer(tripOf([eastward, second], { length: 304, time: 600 })));
   assert.equal(routes.length, 1);
   assert.deepEqual(routes[0].points.map(({ lat, lon, time }) => [lat, lon, Math.round(time)]), [[30, -90, 0], [30, -89, 100], [30, -88, 400], [31, -88, 600]]);
+});
+
+test('asks to avoid highways, and says when a route still uses them', async () => {
+  let asked;
+  const fetchFn = async (url) => {
+    asked = JSON.parse(new URL(url).searchParams.get('json'));
+    return { ok: true, json: async () => tripOf([eastward], { length: 193, time: 400, has_highway: true }) };
+  };
+  assert.deepEqual((await getRoutes(ends, ['highways', 'tolls'], fetchFn))[0].unavoided, ['highways']);
+  assert.deepEqual(asked.costing_options, { auto: { use_highways: 0, use_tolls: 0 } });
+  assert.deepEqual((await getRoutes(ends, [], fetchFn))[0].unavoided, []);
 });
 
 test('falls back to the other service, and says what was not avoided', async () => {
@@ -106,8 +116,8 @@ test('falls back to the other service, and says what was not avoided', async () 
   for (const failure of failures) {
     const fetchFn = async (url) => (url.includes('valhalla') ? failure() : { ok: true, json: async () => osrm });
     for (const avoid of [[], ['tolls']]) {
-      const { routes, ignoredAvoid } = await getRoutes(ends, avoid, fetchFn);
-      assert.equal(ignoredAvoid, avoid.length > 0);
+      const routes = await getRoutes(ends, avoid, fetchFn);
+      assert.deepEqual(routes[0].unavoided, avoid);
       assert.deepEqual(routes.map((route) => [route.name, route.distance, route.points.length]), [['', 2000, 3]]);
     }
   }

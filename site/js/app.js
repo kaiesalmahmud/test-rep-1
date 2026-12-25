@@ -57,12 +57,12 @@ async function check(found, position) {
     // Whole minutes, like the field, so a suggested time is checked unchanged.
     const anHourAgo = Math.floor(Date.now() / 60000) * 60 - 3600;
     const departure = Math.max(new Date($('departure').value) / 1000, anHourAgo);
-    const { stops, routes, route, note } = found ?? await findRoutes(say, position);
+    const { stops, routes, route, mode } = found ?? await findRoutes(say, position);
     say('Getting the forecast…');
     const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
-    say(note);
-    trip = { stops, routes, route, note, forecasts, better, hoursCompared };
+    say(explainRoute(mode, route));
+    trip = { stops, routes, route, mode, forecasts, better, hoursCompared };
     show(trip);
   } catch (error) {
     if (error instanceof MissingStartError) {
@@ -101,11 +101,16 @@ async function findRoutes(say, position) {
   say('Finding the route…');
   const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink($('link').value), position);
   const stops = await locateStops(named);
-  const { routes, ignoredAvoid } = await getRoutes(stops, avoid);
+  const routes = await getRoutes(stops, avoid);
+  return { stops, routes, route: routes[0], mode };
+}
+
+// Says where the route differs from what the link asks for.
+function explainRoute(mode, { unavoided }) {
   const notes = [];
   if (mode !== 'driving') notes.push(`The link is for ${mode}, but only driving is supported, so this shows the drive.`);
-  if (ignoredAvoid) notes.push(`This route may use ${avoid.join(' and ')}, which your link avoids. They could not be avoided for this trip.`);
-  return { stops, routes, route: routes[0], note: notes.join(' ') };
+  if (unavoided.length > 0) notes.push(`Your link avoids ${unavoided.join(' and ')}, but this route may still use them.`);
+  return notes.join(' ');
 }
 
 function show({ stops, routes, route, forecasts, better, hoursCompared }) {
