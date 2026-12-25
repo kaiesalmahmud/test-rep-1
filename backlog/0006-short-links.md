@@ -1,6 +1,6 @@
 ---
 title: Read short links from the Share button
-status: ready
+status: done
 owner: claude
 depends:
 ---
