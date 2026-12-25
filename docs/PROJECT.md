@@ -19,10 +19,14 @@ All are free, need no key, and answer calls from a web page.
 | Service | Used for | Limits to respect |
 | --- | --- | --- |
 | [Open-Meteo](https://open-meteo.com/en/terms) | Forecast | Non-commercial, under 10,000 calls a day |
-| [Valhalla at FOSSGIS](https://valhalla.openstreetmap.de/) | Driving routes, avoiding tolls or highways | Fair use, one call a second, trips up to 1,500 km |
+| [Valhalla at FOSSGIS](https://valhalla.openstreetmap.de/) | Driving routes, avoiding tolls or highways, and detours to a stop | Fair use, one call a second, trips up to 1,500 km |
 | [OSRM demo server](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) | Driving route when Valhalla cannot | Light use, credit shown |
 | [Photon](https://photon.komoot.io/) | Finding places without coordinates, and naming towns on the way | Fair use |
 | [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) | Map picture | Credit shown |
+
+Waffle House locations are a file in `site/data/`, collected by
+[All the Places](https://www.alltheplaces.xyz/) under CC0. Refresh it now and then
+with `node tools/update-waffle-houses.mjs`.
 
 Google does not let a web page follow a short `maps.app.goo.gl` link. The
 Cloudflare Worker in `worker/` does that one step and keeps nothing. The free plan
