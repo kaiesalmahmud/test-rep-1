@@ -1,6 +1,6 @@
 ---
 title: Plan Waffle House stops along the route
-status: ready
+status: done
 owner: claude
 depends:
 ---
