@@ -34,6 +34,9 @@ label { font-size: .875rem; font-weight: 600; min-width: 0; }
 .wide, button { grid-column: 1 / -1; }
 input, select, button { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; font: inherit; font-size: 1rem; border-radius: .5rem; }
 input, select { display: block; margin-top: .25rem; font-weight: 400; color: inherit; background: var(--card); border: 1px solid var(--quiet); }
+/* iPhones make this field as wide as their longest date unless told not to. */
+#departure { -webkit-appearance: none; appearance: none; min-width: 0; }
+@media (max-width: 30rem) { form { grid-template-columns: 1fr; } }
 button { border: 0; background: var(--sign); color: #fff; font-weight: 600; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--care); outline-offset: 2px; }
 #status:empty { display: none; }

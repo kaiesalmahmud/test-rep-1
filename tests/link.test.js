@@ -41,6 +41,12 @@ test('explains links it cannot use', () => {
   const cases = [
     ['https://maps.app.goo.gl/abc123', /Short links/],
     ['https://www.google.com/maps/place/Austin', /not a Google Maps directions link/],
+    ['https://maps.google.com/?q=Austin', /not a Google Maps directions link/],
+    ['https://www.google.com/search?daddr=Waco', /not a Google Maps directions link/],
+    ['https://maps.google.com/url?saddr=Austin&daddr=Waco', /not a Google Maps directions link/],
+    ['https://maps.google.com.evil.example/?saddr=Austin&daddr=Waco', /not a Google Maps directions link/],
+    ['https://maps.google.com/?saddr=Austin&daddr=', /no fixed start or destination/],
+    ['https://maps.google.com/?saddr=Austin&daddr=Current+Location', /no fixed start or destination/],
     ['https://google.com.evil.example/maps/dir/A/B', /not a Google Maps directions link/],
     ['https://www.google.com/maps/dir/Austin//@32,-96,8z', /no fixed start or destination/],
     ['https://www.google.com/maps/dir///@32,-96,8z', /no fixed start or destination/],
@@ -65,6 +71,8 @@ test('says when only the start is missing', () => {
     'https://www.google.com/maps/dir//Dallas/',
     'https://www.google.com/maps/dir/My+Location/Waco/Dallas/',
     'https://www.google.com/maps/dir/?api=1&destination=Dallas',
+    'https://maps.google.com/?daddr=Dallas',
+    'https://maps.google.com/?saddr=Current+Location&daddr=Dallas',
   ];
   for (const link of links) {
     assert.throws(() => parseDirectionsLink(link), (error) => error instanceof MissingStartError && /Your location/.test(error.message), link);
@@ -83,4 +91,37 @@ test('starts from the given position only when the link has no start', () => {
   const own = { name: 'Your location', lat: 30.26, lon: -97.74 };
   assert.deepEqual(parseDirectionsLink(planned).stops[0], own);
   assert.deepEqual(parseDirectionsLink(planned, position).stops[0], own);
+});
+
+// Positions as the iPhone app writes them: marked little-endian millionths of a
+// degree, then the place's id.
+function geocode(lat, lon) {
+  const bytes = Buffer.alloc(28, 0xfb);
+  bytes[0] = 0x15;
+  bytes.writeInt32LE(Math.round(lat * 1e6), 1);
+  bytes[5] = 0x1d;
+  bytes.writeInt32LE(Math.round(lon * 1e6), 6);
+  return encodeURIComponent(bytes.toString('base64').replace(/\+/g, '-').replace(/\//g, '_'));
+}
+
+test('reads a link shared from the iPhone app, with its positions', () => {
+  const link = `https://maps.google.com/?geocode=${geocode(30.267153, -97.743061)};${geocode(31.557592, -97.128992)}&daddr=Waco,+TX&saddr=Austin,+TX&dirflg=dt&g_st=ic`;
+  const trip = {
+    mode: 'driving',
+    stops: [{ name: 'Austin, TX', lat: 30.267153, lon: -97.743061 }, { name: 'Waco, TX', lat: 31.557592, lon: -97.128992 }],
+  };
+  assert.deepEqual(parseDirectionsLink(link), trip);
+  assert.deepEqual(parseDirectionsLink(link.replace('maps.google.com/', 'www.google.com/maps')), trip);
+});
+
+test('reads stops on the way and the way of travelling from the older form', () => {
+  const link = parseDirectionsLink(`https://maps.google.com/maps?saddr=Austin&daddr=Waco+to:Dallas&dirflg=b&geocode=;${geocode(31.5, -97.1)};`);
+  assert.deepEqual(link, { mode: 'bicycling', stops: [{ name: 'Austin' }, { name: 'Waco', lat: 31.5, lon: -97.1 }, { name: 'Dallas' }] });
+});
+
+test('ignores positions it cannot read or match to a stop', () => {
+  const names = [{ name: 'Austin' }, { name: 'Waco' }];
+  for (const codes of ['nonsense;%25%25', geocode(31.5, -97.1), `${geocode(95, 0)};AAAA`]) {
+    assert.deepEqual(parseDirectionsLink(`https://maps.google.com/?saddr=Austin&daddr=Waco&geocode=${codes}`).stops, names, codes);
+  }
 });
