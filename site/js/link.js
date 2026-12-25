@@ -19,10 +19,12 @@ export function parseDirectionsLink(text, position) {
   if (/(^|\.)goo\.gl$/.test(url.hostname)) {
     throw new LinkError('Short links cannot be read here. Open it in a browser, wait for the map, then copy the full address from the address bar.');
   }
-  if (!/(^|\.)google(\.[a-z]{2,3}){1,2}$/.test(url.hostname) || !url.pathname.startsWith('/maps/dir')) {
+  const older = url.searchParams.has('daddr') && (/^\/maps\/?$/.test(url.pathname) || (url.hostname.startsWith('maps.') && url.pathname === '/'));
+  if (!/(^|\.)google(\.[a-z]{2,3}){1,2}$/.test(url.hostname) || !(older || url.pathname.startsWith('/maps/dir'))) {
     throw new LinkError('That is not a Google Maps directions link. It should start with https://www.google.com/maps/dir/');
   }
-  const link = url.searchParams.has('destination') ? fromQuery(url.searchParams) : fromPath(url.pathname);
+  const link = older ? fromOlderQuery(url.searchParams)
+    : url.searchParams.has('destination') ? fromQuery(url.searchParams) : fromPath(url.pathname);
   const [start, ...others] = link.stops;
   if (others.length > 0 && !others.some(isMissing) && isOwnLocation(start)) {
     // A position in the link itself is where the trip was planned from.
@@ -41,6 +43,32 @@ export function parseDirectionsLink(text, position) {
 function fromQuery(query) {
   const names = [query.get('origin') ?? '', ...(query.get('waypoints') ?? '').split('|').filter(Boolean), query.get('destination')];
   return { stops: names.map(toStop), mode: query.get('travelmode') ?? 'driving' };
+}
+
+// The older form, which the iPhone app still shares. `geocode` has one code for
+// each stop, and some can be empty.
+function fromOlderQuery(query) {
+  const stops = [query.get('saddr') ?? '', ...query.get('daddr').split(/\s+to:/)].map(toStop);
+  const codes = (query.get('geocode') ?? '').split(';');
+  if (codes.length === stops.length) codes.forEach((code, i) => Object.assign(stops[i], readGeocode(code)));
+  const mode = { b: 'bicycling', w: 'walking', r: 'transit' }[query.get('dirflg')?.[0]];
+  return { stops, mode: mode ?? 'driving' };
+}
+
+// A code starts with the latitude and longitude in millionths of a degree, each
+// after a marker byte.
+function readGeocode(code) {
+  let bytes;
+  try {
+    bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0));
+  } catch {
+    return null;
+  }
+  if (bytes.length < 10 || bytes[0] !== 0x15 || bytes[5] !== 0x1d) return null;
+  const view = new DataView(bytes.buffer);
+  const lat = view.getInt32(1, true) / 1e6;
+  const lon = view.getInt32(6, true) / 1e6;
+  return isPosition(lat, lon) ? { lat, lon } : null;
 }
 
 function fromPath(pathname) {
