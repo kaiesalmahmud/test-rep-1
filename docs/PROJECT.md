@@ -21,7 +21,7 @@ All are free, need no key, and answer calls from a web page.
 | [Open-Meteo](https://open-meteo.com/en/terms) | Forecast | Non-commercial, under 10,000 calls a day |
 | [Valhalla at FOSSGIS](https://valhalla.openstreetmap.de/) | Driving routes, avoiding tolls or highways | Fair use, one call a second, trips up to 1,500 km |
 | [OSRM demo server](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) | Driving route when Valhalla cannot | Light use, credit shown |
-| [Photon](https://photon.komoot.io/) | Finding places without coordinates | Fair use |
+| [Photon](https://photon.komoot.io/) | Finding places without coordinates, and naming towns on the way | Fair use |
 | [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) | Map picture | Credit shown |
 
 Google does not let a web page follow a short `maps.app.goo.gl` link. The
