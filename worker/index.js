@@ -1,0 +1,44 @@
+// Cloudflare Worker that says where a short Google Maps link leads. Google does
+// not let a web page find out by itself. It keeps and logs nothing.
+
+const MAX_LENGTH = 200;
+
+export default {
+  async fetch(request, env) {
+    if (request.headers.get('Origin') !== env.ALLOWED_ORIGIN) return reply(env, 403, 'Not allowed');
+    if (request.method !== 'POST') return reply(env, 405, 'Use POST');
+
+    // Only the code is used, so no other address can ever be fetched.
+    const text = (await request.text()).slice(0, MAX_LENGTH);
+    const code = text.match(/^https:\/\/maps\.app\.goo\.gl\/([\w-]+)(?:\?\S*)?$/)?.[1];
+    if (!code) return reply(env, 400, 'Not a short Google Maps link');
+
+    let target;
+    try {
+      const response = await fetch(`https://maps.app.goo.gl/${code}`, { redirect: 'manual', signal: AbortSignal.timeout(8000) });
+      target = response.headers.get('Location');
+    } catch {
+      return reply(env, 502, 'Google is not answering');
+    }
+    return isGoogleMaps(target) ? reply(env, 200, target) : reply(env, 404, 'The link does not lead to Google Maps');
+  },
+};
+
+function isGoogleMaps(address) {
+  if (!address || !URL.canParse(address)) return false;
+  const { protocol, hostname, pathname } = new URL(address);
+  return protocol === 'https:' && /^(www|maps)\.google(\.[a-z]{2,3}){1,2}$/.test(hostname)
+    && (hostname.startsWith('maps.') || /^\/maps(\/|$)/.test(pathname));
+}
+
+function reply(env, status, text) {
+  return new Response(text, {
+    status,
+    headers: {
+      'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN,
+      'Cache-Control': 'no-store',
+      'Content-Type': 'text/plain; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}

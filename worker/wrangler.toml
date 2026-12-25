@@ -1,0 +1,12 @@
+name = "route-weather-links"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+ALLOWED_ORIGIN = "https://kaiesalmahmud.github.io"
+
+# Links say where people travel, so none are logged.
+[observability]
+enabled = false

@@ -1,4 +1,5 @@
 import { parseDirectionsLink, MissingStartError } from './link.js';
+import { expandShortLink } from './short-link.js';
 import { locateStops, getRoute, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
 import { visibleMarkers, MARKER_SIZE } from './markers.js';
@@ -97,8 +98,8 @@ function usePosition() {
 }
 
 async function findRoute(say, position) {
-  const { stops: named, mode } = parseDirectionsLink($('link').value, position);
   say('Finding the route…');
+  const { stops: named, mode } = parseDirectionsLink(await expandShortLink($('link').value), position);
   const stops = await locateStops(named);
   return { stops, route: await getRoute(stops), mode };
 }
