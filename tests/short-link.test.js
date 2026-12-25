@@ -20,12 +20,17 @@ test('asks the helper for the full link, also from shared text', async () => {
 
 test('sends nothing for a full link, or without a helper', async () => {
   const fetchFn = () => assert.fail('nothing should be sent');
-  assert.equal(await expandShortLink(full, helper, fetchFn), full);
+  const others = [full, `${full}?entry=maps.app.goo.gl/abc`, 'https://evil.example/maps.app.goo.gl/abc', 'https://notmaps.app.goo.gl/abc', 'hello there', ''];
+  for (const text of others) assert.equal(await expandShortLink(text, helper, fetchFn), text);
   assert.equal(await expandShortLink('https://maps.app.goo.gl/abc', '', fetchFn), 'https://maps.app.goo.gl/abc');
 });
 
 test('explains what to do when the helper fails', async () => {
-  const failures = [async () => new Response('no', { status: 502 }), async () => { throw new TypeError('offline'); }];
+  const failures = [
+    async () => new Response('no', { status: 502 }),
+    async () => { throw new TypeError('offline'); },
+    async () => ({ ok: true, text: async () => { throw new TypeError('cut off'); } }),
+  ];
   for (const fetchFn of failures) {
     await assert.rejects(expandShortLink('https://maps.app.goo.gl/abc', helper, fetchFn), (error) => error instanceof LinkError && /copy the full address/.test(error.message));
   }

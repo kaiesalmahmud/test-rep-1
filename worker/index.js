@@ -9,13 +9,14 @@ export default {
     if (request.method !== 'POST') return reply(env, 405, 'Use POST');
 
     // Only the code is used, so no other address can ever be fetched.
-    const text = (await request.text()).slice(0, MAX_LENGTH);
-    const code = text.match(/^https:\/\/maps\.app\.goo\.gl\/([\w-]+)(?:\?\S*)?$/)?.[1];
+    const text = await request.text();
+    const code = text.length <= MAX_LENGTH && text.match(/^https:\/\/maps\.app\.goo\.gl\/([\w-]+)(?:\?\S*)?$/)?.[1];
     if (!code) return reply(env, 400, 'Not a short Google Maps link');
 
     let target;
     try {
       const response = await fetch(`https://maps.app.goo.gl/${code}`, { redirect: 'manual', signal: AbortSignal.timeout(8000) });
+      if (response.status === 429 || response.status >= 500) return reply(env, 502, 'Google is not answering');
       target = response.headers.get('Location');
     } catch {
       return reply(env, 502, 'Google is not answering');
@@ -28,7 +29,7 @@ function isGoogleMaps(address) {
   if (!address || !URL.canParse(address)) return false;
   const { protocol, hostname, pathname } = new URL(address);
   return protocol === 'https:' && /^(www|maps)\.google(\.[a-z]{2,3}){1,2}$/.test(hostname)
-    && (hostname.startsWith('maps.') || /^\/maps(\/|$)/.test(pathname));
+    && (/^\/maps(\/|$)/.test(pathname) || (hostname.startsWith('maps.') && pathname === '/'));
 }
 
 function reply(env, status, text) {

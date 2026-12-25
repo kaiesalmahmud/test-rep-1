@@ -9,15 +9,22 @@ const HOW_TO_COPY = 'Open it in a browser, wait for the map, then copy the full 
 
 // Text without a short link comes back unchanged and is sent nowhere.
 export async function expandShortLink(text, helper = HELPER, fetchFn = fetch) {
-  const short = text.match(/(?:https?:\/\/)?(maps\.app\.goo\.gl\/[\w-]+)/i)?.[1];
+  const short = findShortLink(text);
   if (!short || !helper) return text;
-  let response;
   try {
     // A plain text body needs no extra permission request from the browser.
-    response = await fetchFn(helper, { method: 'POST', body: short.replace(/^[^/]+/, 'https://maps.app.goo.gl') });
+    const response = await fetchFn(helper, { method: 'POST', body: short });
+    if (response.ok) return await response.text();
   } catch {
-    throw new LinkError(`The short link could not be looked up. Check your connection, or do this: ${HOW_TO_COPY}`);
+    // Explained below, like any other failure.
   }
-  if (!response.ok) throw new LinkError(`The short link could not be looked up. ${HOW_TO_COPY}`);
-  return response.text();
+  throw new LinkError(`The short link could not be looked up. ${HOW_TO_COPY}`);
+}
+
+function findShortLink(text) {
+  // The same link that parseDirectionsLink would read.
+  const link = text.match(/https?:\/\/\S+/)?.[0] ?? `https://${text.trim()}`;
+  if (!URL.canParse(link)) return null;
+  const { hostname, pathname } = new URL(link);
+  return hostname === 'maps.app.goo.gl' && /^\/[\w-]+$/.test(pathname) ? `https://${hostname}${pathname}` : null;
 }

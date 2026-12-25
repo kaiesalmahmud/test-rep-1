@@ -12,7 +12,7 @@ async function ask(t, body, google, { origin = env.ALLOWED_ORIGIN, method = 'POS
     asked.push([url, options.redirect]);
     return google();
   });
-  const request = new Request('https://helper.example/', { method, headers: { Origin: origin }, body: method === 'POST' ? body : undefined });
+  const request = new Request('https://helper.example/', { method, headers: origin ? { Origin: origin } : {}, body: method === 'POST' ? body : undefined });
   const response = await worker.fetch(request, env);
   t.mock.restoreAll();
   return { status: response.status, text: await response.text(), allowed: response.headers.get('Access-Control-Allow-Origin'), asked };
@@ -31,12 +31,14 @@ test('refuses other sites, methods and links without fetching anything', async (
   const short = 'https://maps.app.goo.gl/abc';
   const cases = [
     [403, short, { origin: 'https://other.example' }],
+    [403, short, { origin: null }],
     [405, short, { method: 'GET' }],
     [400, 'https://evil.example/abc'],
     [400, 'https://maps.app.goo.gl.evil.example/abc'],
     [400, 'https://maps.app.goo.gl@evil.example/abc'],
     [400, 'https://maps.app.goo.gl/../abc'],
     [400, `https://maps.app.goo.gl/abc ${short}`],
+    [400, `https://maps.app.goo.gl/${'a'.repeat(200)}`],
     [400, ''],
   ];
   for (const [status, body, options] of cases) {
@@ -47,11 +49,20 @@ test('refuses other sites, methods and links without fetching anything', async (
 });
 
 test('never passes on an address outside Google Maps', async (t) => {
-  for (const target of ['https://evil.example/maps/dir/A/B', 'https://www.google.com/url?q=https://evil.example', 'http://www.google.com/maps/dir/A/B', 'https://www.google.com.evil.example/maps/', undefined]) {
+  for (const target of ['https://evil.example/maps/dir/A/B', 'https://www.google.com/url?q=https://evil.example', 'https://maps.google.com/url?q=https://evil.example', 'http://www.google.com/maps/dir/A/B', 'https://www.google.com.evil.example/maps/', undefined]) {
     assert.equal((await ask(t, 'https://maps.app.goo.gl/abc', leadsTo(target))).status, 404, target);
   }
 });
 
+test('passes on addresses on the older Maps domain', async (t) => {
+  for (const target of ['https://maps.google.com/?saddr=Austin&daddr=Waco', 'https://maps.google.co.uk/maps/dir/Leeds/York/']) {
+    assert.equal((await ask(t, 'https://maps.app.goo.gl/abc', leadsTo(target))).text, target);
+  }
+});
+
 test('says so when Google does not answer', async (t) => {
+  for (const status of [429, 500, 503]) {
+    assert.equal((await ask(t, 'https://maps.app.goo.gl/abc', () => new Response('busy', { status }))).status, 502, status);
+  }
   assert.equal((await ask(t, 'https://maps.app.goo.gl/abc', () => { throw new TypeError('down'); })).status, 502);
 });
