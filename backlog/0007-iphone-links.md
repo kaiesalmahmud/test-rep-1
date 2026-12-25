@@ -1,6 +1,6 @@
 ---
 title: Make links shared from an iPhone work
-status: ready
+status: done
 owner: claude
 depends:
 ---
