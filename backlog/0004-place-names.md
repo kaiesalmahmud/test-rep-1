@@ -1,6 +1,6 @@
 ---
 title: Name the nearest town for each point
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

@@ -2,6 +2,7 @@ import { parseDirectionsLink, MissingStartError } from './link.js';
 import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
+import { nameTowns } from './towns.js';
 import { visibleMarkers, MARKER_SIZE } from './markers.js';
 
 const $ = (id) => document.getElementById(id);
@@ -64,6 +65,7 @@ async function check(found, position) {
     say(explainRoute(mode, route));
     trip = { stops, routes, route, mode, forecasts, better, hoursCompared };
     show(trip);
+    addTowns(trip, () => id === request);
   } catch (error) {
     if (error instanceof MissingStartError) {
       say(error.message);
@@ -113,18 +115,46 @@ function explainRoute(mode, { unavoided }) {
   return notes.join(' ');
 }
 
+// Fills in town names as they arrive, first for the point the summary is about.
+function addTowns({ forecasts }, isShown) {
+  const worst = worstOf(forecasts);
+  const order = [worst, ...forecasts.filter((point) => point !== worst)];
+  nameTowns(order, (point, town) => {
+    point.town = town;
+    const units = chosenUnits();
+    $('timeline').children[forecasts.indexOf(point)].querySelector('.distance').textContent = place(point, units);
+    if (point === worst) showVerdict(worst, units);
+  }, isShown);
+}
+
+function showVerdict(worst, units) {
+  $('verdict').textContent = worst.level === 0
+    ? 'No rough weather expected along the way.'
+    : `${RISK[worst.level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
+  $('verdict').dataset.level = worst.level;
+}
+
+function place(point, units) {
+  return units.distance(point.distance) + nearTown(point);
+}
+
+function nearTown({ town }) {
+  return town ? `, near ${town}` : '';
+}
+
+function chosenUnits() {
+  return $('units').value === 'imperial' ? imperial : metric;
+}
+
 function show({ stops, routes, route, forecasts, better, hoursCompared }) {
-  const units = $('units').value === 'imperial' ? imperial : metric;
+  const units = chosenUnits();
   $('result').hidden = false;
   $('places').textContent = stops.map((stop) => stop.name).join(' → ');
   $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}`;
   $('routes').hidden = routes.length < 2;
   $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
   const worst = worstOf(forecasts);
-  $('verdict').textContent = worst.level === 0
-    ? 'No rough weather expected along the way.'
-    : `${RISK[worst.level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in.`;
-  $('verdict').dataset.level = worst.level;
+  showVerdict(worst, units);
   $('advice').textContent = advise(worst, better, hoursCompared, units);
   $('leave-later').hidden = !better;
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
@@ -171,7 +201,7 @@ function row(point, units) {
     item.append(span);
   };
   add('time', formatTime(point));
-  add('distance', units.distance(point.distance));
+  add('distance', place(point, units));
   add('icon', point.icon);
   item.lastChild.setAttribute('aria-hidden', 'true');
   add('label', point.level ? `${point.label} · ${RISK[point.level]}` : point.label);
