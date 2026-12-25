@@ -41,8 +41,10 @@
       <p id="verdict"></p>
       <p id="advice"></p>
       <button id="leave-later" type="button" hidden></button>
+      <button id="share" type="button">Share this trip</button>
+      <p id="share-status" role="status"></p>
       <label id="waffle-option"><input id="show-waffles" type="checkbox"> Show Waffle Houses along the route</label>
-      <div id="map"></div>
+      <div id="map-space"><div id="map"></div></div>
       <section id="waffles" aria-labelledby="waffle-title" hidden>
         <h3 id="waffle-title">Waffle Houses along the route</h3>
         <p id="waffle-status" role="status"></p>
@@ -54,7 +56,7 @@
     </section>
   </main>
   <footer>
-    <p>The places in your link, and your position if you choose to use it, are sent to the services that answer: routes by <a href="https://valhalla.openstreetmap.de/">Valhalla</a> or <a href="https://project-osrm.org/">OSRM</a>, place search and town names by <a href="https://photon.komoot.io/">Photon</a>, weather by <a href="https://open-meteo.com/">Open-Meteo</a>. Waffle House locations come from <a href="https://www.alltheplaces.xyz/">All the Places</a>, and Valhalla works out the detours. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. A short maps.app.goo.gl link is first looked up by this site's own helper on Cloudflare. Nothing is stored here.</p>
+    <p>The places in your link, and your position if you choose to use it, are sent to the services that answer: routes by <a href="https://valhalla.openstreetmap.de/">Valhalla</a> or <a href="https://project-osrm.org/">OSRM</a>, place search and town names by <a href="https://photon.komoot.io/">Photon</a>, weather by <a href="https://open-meteo.com/">Open-Meteo</a>. Waffle House locations come from <a href="https://www.alltheplaces.xyz/">All the Places</a>, and Valhalla works out the detours. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. A short maps.app.goo.gl link is first looked up by this site's own helper on Cloudflare. A link you share holds the places and times of your trip, for anyone who has the link. Nothing is stored here.</p>
   </footer>
 </body>
 </html>

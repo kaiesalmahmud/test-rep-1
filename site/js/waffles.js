@@ -105,6 +105,13 @@ async function askDetours(points, batch, avoid, fetchFn) {
   });
 }
 
+// Ticks the places that were chosen before, wherever the list now has them.
+export function choosePlaces(places, picks) {
+  for (const place of places) {
+    if (picks.some((pick) => metresFrom(pick, place) < 50)) place.chosen = true;
+  }
+}
+
 // The detours together, and how many are left out because they are not known.
 export function extraDriving(chosen) {
   const known = chosen.filter(({ detour }) => Number.isFinite(detour));
