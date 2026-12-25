@@ -8,9 +8,16 @@ const MAX_FAILURES = 3;
 const SIZES = { city: 5, town: 2, village: 1, hamlet: 0.5 };
 
 const known = new Map();
+let queue = Promise.resolve();
 
 // Calls `found(point, name)` as names arrive, until `isWanted()` says to stop.
-export async function nameTowns(points, found, isWanted = () => true, fetchFn = fetch) {
+// A new trip waits for the lookup that an earlier one still has open.
+export function nameTowns(points, found, isWanted = () => true, fetchFn = fetch) {
+  queue = queue.then(() => nameEach(points, found, isWanted, fetchFn));
+  return queue;
+}
+
+async function nameEach(points, found, isWanted, fetchFn) {
   let failures = 0;
   for (const point of points) {
     if (!isWanted() || failures === MAX_FAILURES) return;

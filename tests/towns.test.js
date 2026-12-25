@@ -34,15 +34,39 @@ test('looks up one at a time, and never the same place twice', async () => {
   assert.equal(asked, 2);
 });
 
-test('skips a failed lookup or an empty area, and carries on', async () => {
-  const answers = [
-    async () => { throw new TypeError('offline'); },
-    async () => ({ ok: false }),
-    async () => answer(),
-    async () => answer(town('Waco', 'city', 0, 23)),
-  ];
-  const points = [20, 21, 22, 23].map((lat) => ({ lat, lon: 0 }));
-  assert.deepEqual(await collect(points, () => answers.shift()()), [[23, 'Waco']]);
+test('asks Photon for towns around the point', async () => {
+  let asked;
+  await collect([{ lat: 31.54932, lon: -97.14667 }], async (url) => {
+    asked = new URL(url);
+    return answer();
+  });
+  assert.equal(asked.origin + asked.pathname, 'https://photon.komoot.io/reverse');
+  assert.deepEqual(Object.fromEntries(asked.searchParams), { lat: '31.549', lon: '-97.147', layer: 'city', radius: '50', limit: '10', lang: 'en' });
+});
+
+test('waits for the lookup of an earlier trip before starting the next', async () => {
+  let open = 0;
+  let wanted = true;
+  const fetchFn = async () => {
+    open += 1;
+    assert.equal(open, 1);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    open -= 1;
+    return answer(town('Waco', 'city', 0, 61));
+  };
+  const first = collect([{ lat: 60, lon: 0 }, { lat: 61, lon: 0 }], fetchFn, () => wanted);
+  const second = collect([{ lat: 62, lon: 0 }], fetchFn);
+  await new Promise((resolve) => setTimeout(resolve, 1));
+  wanted = false;
+  assert.deepEqual([await first, await second], [[], [[62, 'Waco']]]);
+});
+
+test('skips failed lookups and empty areas, and carries on', async () => {
+  const offline = async () => { throw new TypeError('offline'); };
+  const refused = async () => ({ ok: false });
+  const answers = [offline, refused, async () => answer(), refused, offline, async () => answer(town('Waco', 'city', 0, 25))];
+  const points = [20, 21, 22, 23, 24, 25].map((lat) => ({ lat, lon: 0 }));
+  assert.deepEqual(await collect(points, () => answers.shift()()), [[25, 'Waco']]);
 });
 
 test('gives up when the service is down', async () => {
