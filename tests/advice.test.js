@@ -29,7 +29,8 @@ test('says when waiting does not help', () => {
 
 test('keeps text readable in both themes', async () => {
   const css = await readFile(new URL('../site/style.css', import.meta.url), 'utf8');
-  const [light, dark] = [...css.matchAll(/:root \{([^}]*)\}/g)].map(([, block]) => Object.fromEntries([...block.matchAll(/--([\w-]+): (#\w{6})/g)].map(([, name, colour]) => [name, colour])));
+  const [light, dark] = [...css.matchAll(/:root \{([^}]*)\}/g)].map(([, block]) => Object.fromEntries([...block.matchAll(/--([\w-]+): (#[0-9a-fA-F]{6})/g)].map(([, name, colour]) => [name, colour])));
+  assert.ok(light?.text && dark?.text, 'both themes are found');
   const linear = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   const luminance = (hex) => linear(hex).reduce((total, c, i) => total + c * [0.2126, 0.7152, 0.0722][i], 0);
   const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);

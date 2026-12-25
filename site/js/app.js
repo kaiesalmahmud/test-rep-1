@@ -28,8 +28,10 @@ $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => trip && show(trip));
 $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
-  // The same link keeps its route while stops are chosen on it.
-  const isPlanned = lastFound?.link === $('link').value && lastFound.route.waffles?.some((place) => place.chosen);
+  // The same link keeps its route for a new start time, or while stops are
+  // chosen on it. Otherwise asking again looks everything up again.
+  const isPlanned = lastFound?.link === $('link').value
+    && (lastFound.departure !== $('departure').value || lastFound.route.waffles?.some((place) => place.chosen));
   // The page now shows more than the shared link it was opened with.
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
@@ -50,7 +52,8 @@ $('change').addEventListener('click', () => {
 $('paste').hidden = !navigator.clipboard?.readText;
 $('paste').addEventListener('click', async () => {
   try {
-    $('link').value = (await navigator.clipboard.readText()).trim();
+    const text = (await navigator.clipboard.readText()).trim();
+    if (text) $('link').value = text;
   } catch {
     // Not allowed, so the field is ready for pasting by hand.
     $('link').focus();
@@ -133,16 +136,18 @@ async function check(found, position, shared) {
   waffleRequest += 1;
   const say = (text, isError = false) => {
     if (id !== request) return;
+    $('progress').textContent = '';
     $('status').textContent = text;
     $('status').classList.toggle('error', isError);
   };
   // While it can still be measured.
   if (map) resizeMap(false);
   // The same trip stays in place, out of use, until its new forecast is in.
-  $('result').inert = Boolean(found) && !$('result').hidden;
-  if (!$('result').inert) hideResult();
+  const used = document.activeElement;
+  const isUpdate = Boolean(found) && !$('result').hidden;
+  if (!isUpdate) hideResult();
+  $('result').inert = isUpdate;
   $('use-position').hidden = true;
-  $('share-status').textContent = '';
   trip = null;
   try {
     const typed = new Date($('departure').value) / 1000;
@@ -150,19 +155,21 @@ async function check(found, position, shared) {
     const { departure, isUnderWay, isOld } = chooseDeparture(typed, isShared ? opened.leave : undefined, Date.now() / 1000);
     if (isOld) setDeparture(departure);
     const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared);
-    if (id === request) lastFound = { link, stops, routes, route, mode, avoid };
-    say('Getting the forecast…');
+    if (id === request) {
+      lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
+      if (isUpdate) $('progress').textContent = 'Getting the forecast…';
+      else say('Getting the forecast…');
+    }
     const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
     say([isOld ? 'The shared trip started more than a day ago, so this shows leaving now.' : '', explainRoute(mode, route)].join(' ').trim());
     trip = { link, stops, routes, route, mode, avoid, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay };
-    const isNew = $('result').hidden;
     $('result').hidden = false;
     $('result').inert = false;
+    const wasFormOpen = isFormOpen();
     document.body.classList.add('has-trip');
     show(trip);
-    // The form may just have folded away, with the button that was pressed.
-    if (isNew) $('places').focus();
+    keepFocus(used, isUpdate, wasFormOpen);
     addTowns(trip, () => id === request);
     addWaffles(trip);
   } catch (error) {
@@ -176,7 +183,21 @@ async function check(found, position, shared) {
   }
 }
 
+// The control that was used may be gone: the form folds away on a phone, and
+// the route buttons are new.
+function keepFocus(used, isUpdate, wasFormOpen) {
+  const hasFolded = wasFormOpen && !isFormOpen();
+  if (!isUpdate || hasFolded) $('places').focus();
+  else if (used.hasAttribute('aria-pressed')) $('route-list').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+  else if (!$('trip').contains(used)) $('places').focus({ preventScroll: true });
+}
+
+function isFormOpen() {
+  return $('trip').offsetParent !== null;
+}
+
 function hideResult() {
+  $('share-status').textContent = '';
   $('result').hidden = true;
   $('result').inert = false;
   document.body.classList.remove('has-trip');
@@ -369,6 +390,7 @@ function showPlan({ stops, route, avoid }) {
 function show(shown) {
   const { stops, routes, route, forecasts, better, hoursCompared, isUnderWay } = shown;
   const units = chosenUnits();
+  $('share-status').textContent = '';
   $('places').textContent = stops.map((stop) => stop.name).join(' → ');
   $('times').textContent = `Leave ${formatTime(forecasts[0])}, arrive ${formatTime(forecasts.at(-1))}`;
   $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}`;
