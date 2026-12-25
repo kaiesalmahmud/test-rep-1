@@ -1,6 +1,6 @@
 ---
 title: Put the answer first and make the page easier to read
-status: ready
+status: done
 owner: claude
 depends:
 ---
