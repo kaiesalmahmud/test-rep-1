@@ -1,6 +1,6 @@
 ---
 title: Share a trip and use the map full screen
-status: ready
+status: done
 owner: claude
 depends:
 ---
