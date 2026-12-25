@@ -14,7 +14,9 @@ export async function expandShortLink(text, helper = HELPER, fetchFn = fetch) {
   try {
     // A plain text body needs no extra permission request from the browser.
     const response = await fetchFn(helper, { method: 'POST', body: short });
-    if (response.ok) return await response.text();
+    const full = response.ok ? await response.text() : '';
+    // A sign-in page on public Wi-Fi can answer in the helper's place.
+    if (/^https:\/\/\S+$/.test(full) && !findShortLink(full)) return full;
   } catch {
     // Explained below, like any other failure.
   }

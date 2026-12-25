@@ -9,7 +9,7 @@ export default {
     if (request.method !== 'POST') return reply(env, 405, 'Use POST');
 
     // Only the code is used, so no other address can ever be fetched.
-    const text = await request.text();
+    const text = await readStart(request.body);
     const code = text.length <= MAX_LENGTH && text.match(/^https:\/\/maps\.app\.goo\.gl\/([\w-]+)(?:\?\S*)?$/)?.[1];
     if (!code) return reply(env, 400, 'Not a short Google Maps link');
 
@@ -25,10 +25,21 @@ export default {
   },
 };
 
+// Reads no further than needed to see that a body is too long.
+async function readStart(body) {
+  const decoder = new TextDecoder();
+  let text = '';
+  for await (const chunk of body ?? []) {
+    text += decoder.decode(chunk, { stream: true });
+    if (text.length > MAX_LENGTH) break;
+  }
+  return text;
+}
+
 function isGoogleMaps(address) {
   if (!address || !URL.canParse(address)) return false;
   const { protocol, hostname, pathname } = new URL(address);
-  return protocol === 'https:' && /^(www|maps)\.google(\.[a-z]{2,3}){1,2}$/.test(hostname)
+  return protocol === 'https:' && /^((www|maps)\.)?google(\.[a-z]{2,3}){1,2}$/.test(hostname)
     && (/^\/maps(\/|$)/.test(pathname) || (hostname.startsWith('maps.') && pathname === '/'));
 }
 

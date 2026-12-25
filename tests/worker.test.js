@@ -54,8 +54,23 @@ test('never passes on an address outside Google Maps', async (t) => {
   }
 });
 
-test('passes on addresses on the older Maps domain', async (t) => {
-  for (const target of ['https://maps.google.com/?saddr=Austin&daddr=Waco', 'https://maps.google.co.uk/maps/dir/Leeds/York/']) {
+test('stops reading a body that is too long', async (t) => {
+  let sent = 0;
+  const body = new ReadableStream({
+    pull(controller) {
+      sent += 1;
+      if (sent > 50) controller.close();
+      else controller.enqueue(new Uint8Array(1000).fill(97));
+    },
+  });
+  t.mock.method(globalThis, 'fetch', () => assert.fail('nothing should be fetched'));
+  const request = new Request('https://helper.example/', { method: 'POST', headers: { Origin: env.ALLOWED_ORIGIN }, body, duplex: 'half' });
+  assert.equal((await worker.fetch(request, env)).status, 400);
+  assert.ok(sent < 10, `read ${sent} pieces`);
+});
+
+test('passes on addresses on other Maps domains', async (t) => {
+  for (const target of ['https://maps.google.com/?saddr=Austin&daddr=Waco', 'https://maps.google.co.uk/maps/dir/Leeds/York/', 'https://google.com/maps/dir/Austin/Waco/']) {
     assert.equal((await ask(t, 'https://maps.app.goo.gl/abc', leadsTo(target))).text, target);
   }
 });
