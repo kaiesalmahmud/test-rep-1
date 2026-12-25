@@ -72,6 +72,22 @@ test('stops asking when the list is no longer shown', async () => {
   assert.deepEqual([calls, seen], [1, []]);
 });
 
+test('waits its turn when an earlier list is still being measured', async () => {
+  const calls = [];
+  let open = 0;
+  const fetchFn = async () => {
+    open += 1;
+    calls.push([open, performance.now()]);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    open -= 1;
+    return matrix([[1, 1], [1, 1]]);
+  };
+  const near = placesNear(road, [place(0.2)]);
+  await Promise.all([1, 2].map(() => measureDetours(road, near, [], () => {}, () => true, fetchFn, 40)));
+  assert.deepEqual(calls.map(([count]) => count), [1, 1]);
+  assert.ok(calls[1][1] - calls[0][1] >= 40);
+});
+
 test('links to Google Maps with the stops in driving order', () => {
   const stops = [{ name: 'Your location', lat: 32, lon: -84 }, { name: 'Macon & Co, GA', lat: 32, lon: -83 }, { name: 'Savannah, GA', lat: 32, lon: -81 }];
   const link = planLink(stops, road, placesNear(road, [place(0.5), place(2.5)]), ['tolls', 'highways']);

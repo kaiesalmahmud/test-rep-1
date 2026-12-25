@@ -190,7 +190,8 @@ async function addWaffles(shown) {
 function showWaffles(shown) {
   const { route: { waffles }, forecasts } = shown;
   const isOn = $('show-waffles').checked && Boolean(waffles);
-  $('waffles').hidden = !isOn;
+  // While on, the section stays, since it may hold a message instead of a list.
+  $('waffles').hidden = !$('show-waffles').checked;
   if (isOn) {
     const units = chosenUnits();
     $('waffle-status').textContent = waffles.length
@@ -369,7 +370,11 @@ function drawMarkers(forecasts, waffles, units) {
       title: name,
       alt: name,
       icon: L.divIcon({ className: 'pin', html: '🧇', iconSize: [MARKER_SIZE, MARKER_SIZE] }),
-    }).bindPopup(() => (Number.isFinite(place.detour) ? `${name}: ${nameDetour(place)}` : name));
+    }).bindPopup(() => {
+      const text = document.createElement('span');
+      text.textContent = Number.isFinite(place.detour) ? `${name}: ${nameDetour(place)}` : name;
+      return text;
+    });
     // Weather comes first where there is no room for both, unless this is a chosen stop.
     return { point: { lat: place.lat, lon: place.lon, get level() { return place.chosen ? 3 : -1; } }, marker };
   });

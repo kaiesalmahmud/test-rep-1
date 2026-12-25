@@ -9,6 +9,7 @@ const BATCH = 9; // the service takes 10 starts by 10 ends
 const SPAN = 60000; // metres of route in one batch, since it refuses long ones
 const PAUSE = 1000; // it asks for one call a second
 const METRES_PER_DEGREE = 111195;
+let queue = Promise.resolve();
 export const MAX_STOPS = 9; // what a Google Maps link can hold
 
 export async function loadWaffleHouses(fetchFn = fetch) {
@@ -54,16 +55,19 @@ function nearestOnRoute(points, { lat, lon }, within) {
 }
 
 // Calls `found(place, seconds)` for each place as its detour becomes known, with
-// null for one that cannot be measured.
-export async function measureDetours(points, near, avoid, found, isWanted = () => true, fetchFn = fetch, pause = PAUSE) {
-  let first = true;
+// null for one that cannot be measured. A new list waits for an earlier one, so
+// the service never gets two calls at once.
+export function measureDetours(points, near, avoid, found, isWanted = () => true, fetchFn = fetch, pause = PAUSE) {
+  queue = queue.catch(() => {}).then(() => measureEach(points, near, avoid, found, isWanted, fetchFn, pause));
+  return queue;
+}
+
+async function measureEach(points, near, avoid, found, isWanted, fetchFn, pause) {
   for (const batch of inBatches(near)) {
-    if (!first) await new Promise((resolve) => setTimeout(resolve, pause));
-    first = false;
     if (!isWanted()) return;
     const detours = await askDetours(points, batch, avoid, fetchFn).catch(() => []);
-    if (!isWanted()) return;
-    batch.forEach((place, i) => found(place, detours[i] ?? null));
+    if (isWanted()) batch.forEach((place, i) => found(place, detours[i] ?? null));
+    await new Promise((resolve) => setTimeout(resolve, pause));
   }
 }
 
@@ -108,7 +112,8 @@ export function extraDriving(chosen) {
 }
 
 // A Google Maps link for the trip with the chosen places added where the route
-// passes them.
+// passes them. Every parameter, `avoid` included, is described at
+// https://developers.google.com/maps/documentation/urls/get-started
 export function planLink(stops, points, chosen, avoid) {
   const between = stops.slice(1, -1);
   let reached = 0;
