@@ -17,46 +17,67 @@
     <p>The forecast for each stretch of the drive, at the time you get there.</p>
   </header>
   <main>
-    <form id="trip">
-      <label class="wide">Google Maps directions link
-        <input id="link" type="text" inputmode="url" autocomplete="off" required placeholder="https://www.google.com/maps/dir/…">
-      </label>
+    <form id="trip" tabindex="-1">
+      <div class="wide">
+        <label for="link">Google Maps directions link</label>
+        <div id="link-row">
+          <input id="link" type="text" inputmode="url" autocomplete="off" required placeholder="https://maps.app.goo.gl/…" aria-describedby="link-help">
+          <button id="paste" type="button" hidden>Paste</button>
+        </div>
+        <p id="link-help" class="note">In Google Maps, get directions, then use Share to copy the link.</p>
+      </div>
       <label>Leaving
         <input id="departure" type="datetime-local" required>
       </label>
       <label>Units
         <select id="units"><option value="imperial">°F, miles</option><option value="metric">°C, km</option></select>
       </label>
-      <button>Show weather</button>
+      <button id="check">Show weather</button>
     </form>
     <p id="status" role="status"></p>
     <button id="use-position" type="button" hidden>Use my current position</button>
-    <section id="result" hidden>
-      <h2 id="places"></h2>
+    <section id="result" aria-labelledby="places" hidden>
+      <h2 id="places" tabindex="-1"></h2>
+      <p id="times"></p>
       <p id="totals"></p>
+      <div id="answer">
+        <p id="verdict"></p>
+        <p id="advice"></p>
+        <button id="leave-later" type="button" hidden></button>
+      </div>
+      <div id="actions">
+        <button id="share" type="button">Share this trip</button>
+        <button id="change" type="button">Change trip</button>
+      </div>
+      <p id="share-status" role="status"></p>
       <div id="routes" role="group" aria-labelledby="routes-title" hidden>
         <p id="routes-title">Choose the route that matches Google Maps:</p>
         <div id="route-list"></div>
       </div>
-      <p id="verdict"></p>
-      <p id="advice"></p>
-      <button id="leave-later" type="button" hidden></button>
-      <button id="share" type="button">Share this trip</button>
-      <p id="share-status" role="status"></p>
-      <label id="waffle-option"><input id="show-waffles" type="checkbox"> Show Waffle Houses along the route</label>
-      <div id="map-space"><div id="map"></div></div>
-      <section id="waffles" aria-labelledby="waffle-title" hidden>
-        <h3 id="waffle-title">Waffle Houses along the route</h3>
-        <p id="waffle-status" role="status"></p>
-        <ul id="waffle-list"></ul>
-        <p id="waffle-plan" hidden><span id="waffle-total"></span> <a id="waffle-link" target="_blank" rel="noopener">Open the trip in Google Maps</a></p>
-      </section>
-      <ol id="timeline"></ol>
-      <p class="note">Times are local to each place and leave out stops and traffic. The road taken can differ from the one Google picked.</p>
+      <div id="columns">
+        <div id="map-side">
+          <label id="waffle-option"><input id="show-waffles" type="checkbox"> Show Waffle Houses along the route</label>
+          <div id="map-space"><div id="map"></div></div>
+          <section id="waffles" aria-labelledby="waffle-title" hidden>
+            <h3 id="waffle-title">Waffle Houses along the route</h3>
+            <p id="waffle-status" role="status"></p>
+            <ul id="waffle-list"></ul>
+            <p id="waffle-plan" hidden><span id="waffle-total"></span> <a id="waffle-link" target="_blank" rel="noopener">Open the trip in Google Maps</a></p>
+          </section>
+        </div>
+        <div>
+          <h3 id="timeline-title">Weather along the way</h3>
+          <ol id="timeline" aria-labelledby="timeline-title"></ol>
+          <p class="note">Times are local to each place and leave out stops and traffic. The road taken can differ from the one Google picked.</p>
+        </div>
+      </div>
     </section>
   </main>
   <footer>
-    <p>The places in your link, and your position if you choose to use it, are sent to the services that answer: routes by <a href="https://valhalla.openstreetmap.de/">Valhalla</a> or <a href="https://project-osrm.org/">OSRM</a>, place search and town names by <a href="https://photon.komoot.io/">Photon</a>, weather by <a href="https://open-meteo.com/">Open-Meteo</a>. Waffle House locations come from <a href="https://www.alltheplaces.xyz/">All the Places</a>, and Valhalla works out the detours. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. A short maps.app.goo.gl link is first looked up by this site's own helper on Cloudflare. A link you share holds the places and times of your trip, for anyone who has the link. Nothing is stored here.</p>
+    <details>
+      <summary>Your data and our sources</summary>
+      <p>The places in your link, and your position if you choose to use it, are sent to the services that answer: routes by <a href="https://valhalla.openstreetmap.de/">Valhalla</a> or <a href="https://project-osrm.org/">OSRM</a>, place search and town names by <a href="https://photon.komoot.io/">Photon</a>, weather by <a href="https://open-meteo.com/">Open-Meteo</a>. Waffle House locations come from <a href="https://www.alltheplaces.xyz/">All the Places</a>, and Valhalla works out the detours. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. A short maps.app.goo.gl link is first looked up by this site's own helper on Cloudflare. A link you share holds the places and times of your trip, for anyone who has the link. Nothing is stored here.</p>
+    </details>
   </footer>
 </body>
 </html>

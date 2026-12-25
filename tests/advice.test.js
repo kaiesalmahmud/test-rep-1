@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { worstOf, nameRisk, advise } from '../site/js/advice.js';
+
+const units = { speed: (k) => `${k} km/h` };
+const point = (level, label = 'Fog', gusts = 10) => ({ level, label, gusts });
+const later = (...forecasts) => ({ hours: 4, forecasts });
+
+test('finds the first of the worst points', () => {
+  const [a, b, c] = [point(0), point(2, 'Heavy snow'), point(2, 'Freezing rain')];
+  assert.equal(worstOf([a, b, c]), b);
+  assert.equal(nameRisk(point(1, 'Clear', 65), units), 'clear, gusts to 65 km/h');
+});
+
+test('says what is better about leaving later', () => {
+  const say = (worst, better) => advise(worst, better, 12, units);
+  assert.equal(say(point(1), later(point(0))), 'Leaving 4 h later looks better, with no rough weather.');
+  assert.equal(say(point(2, 'Heavy snow'), later(point(0), point(1))), 'Leaving 4 h later looks better, with fog at worst.');
+  // The same kind of weather as now would not sound like an improvement.
+  assert.equal(say(point(1), later(point(0), point(1))), 'Leaving 4 h later looks better, with less rough weather on the way.');
+});
+
+test('says when waiting does not help', () => {
+  assert.equal(advise(point(0), null, 12, units), 'This is a good time to leave.');
+  assert.equal(advise(point(1), null, 5, units), 'Waiting up to 5 h would not improve the weather.');
+  assert.equal(advise(point(1), null, 0, units), 'There is no forecast yet for leaving later.');
+});
+
+test('keeps text readable in both themes', async () => {
+  const css = await readFile(new URL('../site/style.css', import.meta.url), 'utf8');
+  const [light, dark] = [...css.matchAll(/:root \{([^}]*)\}/g)].map(([, block]) => Object.fromEntries([...block.matchAll(/--([\w-]+): (#\w{6})/g)].map(([, name, colour]) => [name, colour])));
+  const linear = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const luminance = (hex) => linear(hex).reduce((total, c, i) => total + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+  for (const theme of [light, { ...light, ...dark }]) {
+    for (const ground of ['page', 'card', 'fine-tint', 'care-tint', 'hazard-tint']) {
+      assert.ok(contrast(theme.text, theme[ground]) >= 4.5, `text on ${ground}`);
+      assert.ok(contrast(theme.quiet, theme[ground]) >= 4.5, `quiet on ${ground}`);
+    }
+    for (const level of ['fine', 'care', 'hazard']) {
+      for (const ground of ['page', 'card', `${level}-tint`]) assert.ok(contrast(theme[level], theme[ground]) >= 4.5, `${level} on ${ground}`);
+    }
+    assert.ok(contrast('#ffffff', theme.sign) >= 4.5);
+  }
+});
