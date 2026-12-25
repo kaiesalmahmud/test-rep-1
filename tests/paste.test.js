@@ -53,3 +53,24 @@ test('uses readText where that is all there is', async () => {
 test('passes on a refusal', async () => {
   await assert.rejects(readClipboard({ read: async () => { throw new Error('no'); } }), /no/);
 });
+
+test('skips the comments in a list of links', async () => {
+  assert.equal(await readClipboard(clipboard({ 'text/uri-list': `# from https://example.com\r\n${LINK}` })), LINK);
+  assert.equal(await readClipboard(clipboard({ 'text/uri-list': '# Google Maps\r\n' })), '');
+});
+
+test('prefers what was copied as a link', async () => {
+  assert.equal(await readClipboard(clipboard({ 'text/plain': 'See https://example.com' }, { 'text/uri-list': LINK })), LINK);
+});
+
+test('reads the rest when one kind cannot be read', async () => {
+  for (const broken of ['text/uri-list', 'text/plain']) {
+    const copied = item({ 'text/uri-list': LINK, 'text/plain': LINK });
+    const { getType } = copied;
+    copied.getType = async (type) => {
+      if (type === broken) throw new Error('unreadable');
+      return getType(type);
+    };
+    assert.equal(await readClipboard({ read: async () => [copied] }), LINK);
+  }
+});

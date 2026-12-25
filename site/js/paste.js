@@ -11,10 +11,17 @@ export async function readClipboard(clipboard) {
 }
 
 async function readItems(clipboard) {
+  const items = await clipboard.read();
   const texts = [];
-  for (const item of await clipboard.read()) {
-    for (const type of ['text/uri-list', 'text/plain']) {
-      if (item.types.includes(type)) texts.push(await (await item.getType(type)).text());
+  for (const type of ['text/uri-list', 'text/plain']) {
+    for (const item of items.filter(({ types }) => types.includes(type))) {
+      try {
+        const text = await (await item.getType(type)).text();
+        // Lines that start with # are comments in a list of links.
+        texts.push(type === 'text/uri-list' ? text.replace(/^#.*/gm, '') : text);
+      } catch {
+        // Another kind may still hold the link.
+      }
     }
   }
   return texts;
