@@ -2,6 +2,7 @@ import { parseDirectionsLink, MissingStartError } from './link.js';
 import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
+import { worstOf, nameRisk, advise } from './advice.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
@@ -27,8 +28,10 @@ $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => trip && show(trip));
 $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
-  // The same link keeps its route while stops are chosen on it.
-  const isPlanned = lastFound?.link === $('link').value && lastFound.route.waffles?.some((place) => place.chosen);
+  // The same link keeps its route for a new start time, or while stops are
+  // chosen on it. Otherwise asking again looks everything up again.
+  const isPlanned = lastFound?.link === $('link').value
+    && (lastFound.departure !== $('departure').value || lastFound.route.waffles?.some((place) => place.chosen));
   // The page now shows more than the shared link it was opened with.
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
@@ -40,6 +43,22 @@ $('leave-later').addEventListener('click', () => {
 
 $('use-position').addEventListener('click', usePosition);
 $('share').addEventListener('click', share);
+$('change').addEventListener('click', () => {
+  document.body.classList.remove('has-trip');
+  $('trip').focus();
+});
+
+// Some browsers let a page read the clipboard, after asking.
+$('paste').hidden = !navigator.clipboard?.readText;
+$('paste').addEventListener('click', async () => {
+  try {
+    const text = (await navigator.clipboard.readText()).trim();
+    if (text) $('link').value = text;
+  } catch {
+    // Not allowed, so the field is ready for pasting by hand.
+    $('link').focus();
+  }
+});
 $('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
 
 // The departure field holds the viewer's own clock time.
@@ -117,14 +136,18 @@ async function check(found, position, shared) {
   waffleRequest += 1;
   const say = (text, isError = false) => {
     if (id !== request) return;
+    $('progress').textContent = '';
     $('status').textContent = text;
     $('status').classList.toggle('error', isError);
   };
   // While it can still be measured.
   if (map) resizeMap(false);
-  $('result').hidden = true;
+  // The same trip stays in place, out of use, until its new forecast is in.
+  const used = document.activeElement;
+  const isUpdate = Boolean(found) && !$('result').hidden;
+  if (!isUpdate) hideResult();
+  $('result').inert = isUpdate;
   $('use-position').hidden = true;
-  $('share-status').textContent = '';
   trip = null;
   try {
     const typed = new Date($('departure').value) / 1000;
@@ -132,16 +155,25 @@ async function check(found, position, shared) {
     const { departure, isUnderWay, isOld } = chooseDeparture(typed, isShared ? opened.leave : undefined, Date.now() / 1000);
     if (isOld) setDeparture(departure);
     const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared);
-    if (id === request) lastFound = { link, stops, routes, route, mode, avoid };
-    say('Getting the forecast…');
+    if (id === request) {
+      lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
+      if (isUpdate) $('progress').textContent = 'Getting the forecast…';
+      else say('Getting the forecast…');
+    }
     const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
     if (id !== request) return;
     say([isOld ? 'The shared trip started more than a day ago, so this shows leaving now.' : '', explainRoute(mode, route)].join(' ').trim());
     trip = { link, stops, routes, route, mode, avoid, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay };
+    $('result').hidden = false;
+    $('result').inert = false;
+    const wasFormOpen = isFormOpen();
+    document.body.classList.add('has-trip');
     show(trip);
+    keepFocus(used, isUpdate, wasFormOpen);
     addTowns(trip, () => id === request);
     addWaffles(trip);
   } catch (error) {
+    if (id === request) hideResult();
     if (error instanceof MissingStartError) {
       say(error.message);
       $('use-position').hidden = false;
@@ -149,6 +181,26 @@ async function check(found, position, shared) {
     }
     say(error instanceof TypeError ? 'Could not reach the map or weather service. Check your connection and try again.' : error.message, true);
   }
+}
+
+// The control that was used may be gone: the form folds away on a phone, and
+// the route buttons are new.
+function keepFocus(used, isUpdate, wasFormOpen) {
+  const hasFolded = wasFormOpen && !isFormOpen();
+  if (!isUpdate || hasFolded) $('places').focus();
+  else if (used.hasAttribute('aria-pressed')) $('route-list').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+  else if (!$('trip').contains(used)) $('places').focus({ preventScroll: true });
+}
+
+function isFormOpen() {
+  return $('trip').offsetParent !== null;
+}
+
+function hideResult() {
+  $('share-status').textContent = '';
+  $('result').hidden = true;
+  $('result').inert = false;
+  document.body.classList.remove('has-trip');
 }
 
 // The browser asks for permission here, so only a click may lead to it.
@@ -338,8 +390,9 @@ function showPlan({ stops, route, avoid }) {
 function show(shown) {
   const { stops, routes, route, forecasts, better, hoursCompared, isUnderWay } = shown;
   const units = chosenUnits();
-  $('result').hidden = false;
+  $('share-status').textContent = '';
   $('places').textContent = stops.map((stop) => stop.name).join(' → ');
+  $('times').textContent = `Leave ${formatTime(forecasts[0])}, arrive ${formatTime(forecasts.at(-1))}`;
   $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}`;
   $('routes').hidden = routes.length < 2;
   $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
@@ -362,24 +415,6 @@ function routeButton(option, chosen, units) {
   button.append(name, ` ${units.distance(option.distance)}, ${formatDuration(option.duration)}${option.tolls ? ', tolls' : ''}`);
   button.addEventListener('click', () => chosen || check({ ...trip, route: option }));
   return button;
-}
-
-function worstOf(forecasts) {
-  return forecasts.reduce((a, b) => (b.level > a.level ? b : a));
-}
-
-function nameRisk({ label, gusts }, units) {
-  return label.toLowerCase() + (gusts >= 60 ? `, gusts to ${units.speed(gusts)}` : '');
-}
-
-function advise(worst, better, hoursCompared, units) {
-  if (better) {
-    const then = worstOf(better.forecasts);
-    return `Leaving ${better.hours} h later looks better, with ${then.level ? `${nameRisk(then, units)} at worst` : 'no rough weather'}.`;
-  }
-  if (worst.level === 0) return 'This is a good time to leave.';
-  if (hoursCompared === 0) return 'There is no forecast yet for leaving later.';
-  return `Waiting up to ${hoursCompared} h would not improve the weather.`;
 }
 
 function row(point, units) {
@@ -467,7 +502,7 @@ function drawMarkers(forecasts, waffles, units) {
       title: name,
       alt: name,
       zIndexOffset: point.level * 1000,
-      icon: L.divIcon({ className: 'pin', html: point.icon, iconSize: [MARKER_SIZE, MARKER_SIZE] }),
+      icon: L.divIcon({ className: `pin level-${point.level}`, html: point.icon, iconSize: [MARKER_SIZE, MARKER_SIZE] }),
     }).bindPopup(name);
     return { point, marker };
   });
@@ -477,7 +512,7 @@ function drawMarkers(forecasts, waffles, units) {
     const marker = L.marker([place.lat, place.lon], {
       title: name,
       alt: name,
-      icon: L.divIcon({ className: 'pin', html: '🧇', iconSize: [MARKER_SIZE, MARKER_SIZE] }),
+      icon: L.divIcon({ className: 'pin stop', html: '🧇', iconSize: [MARKER_SIZE, MARKER_SIZE] }),
     });
     const note = document.createElement('p');
     note.setAttribute('role', 'status');
