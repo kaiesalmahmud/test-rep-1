@@ -2,8 +2,8 @@
 
 import { LinkError } from './link.js';
 
-// Where `worker/` is published. While empty, short links get instructions instead.
-export const HELPER = '';
+// Where `worker/` is published. If empty, short links get instructions instead.
+export const HELPER = 'https://route-weather-links.kaies-rmedu03.workers.dev/';
 
 const HOW_TO_COPY = 'Open it in a browser, wait for the map, then copy the full address from the address bar.';
 
