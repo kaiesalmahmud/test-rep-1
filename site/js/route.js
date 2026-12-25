@@ -20,6 +20,88 @@ async function locate(stop, fetchFn) {
   return { ...stop, lat, lon };
 }
 
+// The best routes first. Each lists in `unavoided` what it uses, or may use, of
+// the roads to avoid.
+export async function getRoutes(stops, avoid = [], fetchFn = fetch) {
+  try {
+    return await askValhalla(stops, avoid, fetchFn);
+  } catch {
+    // It refuses trips over 1,500 km. OSRM takes those, and explains any other
+    // problem, but knows nothing about tolls.
+    return [{ ...await getRoute(stops, fetchFn), unavoided: avoid }];
+  }
+}
+
+async function askValhalla(stops, avoid, fetchFn) {
+  const question = {
+    locations: stops.map(({ lat, lon }) => ({ lat, lon })),
+    costing: 'auto',
+    costing_options: { auto: Object.fromEntries(avoid.map((road) => [`use_${road}`, 0])) },
+    alternates: 2,
+  };
+  const url = `https://valhalla1.openstreetmap.de/route?json=${encodeURIComponent(JSON.stringify(question))}`;
+  const response = await fetchFn(url, { signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error('No answer from Valhalla');
+  const { trip, alternates = [] } = await response.json();
+  return [trip, ...alternates.map((other) => other.trip)].map((option) => readTrip(option, avoid));
+}
+
+function readTrip({ legs, summary }, avoid) {
+  const uses = { tolls: summary.has_toll, highways: summary.has_highway };
+  const coordinates = [];
+  const durations = [];
+  const roads = new Map();
+  for (const { shape, maneuvers } of legs) {
+    const line = decodeLine(shape);
+    // Each leg starts where the one before it ended.
+    coordinates.push(...(coordinates.length ? line.slice(1) : line));
+    for (const { begin_shape_index: begin, end_shape_index: end, time, length, street_names: [road] = [] } of maneuvers) {
+      const lengths = line.slice(begin, end).map((point, i) => metresBetween(point, line[begin + i + 1]));
+      const total = sum(lengths) || 1;
+      durations.push(...lengths.map((metres) => (time * metres) / total));
+      if (road) {
+        const name = road.replace(/ (North|South|East|West)$/, '').replace(/^I (?=\d)/, 'I-');
+        roads.set(name, (roads.get(name) ?? 0) + length);
+      }
+    }
+  }
+  // The two longest roads, in the order they are driven.
+  const main = [...roads.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([name]) => name);
+  const total = { distance: summary.length * 1000, duration: summary.time };
+  return {
+    name: [...roads.keys()].filter((name) => main.includes(name)).join(' and '),
+    tolls: uses.tolls,
+    unavoided: avoid.filter((road) => uses[road]),
+    ...total,
+    points: timePoints(coordinates, durations, total),
+  };
+}
+
+// Reads a line written as differences in millionths of a degree.
+function decodeLine(text) {
+  const line = [];
+  let next = 0;
+  const read = () => {
+    let value = 0;
+    let shift = 0;
+    let bits;
+    do {
+      bits = text.charCodeAt(next++) - 63;
+      value |= (bits & 31) << shift;
+      shift += 5;
+    } while (bits >= 32);
+    return value & 1 ? ~(value >> 1) : value >> 1;
+  };
+  let lat = 0;
+  let lon = 0;
+  while (next < text.length) {
+    lat += read();
+    lon += read();
+    line.push([lon / 1e6, lat / 1e6]);
+  }
+  return line;
+}
+
 export async function getRoute(stops, fetchFn = fetch) {
   const path = stops.map((stop) => `${stop.lon},${stop.lat}`).join(';');
   const response = await fetchFn(`https://router.project-osrm.org/route/v1/driving/${path}?overview=full&geometries=geojson&annotations=duration`);
@@ -28,6 +110,8 @@ export async function getRoute(stops, fetchFn = fetch) {
   if (body.code !== 'Ok') throw new Error('The route service is not answering. Try again in a minute.');
   const [route] = body.routes;
   return {
+    name: '',
+    tolls: false,
     distance: route.distance,
     duration: route.duration,
     points: timePoints(route.geometry.coordinates, route.legs.flatMap((leg) => leg.annotation?.duration ?? []), route),
