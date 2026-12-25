@@ -1,6 +1,6 @@
 ---
 title: Show a moon for clear weather at night
-status: ready
+status: done
 owner: claude
 depends:
 ---
