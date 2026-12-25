@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeShareLink, readShareLink } from '../site/js/share.js';
+import { makeShareLink, readShareLink, chooseDeparture } from '../site/js/share.js';
 import { choosePlaces } from '../site/js/waffles.js';
 
 const page = 'https://example.com/weather/';
@@ -29,6 +29,19 @@ test('ignores parts that make no sense', () => {
   assert.deepEqual(readShareLink('#link=x&leave=soon&length=-4&units=miles&from=99,200&waffles=1,2_oops_95,1_%zz'), {
     link: 'x', leave: undefined, length: undefined, units: undefined, from: undefined, waffles: true, picks: [{ lat: 1, lon: 2 }],
   });
+});
+
+test('keeps the start of a shared trip for a day, but no old time from the form', () => {
+  const now = 1798200030;
+  const minute = 1798200000;
+  const hour = 3600;
+  const choose = (typed, shared) => Object.values(chooseDeparture(typed, shared, now));
+  assert.deepEqual(choose(minute + hour), [minute + hour, false, false]);
+  assert.deepEqual(choose(minute - 10 * hour), [minute - hour, false, false]);
+  // The shared time wins, since a form cannot tell apart the hour that clocks repeat.
+  assert.deepEqual(choose(minute + 2 * hour, minute + hour), [minute + hour, false, false]);
+  assert.deepEqual(choose(minute - 10 * hour, minute - 10 * hour), [minute - 10 * hour, true, false]);
+  assert.deepEqual(choose(minute - 25 * hour, minute - 25 * hour), [minute, false, true]);
 });
 
 test('ticks the shared stops, even if the list moved them slightly', () => {

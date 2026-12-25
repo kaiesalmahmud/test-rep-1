@@ -3,7 +3,7 @@ import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
 import { nameTowns } from './towns.js';
-import { makeShareLink, readShareLink } from './share.js';
+import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { visibleMarkers, MARKER_SIZE } from './markers.js';
 
@@ -64,7 +64,7 @@ function openShared() {
   if (!shared) return;
   $('link').value = shared.link;
   if (shared.units) $('units').value = shared.units;
-  if (shared.leave) setDeparture(shared.leave);
+  setDeparture(shared.leave ?? Date.now() / 1000);
   $('show-waffles').checked = shared.waffles;
   opened = { ...shared, departure: $('departure').value };
   check(null, shared.from, shared);
@@ -126,16 +126,10 @@ async function check(found, position, shared) {
   if (map) resizeMap(false);
   trip = null;
   try {
-    // Whole minutes, like the field, so a suggested time is checked unchanged.
-    const anHourAgo = Math.floor(Date.now() / 60000) * 60 - 3600;
-    const asked = new Date($('departure').value) / 1000;
-    // Someone following a shared trip sees it as planned while it is under way.
-    const isShared = opened?.departure === $('departure').value;
-    const isRecent = isShared && asked >= anHourAgo - 23 * 3600;
-    const isOld = isShared && !isRecent;
-    const departure = isRecent ? asked : isOld ? anHourAgo + 3600 : Math.max(asked, anHourAgo);
+    const typed = new Date($('departure').value) / 1000;
+    const isShared = opened?.link === $('link').value && opened.departure === $('departure').value;
+    const { departure, isUnderWay, isOld } = chooseDeparture(typed, isShared ? opened.leave : undefined, Date.now() / 1000);
     if (isOld) setDeparture(departure);
-    const isUnderWay = departure < anHourAgo;
     const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared);
     if (id === request) lastFound = { link, stops, routes, route, mode, avoid };
     say('Getting the forecast…');
