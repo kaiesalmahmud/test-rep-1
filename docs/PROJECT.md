@@ -2,11 +2,11 @@
 
 - **Goal:** paste a Google Maps directions link and see the weather along the
   drive, at the time you would reach each part of it.
-- **Must have:** reads full Google Maps directions links, shows the route on a map
+- **Must have:** reads full and short Google Maps directions links, shows the route on a map
   with the forecast along it, lets you choose when you leave, works on a phone,
   and is online at GitHub Pages.
-- **Not doing:** a server, accounts, paid services or API keys. Everything runs in
-  the browser.
+- **Not doing:** accounts, paid services, API keys, or a server beyond the one
+  helper in `worker/`. Everything else runs in the browser.
 - **Stack:** plain HTML, CSS and JavaScript modules in `site/`, with no build step.
   Leaflet draws the map. Tests use Node's own test runner (`node --test`).
 - **Quality bar:** correct times and places first, then clear messages when
@@ -23,5 +23,6 @@ All are free, need no key, and answer calls from a web page.
 | [Photon](https://photon.komoot.io/) | Finding places without coordinates | Fair use |
 | [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) | Map picture | Credit shown |
 
-Short `maps.app.goo.gl` links cannot be read, because Google does not let a web
-page follow them.
+Google does not let a web page follow a short `maps.app.goo.gl` link. The
+Cloudflare Worker in `worker/` does that one step and keeps nothing. The free plan
+allows [100,000 requests a day](https://developers.cloudflare.com/workers/platform/limits).
