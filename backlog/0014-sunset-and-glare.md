@@ -1,6 +1,6 @@
 ---
 title: Show where the drive is dark or into a low sun
-status: ready
+status: done
 owner: claude
 depends: 0013-official-alerts
 ---
