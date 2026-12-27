@@ -2,6 +2,7 @@ import { parseDirectionsLink, MissingStartError } from './link.js';
 import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
+import { getAlerts, alertsAt } from './alerts.js';
 import { worstOf, nameRisk, advise } from './advice.js';
 import { readClipboard } from './paste.js';
 import { nameTowns } from './towns.js';
@@ -160,10 +161,11 @@ async function check(found, position, shared) {
       if (isUpdate) $('progress').textContent = 'Getting the forecast…';
       else say('Getting the forecast…');
     }
-    const { forecasts, better, hoursCompared } = await getForecasts(samplePoints(route.points, route.duration), departure);
+    const samples = samplePoints(route.points, route.duration);
+    const [{ forecasts, better, hoursCompared }, official] = await Promise.all([getForecasts(samples, departure), getAlerts(route.points, samples)]);
     if (id !== request) return;
     say([isOld ? 'The shared trip started more than a day ago, so this shows leaving now.' : '', explainRoute(mode, route)].join(' ').trim());
-    trip = { link, stops, routes, route, mode, avoid, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay };
+    trip = { link, stops, routes, route, mode, avoid, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
     $('result').hidden = false;
     $('result').inert = false;
     const wasFormOpen = isFormOpen();
@@ -248,22 +250,78 @@ function explainRoute(mode, { unavoided }) {
 }
 
 // Fills in town names as they arrive, first for the point the summary is about.
-function addTowns({ forecasts }, isShown) {
+function addTowns(shown, isShown) {
+  const { forecasts } = shown;
   const worst = worstOf(forecasts);
   const order = [worst, ...forecasts.filter((point) => point !== worst)];
   nameTowns(order, (point, town) => {
     point.town = town;
     const units = chosenUnits();
     $('timeline').children[forecasts.indexOf(point)].querySelector('.distance').textContent = place(point, units);
-    if (point === worst) showVerdict(worst, units);
+    if (point === worst) showVerdict(shown, units);
   }, isShown);
 }
 
-function showVerdict(worst, units) {
-  $('verdict').textContent = worst.level === 0
-    ? 'No rough weather expected along the way.'
-    : `${RISK[worst.level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
-  $('verdict').dataset.level = worst.level;
+// An official alert speaks first when it is graver than the forecast.
+function showVerdict(shown, units) {
+  const worst = worstOf(shown.forecasts);
+  const [alert] = alertsFor(shown, shown.forecasts);
+  const level = Math.max(worst.level, alert?.level ?? 0);
+  const start = alert?.stretches[0].from;
+  if (level === 0) $('verdict').textContent = 'No rough weather expected along the way.';
+  else if (level > worst.level) $('verdict').textContent = `${RISK[level]}: ${alert.event} ${start.time === 0 ? 'where you start' : `from about ${formatTime(localTime(start, shown.forecasts))}, ${units.distance(start.distance)} in`}.`;
+  else $('verdict').textContent = `${RISK[level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
+  $('verdict').dataset.level = level;
+}
+
+// The alerts met on the trip, for this or a later departure.
+function alertsFor({ official }, forecasts) {
+  return alertsAt(official.alerts, forecasts[0].arrival, forecasts.at(-1).time / (forecasts.length - 1));
+}
+
+// When the driver passes a point, in the time of the nearest forecast.
+function localTime({ time }, forecasts) {
+  const { offset } = forecasts.reduce((a, b) => (Math.abs(b.time - time) < Math.abs(a.time - time) ? b : a));
+  return { arrival: forecasts[0].arrival + time, offset };
+}
+
+function showAlerts(shown, units) {
+  const { official: { missing, outside }, forecasts } = shown;
+  const alerts = alertsFor(shown, forecasts);
+  const isAbroad = outside === forecasts.length;
+  const notes = [];
+  if (isAbroad) notes.push('These cover the United States only.');
+  else if (missing) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
+  else if (!alerts.length) notes.push('None are out for the times you pass. New ones can come at any time.');
+  if (outside && !isAbroad) notes.push('Only the part in the United States is covered.');
+  $('alerts-status').textContent = notes.join(' ');
+  $('alert-list').replaceChildren(...alerts.map((alert) => alertItem(alert, forecasts, units)));
+}
+
+function alertItem({ event, level, stretches, notices }, forecasts, units) {
+  const item = document.createElement('details');
+  item.dataset.level = level;
+  const add = (parent, tag, text) => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  };
+  const summary = add(item, 'summary', '');
+  add(summary, 'strong', event);
+  add(summary, 'span', stretches.map((stretch) => nameStretch(stretch, forecasts, units)).join('; '));
+  for (const { sender, start, end, text, at } of notices) {
+    const { offset } = localTime(at, forecasts);
+    const notice = add(item, 'div', '');
+    add(notice, 'h4', `${sender}, ${formatTime({ arrival: start, offset })} ${end === Infinity ? 'until further notice' : `to ${formatTime({ arrival: end, offset })}`}`);
+    add(notice, 'p', text);
+  }
+  return item;
+}
+
+function nameStretch({ from, to }, forecasts, units) {
+  const range = (name) => [...new Set([name(from), name(to)])].join(' to ');
+  return `${range((point) => units.distance(point.distance))}, ${range((point) => formatTime(localTime(point, forecasts)))}`;
 }
 
 function place(point, units) {
@@ -349,10 +407,7 @@ function waffleRow(place, shown, units) {
   add('town', `${place.city}, ${place.state}`);
   add('detour', nameDetour(place));
   const { forecasts } = shown;
-  // Times are local to the nearest point with a forecast.
-  const { offset } = forecasts.reduce((a, b) => (Math.abs(b.time - place.time) < Math.abs(a.time - place.time) ? b : a));
-  const arrival = forecasts[0].arrival + place.time;
-  add('stop', `${units.distance(place.distance)}, ${formatTime({ arrival, offset })} · ${place.address}${nameHours(place)}`);
+  add('stop', `${units.distance(place.distance)}, ${formatTime(localTime(place, forecasts))} · ${place.address}${nameHours(place)}`);
   item.append(label);
   return item;
 }
@@ -397,8 +452,10 @@ function show(shown) {
   $('routes').hidden = routes.length < 2;
   $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
   const worst = worstOf(forecasts);
-  showVerdict(worst, units);
-  $('advice').textContent = isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units);
+  showVerdict(shown, units);
+  showAlerts(shown, units);
+  const covered = { now: alertsFor(shown, forecasts).length > 0, later: Boolean(better) && alertsFor(shown, better.forecasts).length > 0 };
+  $('advice').textContent = isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units, covered);
   $('leave-later').hidden = !better;
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
   $('timeline').replaceChildren(...forecasts.map((point) => row(point, units)));
