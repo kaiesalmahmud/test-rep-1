@@ -1,6 +1,6 @@
 ---
 title: Show official weather alerts along the route
-status: ready
+status: done
 owner: claude
 depends:
 ---
