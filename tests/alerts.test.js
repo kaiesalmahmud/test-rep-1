@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { getAlerts, alertsAt, alertLevel } from '../site/js/alerts.js';
+
+const HOUR = 3600;
+const iso = (seconds) => new Date(seconds * 1000).toISOString();
+// A road due east, an hour for each degree, with a point every tenth.
+const points = Array.from({ length: 41 }, (_, i) => ({ lat: 33, lon: -84 + i / 10, time: (i * HOUR) / 10, distance: i * 1000 }));
+const samples = [0, 10, 20, 30, 40].map((i) => points[i]);
+
+const alert = (event, from, to, more = {}) => ({
+  geometry: null,
+  ...more,
+  properties: { id: `${event} ${from}`, event, severity: 'Severe', messageType: 'Alert', senderName: 'NWS Test', onset: iso(from), ends: to === null ? null : iso(to), expires: iso(from + HOUR), description: 'Text', parameters: {}, ...more.properties },
+});
+const box = (west, east) => ({ type: 'Polygon', coordinates: [[[west, 32], [east, 32], [east, 34], [west, 34], [west, 32]]] });
+
+// `at` maps a longitude to the alerts for that point, or to a status.
+const service = (at = {}, storms = []) => async (address) => {
+  const point = new URL(address).searchParams.get('point');
+  const answer = point ? at[Number(point.split(',')[1])] ?? [] : storms;
+  if (answer === 'down') throw new TypeError('no connection');
+  if (answer === 'outside') return { ok: false, status: 400, json: async () => ({ detail: 'Parameter "point" is invalid: out of bounds' }) };
+  if (answer === 'broken') return { ok: false, status: 500, json: async () => ({}) };
+  return { ok: true, status: 200, json: async () => ({ features: answer }) };
+};
+const find = async (...answers) => getAlerts(points, samples, service(...answers));
+
+test('lists an alert once for the stretch it covers', async () => {
+  const snow = alert('Winter Storm Warning', 0, 10 * HOUR);
+  const { alerts, missing, outside } = await find({ '-83': [snow], '-82': [snow], '-80': [snow] });
+  assert.deepEqual([missing, outside], [0, 0]);
+  const [found, ...others] = alertsAt(alerts, 0, HOUR);
+  assert.equal(others.length, 0);
+  assert.equal(found.event, 'Winter Storm Warning');
+  assert.deepEqual(found.stretches.map(({ from, to }) => [from.time / HOUR, to.time / HOUR]), [[1, 2], [4, 4]]);
+  assert.equal(found.notices.length, 1);
+  assert.equal(found.notices[0].sender, 'NWS Test');
+});
+
+test('joins the same kind of alert from different offices', async () => {
+  const { alerts } = await find({ '-83': [alert('Wind Advisory', 0, 9 * HOUR)], '-82': [alert('Wind Advisory', 1, 9 * HOUR)] });
+  const found = alertsAt(alerts, 0, HOUR);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].stretches.length, 1);
+  assert.equal(found[0].notices.length, 2);
+});
+
+test('counts an alert only near the time the driver passes', async () => {
+  const { alerts } = await find({ '-82': [alert('Flood Watch', 5 * HOUR, 6 * HOUR)] });
+  const isFound = (departure) => alertsAt(alerts, departure * HOUR, HOUR).length === 1;
+  // That point is two hours into the drive.
+  assert.deepEqual([1.9, 2.1, 4.9, 5.1].map(isFound), [false, true, true, false]);
+});
+
+test('uses the time a notice runs out unless it holds until further notice', async () => {
+  const statement = alert('Special Weather Statement', 0, null);
+  const flood = alert('Flood Warning', 0, null, { properties: { parameters: { VTEC: ['/O.CON.KJAX.FL.W.0019.000000T0000Z-000000T0000Z/'] } } });
+  const { alerts } = await find({ '-84': [statement, flood] });
+  assert.equal(alertsAt(alerts, HOUR, HOUR).length, 2);
+  assert.deepEqual(alertsAt(alerts, 50 * HOUR, HOUR).map(({ event }) => event), ['Flood Warning']);
+});
+
+test('finds a storm between two forecast points', async () => {
+  const { alerts } = await find({}, [alert('Tornado Warning', 0, 4 * HOUR, { geometry: box(-82.75, -82.35) }), alert('Tornado Warning', 1, 4 * HOUR, { geometry: box(-90, -89) })]);
+  const [found] = alertsAt(alerts, 0, HOUR);
+  assert.equal(found.notices.length, 1);
+  assert.deepEqual(found.stretches.map(({ from, to }) => [from.distance, to.distance]), [[13000, 16000]]);
+});
+
+test('tells apart what is outside the area and what could not be checked', async () => {
+  const wind = alert('Wind Advisory', 0, 9 * HOUR);
+  const { alerts, missing, outside } = await find({ '-84': 'outside', '-83': 'down', '-82': 'broken', '-81': [wind] });
+  assert.deepEqual([missing, outside, alerts.length], [2, 1, 1]);
+  assert.equal((await getAlerts(points, samples, service({}, 'down'))).missing, 1);
+});
+
+test('leaves out boats, beaches and cancelled alerts', async () => {
+  const events = ['Rip Current Statement', 'High Surf Advisory', 'Small Craft Advisory', 'Storm Warning', 'Gale Watch'];
+  const cancelled = alert('Wind Advisory', 0, 9 * HOUR, { properties: { messageType: 'Cancel' } });
+  const { alerts } = await find({ '-84': [...events.map((event) => alert(event, 0, 9 * HOUR)), cancelled] });
+  assert.deepEqual(alerts, []);
+});
+
+test('ranks warnings above the rest, and puts them first', async () => {
+  assert.equal(alertLevel({ event: 'Tornado Warning', severity: 'Extreme' }), 2);
+  assert.equal(alertLevel({ event: 'Winter Storm Watch', severity: 'Severe' }), 1);
+  assert.equal(alertLevel({ event: 'Wind Advisory', severity: 'Moderate' }), 1);
+  // These last for weeks along a swollen river.
+  assert.equal(alertLevel({ event: 'Flood Warning', severity: 'Severe' }), 1);
+  assert.equal(alertLevel({ event: 'Flash Flood Warning', severity: 'Severe' }), 2);
+  const { alerts } = await find({ '-84': [alert('Wind Advisory', 0, 9 * HOUR)], '-81': [alert('Ice Storm Warning', 0, 9 * HOUR)] });
+  assert.deepEqual(alertsAt(alerts, 0, HOUR).map(({ event }) => event), ['Ice Storm Warning', 'Wind Advisory']);
+});
+
+test('joins lines that were broken to a fixed width', async () => {
+  const text = alert('Wind Advisory', 0, 9 * HOUR, { properties: { description: '* WHAT...Strong\nwinds.\n\n* WHERE...Here.', instruction: 'Slow\ndown.' } });
+  const { alerts } = await find({ '-84': [text] });
+  assert.equal(alerts[0].text, '* WHAT...Strong winds.\n\n* WHERE...Here.\n\nSlow down.');
+});

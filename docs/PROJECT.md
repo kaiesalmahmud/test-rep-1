@@ -19,6 +19,7 @@ All are free, need no key, and answer calls from a web page.
 | Service | Used for | Limits to respect |
 | --- | --- | --- |
 | [Open-Meteo](https://open-meteo.com/en/terms) | Forecast | Non-commercial, under 10,000 calls a day |
+| [US National Weather Service](https://www.weather.gov/documentation/services-web-api) | Official alerts, in the United States | Reasonable use, one question per forecast point |
 | [Valhalla at FOSSGIS](https://valhalla.openstreetmap.de/) | Driving routes, avoiding tolls or highways, and detours to a stop | Fair use, one call a second, trips up to 1,500 km |
 | [OSRM demo server](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) | Driving route when Valhalla cannot | Light use, credit shown |
 | [Photon](https://photon.komoot.io/) | Finding places without coordinates, and naming towns on the way | Fair use |

@@ -9,15 +9,21 @@ export function nameRisk({ label, gusts }, units) {
 }
 
 // Whether to wait. `better` is a later departure with less risk, if there is one.
-export function advise(worst, better, hoursCompared, units) {
+// `alerts` says if official alerts cover the drive `now`, and the `later` one.
+export function advise(worst, better, hoursCompared, units, alerts = {}) {
   if (better) {
-    const then = worstOf(better.forecasts);
-    const start = `Leaving ${better.hours} h later looks better, with`;
-    if (then.level === 0) return `${start} no rough weather.`;
-    if (then.level === worst.level) return `${start} less rough weather on the way.`;
-    return `${start} ${nameRisk(then, units)} at worst.`;
+    const forecast = compare(worst, better, units);
+    return alerts.later ? `${forecast} Official alerts cover that drive too.` : forecast;
   }
-  if (worst.level === 0) return 'This is a good time to leave.';
+  if (worst.level === 0) return alerts.now ? 'Read the official alerts before you leave.' : 'This is a good time to leave.';
   if (hoursCompared === 0) return 'There is no forecast yet for leaving later.';
   return `Waiting up to ${hoursCompared} h would not improve the weather.`;
+}
+
+function compare(worst, better, units) {
+  const then = worstOf(better.forecasts);
+  const start = `Leaving ${better.hours} h later looks better, with`;
+  if (then.level === 0) return `${start} no rough weather.`;
+  if (then.level === worst.level) return `${start} less rough weather on the way.`;
+  return `${start} ${nameRisk(then, units)} at worst.`;
 }
