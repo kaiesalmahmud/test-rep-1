@@ -6,6 +6,7 @@ const SERVICE = 'https://api.weather.gov/alerts/active';
 const MARGIN = 3600; // Drives run early and late, so alerts count this long before and after.
 const PATIENCE = 8000; // ms
 const STEP = 1000; // Metres between the places checked against storm areas.
+const SAME = 120; // Seconds between two storm areas that count as one.
 // These are drawn around a storm, so one can fit between two forecast points.
 const STORMS = ['Tornado Warning', 'Severe Thunderstorm Warning', 'Extreme Wind Warning', 'Flash Flood Warning', 'Flood Warning', 'Snow Squall Warning', 'Dust Storm Warning', 'Special Weather Statement'];
 const NOT_FOR_ROADS = /marine|small craft|gale|seas|spray|surf|rip current|beach|low water|brisk wind|hurricane force|^storm (warning|watch)$/i;
@@ -36,7 +37,7 @@ export async function getAlerts(points, samples, fetchFn = fetch) {
   };
   await Promise.all([
     ask({ status: 'actual', event: STORMS.join() }, (feature) => add(feature, stretchesInside(road, feature.geometry))),
-    ...samples.map((sample) => ask({ status: 'actual', point: `${sample.lat.toFixed(4)},${sample.lon.toFixed(4)}` }, (feature) => add(feature, [{ from: sample, to: sample }]))),
+    ...samples.map((sample) => ask({ status: 'actual', point: `${sample.lat.toFixed(4)},${sample.lon.toFixed(4)}` }, (feature) => add(feature, [{ from: sample, to: sample, isSample: true }]))),
   ]);
   return { alerts: [...found.values()], missing, outside };
 }
@@ -63,14 +64,14 @@ export function alertLevel({ event, severity }) {
 }
 
 // The alerts met when leaving at `departure`, one for each kind, with the
-// stretches of road it covers. Stretches up to `gap` seconds apart are joined.
+// stretches of road it covers. `gap` is the usual time between two samples.
 export function alertsAt(alerts, departure, gap) {
   const kinds = new Map();
   for (const { event, level, stretches, ...notice } of alerts) {
     const [first, last] = [notice.start - MARGIN - departure, notice.end + MARGIN - departure];
     const met = stretches
       .filter(({ from, to }) => to.time >= first && from.time <= last)
-      .map(({ from, to }) => ({ from: from.time < first ? pointAt(first, from, to) : from, to: to.time > last ? pointAt(last, from, to) : to }))
+      .map(({ from, to, isSample }) => ({ isSample, from: from.time < first ? pointAt(first, from, to) : from, to: to.time > last ? pointAt(last, from, to) : to }))
       .sort((a, b) => a.from.time - b.from.time);
     if (!met.length) continue;
     const kind = kinds.get(event) ?? { event, level, stretches: [], notices: [] };
@@ -79,25 +80,36 @@ export function alertsAt(alerts, departure, gap) {
     kind.stretches.push(...met);
     kind.notices.push({ ...notice, at: met[0].from });
   }
-  for (const kind of kinds.values()) kind.stretches = join(kind.stretches, gap);
+  for (const kind of kinds.values()) {
+    kind.stretches = join(kind.stretches, gap);
+    kind.notices.sort((a, b) => a.at.time - b.at.time);
+  }
   return [...kinds.values()].sort((a, b) => b.level - a.level || a.stretches[0].from.time - b.stretches[0].from.time);
 }
 
+// The road between two samples in a row is taken to be covered as well. Storm
+// areas have exact edges, so those only join where they meet.
 function join(stretches, gap) {
   const joined = [];
-  for (const { from, to } of [...stretches].sort((a, b) => a.from.time - b.from.time)) {
+  for (const { from, to, isSample } of [...stretches].sort((a, b) => a.from.time - b.from.time)) {
     const last = joined.at(-1);
     // Samples are not spaced exactly evenly.
-    if (last && from.time - last.to.time <= gap * 1.5) last.to = to.time > last.to.time ? to : last.to;
-    else joined.push({ from, to });
+    if (last && from.time - last.to.time <= (isSample && last.isSample ? gap * 1.5 : SAME)) {
+      if (to.time > last.to.time) Object.assign(last, { to, isSample });
+    } else {
+      joined.push({ from, to, isSample });
+    }
   }
   return joined;
 }
 
 function pointAt(time, from, to) {
-  const part = (time - from.time) / (to.time - from.time || 1);
+  return { ...pointBetween((time - from.time) / (to.time - from.time || 1), from, to), time };
+}
+
+function pointBetween(part, from, to) {
   const mix = (name) => from[name] + (to[name] - from[name]) * part;
-  return { lat: mix('lat'), lon: mix('lon'), time, distance: mix('distance') };
+  return { lat: mix('lat'), lon: mix('lon'), time: mix('time'), distance: mix('distance') };
 }
 
 // Straight roads have few points, so adds some between those far apart.
@@ -106,7 +118,7 @@ function fillIn(points) {
     if (i === 0) return [to];
     const from = points[i - 1];
     const pieces = Math.ceil(metresBetween([from.lon, from.lat], [to.lon, to.lat]) / STEP);
-    const between = Array.from({ length: Math.max(0, pieces - 1) }, (_, n) => pointAt(from.time + ((to.time - from.time) * (n + 1)) / pieces, from, to));
+    const between = Array.from({ length: Math.max(0, pieces - 1) }, (_, n) => pointBetween((n + 1) / pieces, from, to));
     return [...between, to];
   });
 }
