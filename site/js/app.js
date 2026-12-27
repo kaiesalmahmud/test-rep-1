@@ -320,7 +320,7 @@ function alertItem({ event, level, stretches, notices }, forecasts, units) {
   return item;
 }
 
-function showLight({ dark, glare, turns }, forecasts, units) {
+function showLight({ dark, glare, turns, startsLight }, forecasts, units) {
   const end = forecasts.at(-1).time;
   const name = (stretch) => nameStretch(stretch, forecasts, units);
   const isAllDark = dark.length === 1 && dark[0].from.time === 0 && dark[0].to.time === end;
@@ -329,7 +329,7 @@ function showLight({ dark, glare, turns }, forecasts, units) {
     ...dark.map((stretch) => ({ text: isAllDark ? 'Dark all the way' : `Dark: ${name(stretch)}`, time: stretch.from.time, kind: 'dark' })),
     ...glare.map((stretch) => ({ text: `Low sun ahead: ${name(stretch)}`, time: stretch.from.time, kind: 'glare' })),
   ].sort((a, b) => a.time - b.time);
-  if (!turns.length && !dark.length) lines.unshift({ text: 'Daylight all the way' });
+  if (!turns.length && !dark.length) lines.unshift({ text: startsLight ? 'Daylight all the way' : 'Twilight all the way' });
   $('light').replaceChildren(...lines.map(({ text, kind }) => {
     const item = document.createElement('li');
     item.textContent = text;

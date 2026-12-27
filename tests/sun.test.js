@@ -41,6 +41,32 @@ test('leaves out glare that clouds hide or that is over at once', () => {
   assert.equal(drive(-1, '2026-03-20T18:08:00Z', 1).glare.length, 0);
 });
 
+// Drives west for `west` minutes, then north for `north`, over and over.
+const zigzag = (west, north) => {
+  const points = [{ lat: 0, lon: 0, time: 0, distance: 0 }];
+  while (points.at(-1).time < 3000) {
+    for (const [minutes, lat, lon] of [[west, 0, -1], [north, 1, 0]]) {
+      const last = points.at(-1);
+      points.push({ lat: last.lat + lat * minutes / 100, lon: last.lon + lon * minutes / 100, time: last.time + minutes * 60, distance: last.distance + minutes * 1100 });
+    }
+  }
+  const forecasts = [points[0], points.at(-1)].map(({ time }) => ({ time, arrival: at('2026-03-20T17:15:00Z') + time, code: 0 }));
+  return lightAlong(points, forecasts).glare;
+};
+
+test('counts only the minutes that face the sun', () => {
+  assert.equal(zigzag(1, 4).length, 0);
+  assert.equal(zigzag(1, 1).length, 1);
+  // Long stretches stay apart, without the road between them.
+  assert.ok(zigzag(8, 6).length > 1);
+  assert.ok(zigzag(8, 6).every(({ from, to }) => to.time - from.time < 9 * 60));
+});
+
+test('knows twilight from daylight', () => {
+  const { dark, turns, startsLight } = drive(1, '2026-03-20T18:16:00Z', 0.2);
+  assert.deepEqual([dark.length, turns.length, startsLight], [0, 0, false]);
+});
+
 test('finds sunset, and darkness from the end of twilight', () => {
   const { dark, turns } = drive(1, '2026-03-20T16:00:00Z', 4);
   assert.deepEqual(turns.map(({ name }) => name), ['Sunset']);
@@ -53,5 +79,5 @@ test('finds sunrise after a dark start, and nothing at midday', () => {
   const morning = drive(-1, '2026-03-20T04:00:00Z', 4);
   assert.deepEqual(morning.turns.map(({ name }) => name), ['Sunrise']);
   assert.equal(minutes(morning.dark[0].from), 0);
-  assert.deepEqual(drive(1, '2026-03-20T11:00:00Z', 1), { dark: [], glare: [], turns: [] });
+  assert.deepEqual(drive(1, '2026-03-20T11:00:00Z', 1), { dark: [], glare: [], turns: [], startsLight: true });
 });

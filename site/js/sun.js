@@ -5,7 +5,8 @@ const SUNSET = -0.833; // Degrees, when the top of the sun meets the horizon.
 const DARK = -6; // Civil twilight ends, and unlit roads need headlights to be seen.
 const LOW = 15; // Above this, a sun visor does the job.
 const AHEAD = 25; // Degrees to either side of the way the road goes.
-const SHORTEST = 300; // Seconds. Shorter glare is only a bend in the road.
+const SHORTEST = 300; // Seconds of glare worth telling.
+const BEND = 120; // Seconds a road may turn away from the sun within one stretch.
 
 const rad = Math.PI / 180;
 const sin = (degrees) => Math.sin(degrees * rad);
@@ -42,8 +43,9 @@ export function lightAlong(points, forecasts) {
   });
   return {
     dark: stretches(looks, ({ isDark }) => isDark),
-    glare: stretches(looks, ({ isGlaring }) => isGlaring, SHORTEST).filter(({ from, to }) => to.time - from.time >= SHORTEST),
+    glare: stretches(looks, ({ isGlaring }) => isGlaring, BEND).filter(({ count }) => count * STEP >= SHORTEST),
     turns,
+    startsLight: looks[0].height > SUNSET,
   };
 }
 
@@ -72,14 +74,15 @@ function headingAt(places, i) {
 }
 
 // Runs of places that pass the test, joined across gaps of up to `gap` seconds.
+// `count` is how many places in a run passed it.
 function stretches(looks, test, gap = 0) {
   const found = [];
   let last = -1;
   looks.forEach((look, i) => {
     if (!test(look)) return;
     const { place } = look;
-    if (found.length && (i === last + 1 || place.time - found.at(-1).to.time <= gap)) found.at(-1).to = place;
-    else found.push({ from: place, to: place });
+    if (found.length && (i === last + 1 || place.time - found.at(-1).to.time <= gap)) Object.assign(found.at(-1), { to: place, count: found.at(-1).count + 1 });
+    else found.push({ from: place, to: place, count: 1 });
     last = i;
   });
   return found;

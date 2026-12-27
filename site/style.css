@@ -106,8 +106,8 @@ body:has(#map.full) { overflow: hidden; }
 .pin.level-2 { border: 3px solid var(--hazard); }
 #light { list-style: none; margin: 0; padding: 0; font-size: .875rem; }
 #light li { position: relative; padding: .125rem 0 .125rem 2rem; }
-/* The same edge as the line on the map. */
-#light [data-kind]::before { content: ""; position: absolute; left: 0; top: .5rem; width: 1.375rem; height: .75rem; border: solid var(--night); border-width: .25rem 0; background: var(--fine); outline: 1px solid var(--line); }
+/* The same edge as the line on the map, on the color of its land. */
+#light [data-kind]::before { content: ""; position: absolute; left: 0; top: .5rem; width: 1.375rem; height: .75rem; border: solid var(--night); border-width: .25rem 0; background: var(--fine); box-shadow: 0 0 0 .1875rem #f2efe9; }
 #light [data-kind="glare"]::before { border-color: var(--glare); }
 #waffle-option { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin-block: .5rem; font-size: 1rem; cursor: pointer; }
 input[type="checkbox"] { flex: none; width: 1.25rem; min-height: 0; height: 1.25rem; margin: 0; padding: 0; accent-color: var(--sign); }
