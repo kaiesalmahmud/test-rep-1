@@ -5,6 +5,7 @@ import { getForecasts, FORECAST_DAYS } from './weather.js';
 import { getAlerts, alertsAt } from './alerts.js';
 import { worstOf, nameRisk, advise } from './advice.js';
 import { readClipboard } from './paste.js';
+import { lightAlong } from './sun.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
@@ -319,6 +320,24 @@ function alertItem({ event, level, stretches, notices }, forecasts, units) {
   return item;
 }
 
+function showLight({ dark, glare, turns }, forecasts, units) {
+  const end = forecasts.at(-1).time;
+  const name = (stretch) => nameStretch(stretch, forecasts, units);
+  const isAllDark = dark.length === 1 && dark[0].from.time === 0 && dark[0].to.time === end;
+  const lines = [
+    ...turns.map(({ name: turn, at }) => ({ text: `${turn}: ${name({ from: at, to: at })}`, time: at.time })),
+    ...dark.map((stretch) => ({ text: isAllDark ? 'Dark all the way' : `Dark: ${name(stretch)}`, time: stretch.from.time, kind: 'dark' })),
+    ...glare.map((stretch) => ({ text: `Low sun ahead: ${name(stretch)}`, time: stretch.from.time, kind: 'glare' })),
+  ].sort((a, b) => a.time - b.time);
+  if (!turns.length && !dark.length) lines.unshift({ text: 'Daylight all the way' });
+  $('light').replaceChildren(...lines.map(({ text, kind }) => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    if (kind) item.dataset.kind = kind;
+    return item;
+  }));
+}
+
 function nameStretch({ from, to }, forecasts, units) {
   const range = (name) => [...new Set([name(from), name(to)])].join(' to ');
   return `${range((point) => units.distance(point.distance))}, ${range((point) => formatTime(localTime(point, forecasts)))}`;
@@ -459,7 +478,9 @@ function show(shown) {
   $('leave-later').hidden = !better;
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
   $('timeline').replaceChildren(...forecasts.map((point) => row(point, units)));
-  draw(route.points, forecasts);
+  const light = lightAlong(route.points, forecasts);
+  showLight(light, forecasts, units);
+  draw(route.points, forecasts, light);
   showWaffles(shown);
 }
 
@@ -493,7 +514,7 @@ function row(point, units) {
   return item;
 }
 
-function draw(points, forecasts) {
+function draw(points, forecasts, light) {
   if (!map) {
     map = L.map('map', { scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -507,7 +528,14 @@ function draw(points, forecasts) {
   }
   map.invalidateSize();
   layer.clearLayers();
-  const colors = ['--fine', '--care', '--hazard'].map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+  const [night, glare, ...colors] = ['--night', '--glare', '--fine', '--care', '--hazard'].map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+  // Drawn first, so they show as an edge around the line of the route.
+  for (const [stretches, color] of [[light.dark, night], [light.glare, glare]]) {
+    for (const { from, to } of stretches) {
+      const between = points.filter(({ time }) => time > from.time && time < to.time);
+      L.polyline([from, ...between, to].map(({ lat, lon }) => [lat, lon]), { color, weight: 14, lineCap: 'butt' }).addTo(layer);
+    }
+  }
   for (let i = 0; i < forecasts.length - 1; i++) {
     const [from, to] = [forecasts[i], forecasts[i + 1]];
     const line = points.filter((point) => point.time >= from.time && point.time <= to.time).map((point) => [point.lat, point.lon]);
