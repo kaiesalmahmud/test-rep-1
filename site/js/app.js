@@ -276,7 +276,7 @@ function showVerdict(shown, units) {
 
 // The alerts met on the trip, for this or a later departure.
 function alertsFor({ official }, forecasts) {
-  return alertsAt(official.alerts, forecasts[0].arrival, forecasts[1].time);
+  return alertsAt(official.alerts, forecasts[0].arrival, forecasts.at(-1).time / (forecasts.length - 1));
 }
 
 // When the driver passes a point, in the time of the nearest forecast.

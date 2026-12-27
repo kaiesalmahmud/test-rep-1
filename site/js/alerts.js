@@ -67,7 +67,11 @@ export function alertLevel({ event, severity }) {
 export function alertsAt(alerts, departure, gap) {
   const kinds = new Map();
   for (const { event, level, stretches, ...notice } of alerts) {
-    const met = stretches.filter(({ from, to }) => departure + to.time >= notice.start - MARGIN && departure + from.time <= notice.end + MARGIN);
+    const [first, last] = [notice.start - MARGIN - departure, notice.end + MARGIN - departure];
+    const met = stretches
+      .filter(({ from, to }) => to.time >= first && from.time <= last)
+      .map(({ from, to }) => ({ from: from.time < first ? pointAt(first, from, to) : from, to: to.time > last ? pointAt(last, from, to) : to }))
+      .sort((a, b) => a.from.time - b.from.time);
     if (!met.length) continue;
     const kind = kinds.get(event) ?? { event, level, stretches: [], notices: [] };
     kinds.set(event, kind);
@@ -84,10 +88,16 @@ function join(stretches, gap) {
   for (const { from, to } of [...stretches].sort((a, b) => a.from.time - b.from.time)) {
     const last = joined.at(-1);
     // Samples are not spaced exactly evenly.
-    if (last && from.time - last.to.time <= gap * 1.1) last.to = to.time > last.to.time ? to : last.to;
+    if (last && from.time - last.to.time <= gap * 1.5) last.to = to.time > last.to.time ? to : last.to;
     else joined.push({ from, to });
   }
   return joined;
+}
+
+function pointAt(time, from, to) {
+  const part = (time - from.time) / (to.time - from.time || 1);
+  const mix = (name) => from[name] + (to[name] - from[name]) * part;
+  return { lat: mix('lat'), lon: mix('lon'), time, distance: mix('distance') };
 }
 
 // Straight roads have few points, so adds some between those far apart.
@@ -96,11 +106,7 @@ function fillIn(points) {
     if (i === 0) return [to];
     const from = points[i - 1];
     const pieces = Math.ceil(metresBetween([from.lon, from.lat], [to.lon, to.lat]) / STEP);
-    const between = Array.from({ length: Math.max(0, pieces - 1) }, (_, n) => {
-      const part = (n + 1) / pieces;
-      const mix = (name) => from[name] + (to[name] - from[name]) * part;
-      return { lat: mix('lat'), lon: mix('lon'), time: mix('time'), distance: mix('distance') };
-    });
+    const between = Array.from({ length: Math.max(0, pieces - 1) }, (_, n) => pointAt(from.time + ((to.time - from.time) * (n + 1)) / pieces, from, to));
     return [...between, to];
   });
 }

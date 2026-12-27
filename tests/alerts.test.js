@@ -72,6 +72,28 @@ test('finds a storm between two forecast points', async () => {
   assert.ok(Math.abs(from.distance - 12500) < 200 && Math.abs(to.distance - 16500) < 200);
 });
 
+test('names only the part of a storm area that is passed in time', async () => {
+  const flood = (from, to) => alert('Flash Flood Warning', from * HOUR, to * HOUR, { geometry: box(-85, -79) });
+  const passed = async (from, to) => {
+    const { alerts } = await find({}, [flood(from, to)]);
+    return alertsAt(alerts, 0, HOUR).flatMap(({ stretches }) => stretches.map((s) => [s.from.time / HOUR, s.to.time / HOUR, s.from.distance, s.to.distance].map((n) => Math.round(n * 100) / 100)));
+  };
+  assert.deepEqual(await passed(4.5, 6), [[3.5, 4, 35000, 40000]]);
+  assert.deepEqual(await passed(0, 1), [[0, 2, 0, 20000]]);
+  assert.deepEqual(await passed(5.5, 6), []);
+});
+
+test('uses the first place an alert covers, whichever answer comes first', async () => {
+  const wind = alert('Wind Advisory', 0, 9 * HOUR);
+  const slow = async (address) => {
+    const { searchParams } = new URL(address);
+    if (searchParams.get('point')?.endsWith(',-83.0000')) await new Promise((done) => setTimeout(done, 20));
+    return service({ '-83': [wind], '-82': [wind] })(address);
+  };
+  const { alerts } = await getAlerts(points, samples, slow);
+  assert.equal(alertsAt(alerts, 0, HOUR)[0].notices[0].at.lon, -83);
+});
+
 test('finds a storm between two far points of a straight road', async () => {
   const road = [points[0], points[40]];
   const { alerts: [found] } = await getAlerts(road, road, service({}, [alert('Tornado Warning', 0, 4 * HOUR, { geometry: box(-82.05, -81.95) })]));
