@@ -1,8 +1,11 @@
 // Finds official alerts along a route, from the US National Weather Service.
 
+import { metresBetween } from './route.js';
+
 const SERVICE = 'https://api.weather.gov/alerts/active';
 const MARGIN = 3600; // Drives run early and late, so alerts count this long before and after.
 const PATIENCE = 8000; // ms
+const STEP = 1000; // Metres between the places checked against storm areas.
 // These are drawn around a storm, so one can fit between two forecast points.
 const STORMS = ['Tornado Warning', 'Severe Thunderstorm Warning', 'Extreme Wind Warning', 'Flash Flood Warning', 'Flood Warning', 'Snow Squall Warning', 'Dust Storm Warning', 'Special Weather Statement'];
 const NOT_FOR_ROADS = /marine|small craft|gale|seas|spray|surf|rip current|beach|low water|brisk wind|hurricane force|^storm (warning|watch)$/i;
@@ -17,6 +20,7 @@ export async function getAlerts(points, samples, fetchFn = fetch) {
     if (!found.has(id)) found.set(id, { ...readAlert(feature.properties), stretches: [] });
     found.get(id).stretches.push(...stretches);
   };
+  const road = fillIn(points);
   let missing = 0;
   let outside = 0;
   const ask = async (query, use) => {
@@ -31,7 +35,7 @@ export async function getAlerts(points, samples, fetchFn = fetch) {
     }
   };
   await Promise.all([
-    ask({ status: 'actual', event: STORMS.join() }, (feature) => add(feature, stretchesInside(points, feature.geometry))),
+    ask({ status: 'actual', event: STORMS.join() }, (feature) => add(feature, stretchesInside(road, feature.geometry))),
     ...samples.map((sample) => ask({ status: 'actual', point: `${sample.lat.toFixed(4)},${sample.lon.toFixed(4)}` }, (feature) => add(feature, [{ from: sample, to: sample }]))),
   ]);
   return { alerts: [...found.values()], missing, outside };
@@ -69,7 +73,7 @@ export function alertsAt(alerts, departure, gap) {
     kinds.set(event, kind);
     kind.level = Math.max(kind.level, level);
     kind.stretches.push(...met);
-    kind.notices.push(notice);
+    kind.notices.push({ ...notice, at: met[0].from });
   }
   for (const kind of kinds.values()) kind.stretches = join(kind.stretches, gap);
   return [...kinds.values()].sort((a, b) => b.level - a.level || a.stretches[0].from.time - b.stretches[0].from.time);
@@ -84,6 +88,21 @@ function join(stretches, gap) {
     else joined.push({ from, to });
   }
   return joined;
+}
+
+// Straight roads have few points, so adds some between those far apart.
+function fillIn(points) {
+  return points.flatMap((to, i) => {
+    if (i === 0) return [to];
+    const from = points[i - 1];
+    const pieces = Math.ceil(metresBetween([from.lon, from.lat], [to.lon, to.lat]) / STEP);
+    const between = Array.from({ length: Math.max(0, pieces - 1) }, (_, n) => {
+      const part = (n + 1) / pieces;
+      const mix = (name) => from[name] + (to[name] - from[name]) * part;
+      return { lat: mix('lat'), lon: mix('lon'), time: mix('time'), distance: mix('distance') };
+    });
+    return [...between, to];
+  });
 }
 
 function stretchesInside(points, geometry) {

@@ -310,8 +310,8 @@ function alertItem({ event, level, stretches, notices }, forecasts, units) {
   const summary = add(item, 'summary', '');
   add(summary, 'strong', event);
   add(summary, 'span', stretches.map((stretch) => nameStretch(stretch, forecasts, units)).join('; '));
-  for (const { sender, start, end, text } of notices) {
-    const { offset } = localTime(stretches[0].from, forecasts);
+  for (const { sender, start, end, text, at } of notices) {
+    const { offset } = localTime(at, forecasts);
     const notice = add(item, 'div', '');
     add(notice, 'h4', `${sender}, ${formatTime({ arrival: start, offset })} ${end === Infinity ? 'until further notice' : `to ${formatTime({ arrival: end, offset })}`}`);
     add(notice, 'p', text);

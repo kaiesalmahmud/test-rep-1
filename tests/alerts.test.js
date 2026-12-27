@@ -43,7 +43,8 @@ test('joins the same kind of alert from different offices', async () => {
   const found = alertsAt(alerts, 0, HOUR);
   assert.equal(found.length, 1);
   assert.equal(found[0].stretches.length, 1);
-  assert.equal(found[0].notices.length, 2);
+  // Each office's times are shown in the local time of its own part.
+  assert.deepEqual(found[0].notices.map(({ at }) => at.lon), [-83, -82]);
 });
 
 test('counts an alert only near the time the driver passes', async () => {
@@ -65,7 +66,18 @@ test('finds a storm between two forecast points', async () => {
   const { alerts } = await find({}, [alert('Tornado Warning', 0, 4 * HOUR, { geometry: box(-82.75, -82.35) }), alert('Tornado Warning', 1, 4 * HOUR, { geometry: box(-90, -89) })]);
   const [found] = alertsAt(alerts, 0, HOUR);
   assert.equal(found.notices.length, 1);
-  assert.deepEqual(found.stretches.map(({ from, to }) => [from.distance, to.distance]), [[13000, 16000]]);
+  assert.equal(found.stretches.length, 1);
+  // The road is inside from 12.5 to 16.5 km.
+  const [{ from, to }] = found.stretches;
+  assert.ok(Math.abs(from.distance - 12500) < 200 && Math.abs(to.distance - 16500) < 200);
+});
+
+test('finds a storm between two far points of a straight road', async () => {
+  const road = [points[0], points[40]];
+  const { alerts: [found] } = await getAlerts(road, road, service({}, [alert('Tornado Warning', 0, 4 * HOUR, { geometry: box(-82.05, -81.95) })]));
+  const [{ from, to }] = found.stretches;
+  assert.ok(from.time > 1.9 * HOUR && to.time < 2.1 * HOUR && from.time < to.time);
+  assert.ok(from.distance > 19000 && to.distance < 21000);
 });
 
 test('tells apart what is outside the area and what could not be checked', async () => {

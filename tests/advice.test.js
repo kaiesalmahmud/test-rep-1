@@ -25,6 +25,7 @@ test('never sounds carefree while an official alert covers the drive', () => {
   assert.equal(advise(point(0), null, 12, units, { now: true }), 'Read the official alerts before you leave.');
   assert.equal(advise(point(1), later(point(0)), 12, units, { now: true, later: true }), 'Leaving 4 h later looks better, with no rough weather. Official alerts cover that drive too.');
   assert.equal(advise(point(1), later(point(0)), 12, units, { now: true, later: false }), 'Leaving 4 h later looks better, with no rough weather.');
+  assert.equal(advise(point(1), later(point(0)), 12, units, { now: false, later: true }), 'Leaving 4 h later looks better, with no rough weather. Official alerts cover that drive.');
 });
 
 test('says when waiting does not help', () => {

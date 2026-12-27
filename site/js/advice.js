@@ -13,7 +13,7 @@ export function nameRisk({ label, gusts }, units) {
 export function advise(worst, better, hoursCompared, units, alerts = {}) {
   if (better) {
     const forecast = compare(worst, better, units);
-    return alerts.later ? `${forecast} Official alerts cover that drive too.` : forecast;
+    return alerts.later ? `${forecast} Official alerts cover that drive${alerts.now ? ' too' : ''}.` : forecast;
   }
   if (worst.level === 0) return alerts.now ? 'Read the official alerts before you leave.' : 'This is a good time to leave.';
   if (hoursCompared === 0) return 'There is no forecast yet for leaving later.';
