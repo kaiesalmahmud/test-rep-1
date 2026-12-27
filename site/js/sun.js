@@ -35,7 +35,7 @@ export function lightAlong(points, forecasts) {
     const { height, direction } = sunAt(place, forecasts[0].arrival + place.time);
     const { code } = nearest(forecasts, place.time);
     const turn = Math.abs(((direction - headingAt(places, i) + 540) % 360) - 180);
-    return { place, height, isDark: height < DARK, isGlaring: height > SUNSET && height < LOW && turn <= AHEAD && code <= 2 };
+    return { place, height, seconds: (places[i + 1] ?? place).time - place.time, isDark: height < DARK, isGlaring: height > SUNSET && height < LOW && turn <= AHEAD && code <= 2 };
   });
   const turns = looks.slice(1).flatMap(({ place, height }, i) => {
     const wasUp = looks[i].height > SUNSET;
@@ -43,7 +43,7 @@ export function lightAlong(points, forecasts) {
   });
   return {
     dark: stretches(looks, ({ isDark }) => isDark),
-    glare: stretches(looks, ({ isGlaring }) => isGlaring, BEND).filter(({ count }) => count * STEP >= SHORTEST),
+    glare: stretches(looks, ({ isGlaring }) => isGlaring, BEND).filter(({ seconds }) => seconds >= SHORTEST),
     turns,
     startsLight: looks[0].height > SUNSET,
   };
@@ -74,15 +74,15 @@ function headingAt(places, i) {
 }
 
 // Runs of places that pass the test, joined across gaps of up to `gap` seconds.
-// `count` is how many places in a run passed it.
+// `seconds` is the time from each place that passed to the next.
 function stretches(looks, test, gap = 0) {
   const found = [];
   let last = -1;
   looks.forEach((look, i) => {
     if (!test(look)) return;
-    const { place } = look;
-    if (found.length && (i === last + 1 || place.time - found.at(-1).to.time <= gap)) Object.assign(found.at(-1), { to: place, count: found.at(-1).count + 1 });
-    else found.push({ from: place, to: place, count: 1 });
+    const { place, seconds } = look;
+    if (found.length && (i === last + 1 || place.time - found.at(-1).to.time <= gap)) Object.assign(found.at(-1), { to: place, seconds: found.at(-1).seconds + seconds });
+    else found.push({ from: place, to: place, seconds });
     last = i;
   });
   return found;

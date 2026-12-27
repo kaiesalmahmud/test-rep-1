@@ -105,6 +105,7 @@ body:has(#map.full) { overflow: hidden; }
 .pin.level-1 { border: 3px solid var(--care); }
 .pin.level-2 { border: 3px solid var(--hazard); }
 #light { list-style: none; margin: 0; padding: 0; font-size: .875rem; }
+#light-key { margin: .25rem 0 0; }
 #light li { position: relative; padding: .125rem 0 .125rem 2rem; }
 /* The same edge as the line on the map, on the color of its land. */
 #light [data-kind]::before { content: ""; position: absolute; left: 0; top: .5rem; width: 1.375rem; height: .75rem; border: solid var(--night); border-width: .25rem 0; background: var(--fine); box-shadow: 0 0 0 .1875rem #f2efe9; }

@@ -330,6 +330,7 @@ function showLight({ dark, glare, turns, startsLight }, forecasts, units) {
     ...glare.map((stretch) => ({ text: `Low sun ahead: ${name(stretch)}`, time: stretch.from.time, kind: 'glare' })),
   ].sort((a, b) => a.time - b.time);
   if (!turns.length && !dark.length) lines.unshift({ text: startsLight ? 'Daylight all the way' : 'Twilight all the way' });
+  $('light-key').hidden = !dark.length && !glare.length;
   $('light').replaceChildren(...lines.map(({ text, kind }) => {
     const item = document.createElement('li');
     item.textContent = text;

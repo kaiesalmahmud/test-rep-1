@@ -62,6 +62,11 @@ test('counts only the minutes that face the sun', () => {
   assert.ok(zigzag(8, 6).every(({ from, to }) => to.time - from.time < 9 * 60));
 });
 
+test('needs five full minutes of glare', () => {
+  const lasting = (seconds) => drive(-1, '2026-03-20T17:30:00Z', seconds / 3600).glare.length;
+  assert.deepEqual([240, 241, 299, 300, 400].map(lasting), [0, 0, 0, 1, 1]);
+});
+
 test('knows twilight from daylight', () => {
   const { dark, turns, startsLight } = drive(1, '2026-03-20T18:16:00Z', 0.2);
   assert.deepEqual([dark.length, turns.length, startsLight], [0, 0, false]);
