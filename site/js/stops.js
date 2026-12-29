@@ -59,3 +59,19 @@ function standing({ time, starts, ends }, from, to) {
   const place = { lat: mix('lat'), lon: mix('lon'), distance: mix('distance'), drive: time };
   return [{ ...place, time: starts }, { ...place, time: ends }];
 }
+
+// A link can give a stop only as numbers, which tell a reader nothing.
+export function isPositionOnly({ name }) {
+  return /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(name);
+}
+
+// What to call a stop. `town` is a town close to it, once that is known.
+export function nameStop({ name, lat, lon, town }) {
+  if (!isPositionOnly({ name })) return name;
+  return town ? `near ${town}` : `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+}
+
+export function nameTrip(stops) {
+  const name = stops.map(nameStop).join(' to ');
+  return isPositionOnly(stops[0]) ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pausesOf, shift, shiftTime, shiftStretch, withPauses } from '../site/js/stops.js';
+import { isPositionOnly, nameStop, nameTrip, pausesOf, shift, shiftTime, shiftStretch, withPauses } from '../site/js/stops.js';
 
 const point = (time) => ({ lat: 30, lon: -90 + time / 1000, time, distance: time * 30 });
 const points = [0, 1000, 2000, 3000].map(point);
@@ -39,4 +39,14 @@ test('cuts a stretch where the drive stops on it', () => {
   const parts = shiftStretch({ from: points[1], to: points[2], isSample: true }, pausesOf(stops, route, []));
   assert.deepEqual(parts.map(({ from, to, isSample }) => [from.time, to.time, isSample]), [[1000, 1500, true], [1500, 3300, true], [3300, 3800, true]]);
   assert.equal(shiftStretch({ from: points[1], to: points[1] }, []).length, 1);
+});
+
+test('calls a stop that is only a position after a town close to it', () => {
+  const place = { name: '30.1234567,-90.7654321', lat: 30.1234567, lon: -90.7654321 };
+  const known = { ...place, town: 'Springfield' };
+  assert.ok(isPositionOnly(place));
+  assert.equal(nameStop(place), '30.12, -90.77');
+  assert.equal(nameTrip([known, { name: 'Shelbyville' }]), 'Near Springfield to Shelbyville');
+  assert.equal(nameTrip([{ name: 'the old mill' }, known]), 'the old mill to near Springfield');
+  for (const name of ['Your location', '12 Main St, 30303', '30, Main St']) assert.equal(nameStop({ name, town: 'Springfield' }), name);
 });

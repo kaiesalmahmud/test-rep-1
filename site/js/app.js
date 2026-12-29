@@ -6,7 +6,7 @@ import { leaveTable, departureFor } from './leave.js';
 import { getAlerts, alertsAt, describeAlerts } from './alerts.js';
 import { worstOf, nameRisk, nameHazards, nameDetails, gravestOf, advise } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
-import { STAYS, USUAL_STAY, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
+import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
 import { loadStates, stateLines, rulesChanged } from './states.js';
 import { markZones, nameZone, offsetAt } from './zones.js';
@@ -169,7 +169,7 @@ const isSaved = (shown) => listTrips(storage).some(({ id }) => id === idOf(shown
 function entryOf(shown) {
   return {
     id: idOf(shown),
-    name: shown.stops.map((stop) => stop.name).join(' to '),
+    name: nameTrip(shown.stops),
     hash: new URL(linkTo(shown)).hash,
     when: formatTime(shown.forecasts[0]),
     checked: Date.now() / 1000,
@@ -266,14 +266,13 @@ function linkTo({ link, stops, route, forecasts }) {
 }
 
 async function share() {
-  const { stops: [start] } = trip;
   const url = linkTo(trip);
   const warning = 'Anyone who has it can see the places in your trip.';
   // Phones have a share menu worth using. Elsewhere, copying is quicker.
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     noteShare(warning.replace('it', 'the link'));
     try {
-      await navigator.share({ title: `Weather from ${start.name} to ${trip.stops.at(-1).name}`, url });
+      await navigator.share({ title: `Weather from ${nameStop(trip.stops[0])} to ${nameStop(trip.stops.at(-1))}`, url });
       return;
     } catch (error) {
       // Closing the menu is a choice, not a problem.
@@ -382,7 +381,8 @@ function showLeaveTable(shown) {
   if (days.length === 0) return;
   const head = add(null, 'tr');
   add(head, 'td');
-  for (const { departure } of days[0].times) add(head, 'th', '', formatHour(local(departure))).scope = 'col';
+  // By the clock, though it may skip one of these hours on a day.
+  days[0].times.forEach((_, i, { length }) => { add(head, 'th', '', formatHour({ arrival: (i * 24 * 3600) / length, offset: 0 })).scope = 'col'; });
   const rows = days.map(({ start: day, times }) => {
     const row = add(null, 'tr');
     add(row, 'th', '', formatDay(local(day))).scope = 'row';
@@ -537,14 +537,21 @@ function explainRoute(mode, { unavoided }) {
 
 // Fills in town names once the list around each point has loaded.
 function addTowns(shown, isShown) {
-  const { forecasts } = shown;
+  const { forecasts, stops } = shown;
   const worst = worstOf(forecasts);
-  return nameTowns(forecasts, (point, town) => {
+  const naming = nameTowns(stops.filter(isPositionOnly), (stop, town) => {
+    stop.town = town;
+    $('places').textContent = nameTrip(stops);
+    // Only the stops on the way have a row.
+    if (placeLines.has(stop)) placeLines.get(stop).textContent = `Stop: ${nameStop(stop)}`;
+    // The stops stay the same for another time to leave.
+  }, () => trip?.stops === stops);
+  return Promise.all([naming, nameTowns(forecasts, (point, town) => {
     point.town = town;
     const units = chosenUnits();
     placeLines.get(point).textContent = placeName(point);
     if (point === worst) showVerdict(shown, units);
-  }, isShown);
+  }, isShown)]);
 }
 
 // Adds the state lines once their outlines are here. Without them, the drive is
@@ -838,7 +845,7 @@ function fillRow(what, row, forecasts, units, shown) {
     add(what, 'strong', 'label', nameZone(row.zone, 'longGeneric') || 'New time zone');
     add(what, 'p', 'detail', `The ${nameClock(row.zone)}`);
   } else if (row.kind === 'stop') {
-    add(what, 'strong', 'label', `Stop: ${row.stop.place.name}`);
+    placeLines.set(row.stop.place, add(what, 'strong', 'label', `Stop: ${nameStop(row.stop.place)}`));
     what.append(stayField(row.stop, 0, forecasts));
   } else if (row.kind === 'waffle') {
     what.append(...waffleRow(row.waffle, forecasts));
@@ -952,7 +959,7 @@ function show(shown) {
   const zoneOf = (point) => (start.offset === end.offset ? '' : `\u00a0${nameZone(point, 'short')}`);
   $('rules-note').hidden = lines.length === 0;
   $('share-status').textContent = '';
-  $('places').textContent = stops.map((stop) => stop.name).join(' to ');
+  $('places').textContent = nameTrip(stops);
   $('leave').textContent = `Leave ${formatTime(start)}${zoneOf(start)}`;
   $('arrive').textContent = `Arrive ${formatTime(end)}${zoneOf(end)}`;
   $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}${pauses.length ? `, and ${formatDuration(pauses.reduce((total, { seconds }) => total + seconds, 0))} for stops` : ''}`;
