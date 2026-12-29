@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getForecasts, describe, riskLevel } from '../site/js/weather.js';
+import { getForecasts, forecastsAt, compareTimes, describe, riskLevel } from '../site/js/weather.js';
 
 const hour = 3600;
 const place = (codes) => ({
@@ -101,6 +101,21 @@ test('looks no further than 12 hours, or the end of the forecast', async () => {
   assert.equal((await forecast([61, 61, 61, 0, null, null])).better.hours, 2);
   assert.equal((await forecast([61, 61, 61, 61])).hoursCompared, 2);
   assert.equal((await forecast(Array(20).fill(61))).hoursCompared, 12);
+});
+
+test('looks at earlier departures, but not before now', async () => {
+  const places = [place([0, 0, 0, 61, 95, 95, 95]), place([0, 0, 0, 61, 95, 95, 95])];
+  const look = (notBefore) => compareTimes(trip, places, 5 * hour, { isEarlier: true, notBefore });
+  const { better, hoursCompared } = look(0);
+  assert.deepEqual([better.hours, better.isEarlier, better.departure, hoursCompared], [4, true, hour, 5]);
+  assert.deepEqual([look(2 * hour).better.hours, look(2 * hour).hoursCompared], [3, 3]);
+  assert.deepEqual(look(5 * hour), { better: null, hoursCompared: 0 });
+});
+
+test('gives the forecast of another departure without asking again', async () => {
+  const { places } = await getForecasts(trip, 0, async () => ({ ok: true, json: async () => [place([0, 0, 61, 95]), place([0, 0, 61, 95])] }));
+  assert.deepEqual(forecastsAt(trip, places, 2 * hour).map(({ label }) => label), ['Light rain', 'Thunderstorm']);
+  assert.equal(forecastsAt(trip, places, 3 * hour), null);
 });
 
 test('rates conditions by how much they matter to a driver', () => {

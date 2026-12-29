@@ -21,11 +21,11 @@ export async function getForecasts(samples, departure, fetchFn = fetch) {
   const places = [await response.json()].flat();
   const forecasts = forecastsAt(samples, places, departure);
   if (!forecasts) throw new Error('There is no forecast that far ahead. Pick an earlier departure.');
-  return { forecasts, ...compareLater(samples, places, departure, forecasts) };
+  return { forecasts, places, ...compareTimes(samples, places, departure) };
 }
 
 // The forecast along the way for one departure, or null where it runs out.
-function forecastsAt(samples, places, departure) {
+export function forecastsAt(samples, places, departure) {
   const forecasts = samples.map((sample, i) => {
     const arrival = departure + sample.time;
     return { ...sample, arrival, ...pickHour(places[i], arrival) };
@@ -33,18 +33,18 @@ function forecastsAt(samples, places, departure) {
   return forecasts.every((point) => point.known) ? forecasts : null;
 }
 
-// Finds the earliest later departure with the least risk. `better` is null if
-// none beats now, and `hoursCompared` is how far ahead the forecast allowed.
-function compareLater(samples, places, departure, forecasts) {
-  let best = { risk: totalRisk(forecasts) };
+// Finds the closest later departure with the least risk, or an earlier one that
+// is not before `notBefore`. `better` is null if none beats the given one, and
+// `hoursCompared` is how far the forecast or the clock allowed.
+export function compareTimes(samples, places, departure, { isEarlier = false, notBefore = -Infinity } = {}) {
+  let best = { risk: totalRisk(forecastsAt(samples, places, departure)) };
   let hoursCompared = 0;
   for (let hours = 1; hours <= MAX_WAIT_HOURS; hours++) {
-    const later = forecastsAt(samples, places, departure + hours * HOUR);
-    if (!later) break;
+    const other = departure + (isEarlier ? -hours : hours) * HOUR;
+    const forecasts = other < notBefore ? null : forecastsAt(samples, places, other);
+    if (!forecasts) break;
     hoursCompared = hours;
-    if (totalRisk(later) < best.risk) {
-      best = { hours, departure: departure + hours * HOUR, forecasts: later, risk: totalRisk(later) };
-    }
+    if (totalRisk(forecasts) < best.risk) best = { hours, isEarlier, departure: other, forecasts, risk: totalRisk(forecasts) };
   }
   return { better: best.hours ? best : null, hoursCompared };
 }

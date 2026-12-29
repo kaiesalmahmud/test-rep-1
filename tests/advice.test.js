@@ -34,6 +34,14 @@ test('says when waiting does not help', () => {
   assert.equal(advise(point(1), null, 0, units), 'There is no forecast yet for leaving later.');
 });
 
+test('looks at leaving earlier for a trip planned by its arrival', () => {
+  const say = (worst, better, hours) => advise(worst, better, hours, units, {}, true);
+  assert.equal(say(point(1), { ...later(point(0)), isEarlier: true }, 12), 'Leaving 4 h earlier looks better, with no rough weather.');
+  assert.equal(say(point(0), null, 12), 'The forecast gives no reason to leave earlier.');
+  assert.equal(say(point(1), null, 5), 'Leaving up to 5 h earlier would not improve the weather.');
+  assert.equal(say(point(1), null, 0), 'It is too late to leave earlier.');
+});
+
 test('keeps text readable in both themes', async () => {
   const css = await readFile(new URL('../site/style.css', import.meta.url), 'utf8');
   const [light, dark] = [...css.matchAll(/:root \{([^}]*)\}/g)].map(([, block]) => Object.fromEntries([...block.matchAll(/--([\w-]+): (#[0-9a-fA-F]{6})/g)].map(([, name, colour]) => [name, colour])));

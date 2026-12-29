@@ -16,7 +16,8 @@ Along it, in the order you meet them:
 - Waffle Houses close to the road, if you switch them on, with the detour to each
 
 Above the road it says how rough the drive gets, and offers a better time to
-leave in the next 12 hours if there is one.
+leave in the next 12 hours if there is one. A table compares leaving every three
+hours over the next week.
 
 ## What you can do
 
@@ -27,6 +28,7 @@ leave in the next 12 hours if there is one.
   or highways are followed where possible.
 - Tick Waffle Houses to stop at, and open the trip with them in Google Maps. Tap
   one on the map to copy its address.
+- Say when you need to arrive, and get the time to leave.
 - Share the trip as a link. Anyone who has the link can see the places in it.
 - Press Change for another link, start time or units.
 

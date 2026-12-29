@@ -60,6 +60,21 @@
         </div>
         <p id="alerts-status"></p>
         <p id="caution">Forecasts can be wrong, and can miss weather between the points shown. Check road conditions before you leave, and do not use this while driving.</p>
+        <details id="times-to-leave">
+          <summary>Other times to leave, or when to arrive</summary>
+          <form id="arrival">
+            <label>Arrive by, in local time there
+              <input id="arrive-by" type="datetime-local" required>
+            </label>
+            <button>Set</button>
+          </form>
+          <p id="arrival-status" role="status"></p>
+          <div id="leave-choice">
+            <p class="note" id="leave-note">Or pick a time to leave. Each mark is the roughest weather or alert on that drive.</p>
+            <table id="leave-table" aria-describedby="leave-note"></table>
+            <p class="note" id="leave-key"><span data-level="0">✓</span> Fine <span data-level="1">!</span> Take care <span data-level="2">!!</span> Hazardous</p>
+          </div>
+        </details>
         <details id="routes" hidden>
           <summary id="routes-title"></summary>
           <p class="note">Choose the one that matches Google Maps.</p>

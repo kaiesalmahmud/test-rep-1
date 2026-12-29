@@ -1,7 +1,8 @@
 import { parseDirectionsLink, MissingStartError } from './link.js';
 import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
-import { getForecasts, FORECAST_DAYS } from './weather.js';
+import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
+import { leaveTable, departureFor } from './leave.js';
 import { getAlerts, alertsAt } from './alerts.js';
 import { worstOf, nameRisk, advise } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
@@ -52,8 +53,13 @@ $('trip').addEventListener('submit', (event) => {
   check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
 });
 $('leave-later').addEventListener('click', () => {
-  setDeparture(trip.better.departure);
-  check(trip);
+  leaveAt(trip.better.departure, trip.isByArrival);
+  // The button may be gone now.
+  $('places').focus({ preventScroll: true });
+});
+$('arrival').addEventListener('submit', (event) => {
+  event.preventDefault();
+  arriveBy();
 });
 
 $('use-position').addEventListener('click', usePosition);
@@ -176,6 +182,71 @@ async function copy(text) {
   }
 }
 
+// Shows the trip for another departure, from the forecast that is already here.
+// False if the forecast does not reach that far.
+function leaveAt(departure, isByArrival = false) {
+  const { samples, places, forecasts: before } = trip;
+  const forecasts = forecastsAt(samples, places, departure);
+  if (!forecasts) return false;
+  forecasts.forEach((point, i) => { point.town = before[i].town; });
+  Object.assign(trip, { forecasts, isByArrival, isUnderWay: false }, compareTimes(samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000 }));
+  setDeparture(departure);
+  lastFound.departure = $('departure').value;
+  // The page now shows more than the shared link it was opened with.
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  show(trip);
+  const shown = trip;
+  addTowns(shown, () => trip === shown && shown.forecasts === forecasts);
+  return true;
+}
+
+function arriveBy() {
+  const last = trip.forecasts.at(-1);
+  const departure = Math.floor(departureFor($('arrive-by').value, last.offset, last.time) / 60) * 60;
+  const now = Math.floor(Date.now() / 60000) * 60;
+  if (departure < now) $('arrival-status').textContent = `That is too soon. Leaving now gets you there at about ${formatTime({ arrival: now + last.time, offset: last.offset })}.`;
+  else if (!leaveAt(departure, true)) $('arrival-status').textContent = 'There is no forecast that far ahead. Pick an earlier arrival.';
+  else $('arrival-status').textContent = `Leave ${formatTime(trip.forecasts[0])} to arrive by then, without traffic.`;
+}
+
+// How rough the drive is for other times to leave, one row for each day.
+function showLeaveTable(shown) {
+  const { samples, places, forecasts } = shown;
+  const [{ arrival: chosen, offset }] = forecasts;
+  const rate = (departure) => {
+    const then = forecastsAt(samples, places, departure);
+    return then && Math.max(worstOf(then).level, alertsFor(shown, then)[0]?.level ?? 0);
+  };
+  const days = leaveTable({ now: Date.now() / 1000, offset, rate });
+  const used = document.activeElement?.dataset.leave;
+  $('leave-choice').hidden = days.length === 0;
+  if (days.length === 0) return;
+  const head = add(null, 'tr');
+  add(head, 'td');
+  for (const { departure } of days[0].times) add(head, 'th', '', formatHour({ arrival: departure, offset })).scope = 'col';
+  const rows = days.map(({ start, times }) => {
+    const row = add(null, 'tr');
+    add(row, 'th', '', formatDay({ arrival: start, offset })).scope = 'row';
+    for (const { departure, level } of times) {
+      const cell = add(row, 'td');
+      if (level === null) continue;
+      const button = add(cell, 'button', '', ['✓', '!', '!!'][level]);
+      button.type = 'button';
+      button.dataset.level = level;
+      button.dataset.leave = departure;
+      button.setAttribute('aria-label', `Leave ${formatTime({ arrival: departure, offset })}: ${RISK[level]}`);
+      button.setAttribute('aria-pressed', departure === chosen);
+      button.addEventListener('click', () => {
+        $('arrival-status').textContent = '';
+        leaveAt(departure);
+      });
+    }
+    return row;
+  });
+  $('leave-table').replaceChildren(head, ...rows);
+  if (used) $('leave-table').querySelector(`[data-leave="${used}"]`)?.focus({ preventScroll: true });
+}
+
 // Checks the link in the form, or a route that was already found. `position` is
 // the viewer's own, for a link that starts from “Your location”. `shared` is
 // what a shared link says about the trip.
@@ -209,10 +280,11 @@ async function check(found, position, shared) {
       else say('Getting the forecast…');
     }
     const samples = samplePoints(route.points, route.duration);
-    const [{ forecasts, better, hoursCompared }, official] = await Promise.all([getForecasts(samples, departure), getAlerts(route.points, samples)]);
+    const [{ forecasts, places, better, hoursCompared }, official] = await Promise.all([getForecasts(samples, departure), getAlerts(route.points, samples)]);
     if (id !== request) return;
     say([isOld ? 'The shared trip started more than a day ago, so this shows leaving now.' : '', explainRoute(mode, route)].join(' ').trim());
-    trip = { link, stops, routes, route, mode, avoid, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
+    trip = { link, stops, routes, route, mode, avoid, samples, places, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
+    $('arrival-status').textContent = '';
     $('result').hidden = false;
     $('result').inert = false;
     const wasFormOpen = isFormOpen();
@@ -605,7 +677,7 @@ function showPlan({ stops, route, avoid }) {
 }
 
 function show(shown) {
-  const { stops, routes, route, forecasts, better, hoursCompared, isUnderWay } = shown;
+  const { stops, routes, route, forecasts, better, hoursCompared, isUnderWay, isByArrival } = shown;
   const units = chosenUnits();
   $('share-status').textContent = '';
   $('places').textContent = stops.map((stop) => stop.name).join(' to ');
@@ -620,9 +692,12 @@ function show(shown) {
   const alerts = alertsFor(shown, forecasts);
   showAlerts(shown, alerts);
   const covered = { now: alerts.length > 0, later: Boolean(better) && alertsFor(shown, better.forecasts).length > 0 };
-  $('advice').textContent = isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units, covered);
+  $('advice').textContent = isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units, covered, isByArrival);
   $('leave-later').hidden = !better;
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
+  // What was asked for stays, though the drive can end a minute before it.
+  if (!isByArrival) $('arrive-by').value = toField(forecasts.at(-1));
+  showLeaveTable(shown);
   const light = lightAlong(route.points, forecasts);
   $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;
   draw(route.points, forecasts, light);
@@ -807,6 +882,10 @@ const formatTime = ({ arrival, offset }) => join(new Date((arrival + offset) * 1
 
 const formatDay = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
 const formatClock = ({ arrival, offset }) => join(new Date((arrival + offset) * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
+
+const formatHour = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toLocaleTimeString(undefined, { hour: 'numeric', timeZone: 'UTC' });
+// For a field that holds the clock time at that place.
+const toField = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toISOString().slice(0, 16);
 
 function formatDuration(seconds) {
   const minutes = Math.round(seconds / 60);
