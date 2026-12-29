@@ -8,6 +8,8 @@ import { worstOf, nameRisk, advise } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
+import { loadStates, stateLines, rulesChanged } from './states.js';
+import { markZones, nameZone } from './zones.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
@@ -326,6 +328,7 @@ async function check(found, position, shared) {
     show(trip);
     keepFocus(used, isUpdate, wasFormOpen);
     addTowns(trip, () => id === request);
+    addStates(trip);
     addWaffles(trip);
   } catch (error) {
     if (id === request) hideResult();
@@ -415,6 +418,33 @@ function addTowns(shown, isShown) {
   }, isShown);
 }
 
+// Adds the state lines once their outlines are here. Without them, the drive is
+// still worth showing.
+async function addStates(shown) {
+  const { route } = shown;
+  const isInAmerica = route.points.some(({ lat, lon }) => lat > 18 && lat < 72 && lon < -66);
+  if (route.lines || !isInAmerica) return;
+  const states = await loadStates().catch(() => null);
+  if (!states) return;
+  route.lines = stateLines(route.points, states);
+  if (route.lines.length && trip === shown) show(shown);
+}
+
+// The state lines and the clock changes, with the stops worked in. A clock that
+// changes at a state line is told there.
+function linesOf({ route, pauses, forecasts }) {
+  const lines = (route.lines ?? []).map((line) => shift(line, pauses));
+  const zones = markZones(forecasts, lines);
+  return {
+    lines: lines.map((line) => ({ ...line, zone: zones.find(({ isExact, time }) => isExact && time === line.time) })),
+    zones: zones.filter(({ isExact }) => !isExact),
+  };
+}
+
+function nameClock({ change, isExact }) {
+  return `clock goes ${change < 0 ? 'back' : 'forward'} ${formatDuration(Math.abs(change))}${isExact ? '' : ' around here'}`;
+}
+
 // An official alert speaks first when it is graver than the forecast.
 function showVerdict(shown, units) {
   const worst = worstOf(shown.forecasts);
@@ -433,9 +463,9 @@ function alertsFor({ official, pauses }, forecasts) {
   return alertsAt(alerts, forecasts[0].arrival, forecasts.at(-1).drive / (forecasts.length - 1));
 }
 
-// When the driver passes a point, in the time of the nearest forecast.
+// When the driver passes a point, by the clock there.
 function localTime({ time }, forecasts) {
-  const { offset } = forecasts.reduce((a, b) => (Math.abs(b.time - time) < Math.abs(a.time - time) ? b : a));
+  const { offset } = forecasts.findLast(({ since = 0 }) => since <= time) ?? forecasts[0];
   return { arrival: forecasts[0].arrival + time, offset };
 }
 
@@ -560,6 +590,7 @@ function drawRoad(shown, waffles, units) {
     forecasts,
     light: lightAlong(road, forecasts),
     alerts,
+    ...linesOf(shown),
     waffles: waffles.map((place) => ({ ...shift(place, pauses), place })),
     stops: stops.slice(1, -1).map((place, i) => ({ ...shift(route.via[i], pauses), place })),
   });
@@ -647,6 +678,17 @@ function fillRow(what, row, forecasts, units, shown) {
     add(what, 'p', 'detail', `In your eyes until ${until(row.to)}`);
   } else if (row.kind === 'alert') {
     what.append(alertItem(row.alert, forecasts, units));
+  } else if (row.kind === 'state') {
+    add(what, 'strong', 'label', `Into ${row.line.to}`);
+    const { from, to, zone } = row.line;
+    const rules = [...(zone ? [`${nameZone(zone, 'longGeneric') || 'New time zone'}: ${nameClock(zone)}`] : []), ...rulesChanged(from, to, units)];
+    if (rules.length) {
+      const list = add(what, 'ul', 'rules');
+      for (const rule of rules) add(list, 'li', '', rule);
+    }
+  } else if (row.kind === 'zone') {
+    add(what, 'strong', 'label', nameZone(row.zone, 'longGeneric') || 'New time zone');
+    add(what, 'p', 'detail', `The ${nameClock(row.zone)}`);
   } else if (row.kind === 'stop') {
     add(what, 'strong', 'label', `Stop: ${row.stop.place.name}`);
     what.append(stayField(row.stop, 0, forecasts));
@@ -756,10 +798,15 @@ function showPlan({ stops, route, avoid }) {
 function show(shown) {
   const { stops, routes, route, forecasts, road, pauses, better, hoursCompared, isUnderWay, isByArrival } = shown;
   const units = chosenUnits();
+  const { lines } = linesOf(shown);
+  const [start, end] = [forecasts[0], forecasts.at(-1)];
+  // Which clock, if there are two.
+  const zoneOf = (point) => (start.offset === end.offset ? '' : `\u00a0${nameZone(point, 'short')}`);
+  $('rules-note').hidden = lines.length === 0;
   $('share-status').textContent = '';
   $('places').textContent = stops.map((stop) => stop.name).join(' to ');
-  $('leave').textContent = `Leave ${formatTime(forecasts[0])}`;
-  $('arrive').textContent = `Arrive ${formatTime(forecasts.at(-1))}`;
+  $('leave').textContent = `Leave ${formatTime(start)}${zoneOf(start)}`;
+  $('arrive').textContent = `Arrive ${formatTime(end)}${zoneOf(end)}`;
   $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}${pauses.length ? `, and ${formatDuration(pauses.reduce((total, { seconds }) => total + seconds, 0))} for stops` : ''}`;
   $('routes').hidden = routes.length < 2;
   $('routes-title').textContent = `${route.name ? `Via ${route.name}` : 'This route'}, or ${routes.length === 2 ? 'another route' : `${routes.length - 1} other routes`}`;

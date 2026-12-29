@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { offsetAt, markZones, nameZone } from '../site/js/zones.js';
+
+const at = (text) => Date.parse(text) / 1000;
+const HOUR = 3600;
+
+test('knows the clock of a zone on the day itself', () => {
+  assert.equal(offsetAt('America/New_York', at('2027-03-14T06:59:00Z')), -5 * HOUR);
+  assert.equal(offsetAt('America/New_York', at('2027-03-14T07:01:00Z')), -4 * HOUR);
+  assert.equal(offsetAt('America/Phoenix', at('2027-07-01T00:00:00Z')), -7 * HOUR);
+  assert.equal(offsetAt('Europe/London', at('2027-01-01T00:00:00Z')), 0);
+  assert.equal(offsetAt('Asia/Kolkata', at('2027-01-01T00:00:00Z')), 5.5 * HOUR);
+  assert.equal(offsetAt('Nowhere/Land', 0, 7200), 7200);
+  assert.equal(offsetAt(undefined, 0, 7200), 7200);
+});
+
+const trip = () => [['America/New_York', -5], ['America/New_York', -5], ['America/Chicago', -6]].map(([zone, hours], i) => ({ lat: 33, lon: -84 - i, time: i * 1800, distance: i * 50000, arrival: at('2027-01-05T15:00:00Z') + i * 1800, zone, offset: hours * HOUR }));
+
+test('changes the clock at the state line, where that is where it changes', () => {
+  const forecasts = trip();
+  const [change, ...others] = markZones(forecasts, [{ lat: 33, lon: -85.2, time: 2200, distance: 61000, from: 'Georgia', to: 'Alabama' }]);
+  assert.equal(others.length, 0);
+  assert.deepEqual([change.time, change.distance, change.change, change.isExact], [2200, 61000, -HOUR, true]);
+  assert.deepEqual(forecasts.map(({ since }) => since), [0, 900, 2200]);
+});
+
+test('changes it halfway between two forecasts if the place is not sure', () => {
+  for (const lines of [[], [{ time: 2200, distance: 61000, from: 'Georgia', to: 'Tennessee' }]]) {
+    const [change] = markZones(trip(), lines);
+    assert.deepEqual([change.time, change.lon, change.isExact], [2700, -85.5, false]);
+  }
+  assert.deepEqual(markZones(trip().slice(0, 2), []), []);
+});
+
+test('names a zone', () => {
+  const [, , last] = trip();
+  assert.match(nameZone(last, 'longGeneric'), /Central/);
+  assert.equal(nameZone({ zone: 'Nowhere/Land', arrival: 0 }, 'short'), '');
+});

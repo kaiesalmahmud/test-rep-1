@@ -165,6 +165,9 @@ body:has(#map.full) { overflow: hidden; }
 .road > [data-tone="night"] { --text: #fff; color: #fff; }
 .road > .weather:first-child { padding-top: .75rem; }
 .road > .end { padding-bottom: 1rem; }
+/* A line across the road where the state changes. */
+.road > .state { border-top: 2px dashed currentColor; }
+.rules { margin: .125rem 0 0; padding-left: 1.125rem; font-size: .9375rem; line-height: 1.4; }
 /* The horizon, where day meets night. */
 .road > .turn[data-tone="day"]:has(+ [data-tone="night"]) { border-bottom: 3px solid #ffe9a8; }
 .road > [data-tone="night"] + .turn { border-top: 3px solid #ffe9a8; }

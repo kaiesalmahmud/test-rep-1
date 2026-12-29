@@ -13,6 +13,7 @@ Along it, in the order you meet them:
 - the forecast about every half hour, with a warning sign where the weather is rough
 - official alerts, in the United States only
 - sunrise, sunset, dark stretches, and stretches with a low sun straight ahead
+- state lines, with the driving rules that change there, and time zone changes
 - Waffle Houses close to the road, if you switch them on, with the detour to each
 
 Above the road it says how rough the drive gets, and offers a better time to

@@ -116,7 +116,7 @@ function pointBetween(part, from, to) {
 }
 
 // Straight roads have few points, so adds some between those far apart.
-function fillIn(points) {
+export function fillIn(points) {
   return points.flatMap((to, i) => {
     if (i === 0) return [to];
     const from = points[i - 1];
@@ -146,7 +146,7 @@ function stretchesInside(points, geometry) {
 }
 
 // Counts how often a line due east from the point crosses the edge.
-function isWithin({ lat, lon }, ring) {
+export function isWithin({ lat, lon }, ring) {
   let inside = false;
   for (let i = 1; i < ring.length; i++) {
     const [[lon1, lat1], [lon2, lat2]] = [ring[i - 1], ring[i]];

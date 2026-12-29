@@ -1,6 +1,8 @@
 // Gets the forecast for each point at the time the driver reaches it, and looks
 // for a better time to leave.
 
+import { offsetAt } from './zones.js';
+
 const HOUR = 3600;
 const MAX_WAIT_HOURS = 12;
 export const FORECAST_DAYS = 14;
@@ -54,13 +56,14 @@ function totalRisk(forecasts) {
   return forecasts.reduce((total, { level }) => total + [0, 1, 1000][level], 0);
 }
 
-function pickHour({ hourly, utc_offset_seconds: offset }, arrival) {
+function pickHour({ hourly, timezone: zone, utc_offset_seconds: usual }, arrival) {
   let best = 0;
   hourly.time.forEach((time, i) => {
     if (Math.abs(time - arrival) < Math.abs(hourly.time[best] - arrival)) best = i;
   });
   const weather = {
-    offset,
+    zone,
+    offset: offsetAt(zone, arrival, usual),
     known: hourly.weather_code[best] !== null && Math.abs(hourly.time[best] - arrival) <= HOUR / 2,
     code: hourly.weather_code[best],
     temperature: hourly.temperature_2m[best],

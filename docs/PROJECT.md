@@ -33,6 +33,11 @@ Towns of about 1,000 people or more are files in `site/data/towns/`, one for eac
 square of 10 degrees, from [GeoNames](https://www.geonames.org/export/) under CC BY 4.0.
 The page must credit it. `tools/update-towns.mjs` says how to refresh them.
 
+State outlines are `site/data/states.json`, from the US Census Bureau by way of
+us-atlas. `tools/update-states.mjs` says how to make the file. The driving rules
+are in `site/js/states.js` with their sources. Check them again every few months,
+since laws change, and update the month there and on the page.
+
 Google does not let a web page follow a short `maps.app.goo.gl` link. The
 Cloudflare Worker in `worker/` does that one step and keeps nothing. The free plan
 allows [100,000 requests a day](https://developers.cloudflare.com/workers/platform/limits).
