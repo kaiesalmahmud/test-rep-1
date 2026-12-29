@@ -1,10 +1,11 @@
-// Finds the Waffle Houses along a route, how long each detour takes, and a
-// Google Maps link that includes the chosen ones.
+// Finds the Waffle Houses along a route. Also what every kind of place to stop at
+// needs: which are near, how long the detours take, and a Google Maps link.
 
 import { metresBetween } from './route.js';
 
 const NEAR = 5000; // metres from the route
-const RUN_UP = 8000; // metres of route before and after, to leave and rejoin it
+const RUN_UP = 8000; // metres of route before and after, to leave and rejoin it, or more
+const RUN_UP_SHARE = 1.6; // for a place that is far away
 const BATCH = 9; // the service takes 10 starts by 10 ends
 const SPAN = 60000; // metres of route in one batch, since it refuses long ones
 const PAUSE = 1000; // it asks for one call a second
@@ -20,7 +21,7 @@ export async function loadWaffleHouses(fetchFn = fetch) {
 }
 
 // The places close to the line, in driving order, with the time and distance at
-// which the route passes them.
+// which the route passes them, and how far `away` that is.
 export function placesNear(points, places, within = NEAR) {
   const near = [];
   for (const place of places) {
@@ -48,7 +49,7 @@ function nearestOnRoute(points, { lat, lon }, within) {
     const away = Math.hypot(ax + share * dx, ay + share * dy);
     if (away <= closest) {
       closest = away;
-      best = { time: a.time + share * (b.time - a.time), distance: a.distance + share * (b.distance - a.distance) };
+      best = { time: a.time + share * (b.time - a.time), distance: a.distance + share * (b.distance - a.distance), away };
     }
   }
   return best;
@@ -84,8 +85,9 @@ function inBatches(near) {
 // Driving from a point before the places to one after them, by way of each
 // place, compared with driving straight on.
 async function askDetours(points, batch, avoid, fetchFn) {
-  const before = points.findLast((point) => point.distance <= batch[0].distance - RUN_UP) ?? points[0];
-  const after = points.find((point) => point.distance >= batch.at(-1).distance + RUN_UP) ?? points.at(-1);
+  const runUp = Math.max(RUN_UP, ...batch.map(({ away }) => away * RUN_UP_SHARE));
+  const before = points.findLast((point) => point.distance <= batch[0].distance - runUp) ?? points[0];
+  const after = points.find((point) => point.distance >= batch.at(-1).distance + runUp) ?? points.at(-1);
   const at = ({ lat, lon }) => ({ lat, lon });
   const question = {
     sources: [before, ...batch].map(at),
@@ -105,11 +107,17 @@ async function askDetours(points, batch, avoid, fetchFn) {
   });
 }
 
-// Ticks the places that were chosen before, wherever the list now has them.
+// A new list may have moved a place a little.
+export function isSamePlace(a, b) {
+  return metresFrom(a, b) < 50;
+}
+
+// Ticks the places that were chosen before, wherever the list now has them. Each
+// pick is one place, the closest one.
 export function choosePlaces(places, picks) {
-  for (const place of places) {
-    const pick = picks.find((other) => metresFrom(other, place) < 50);
-    if (pick) Object.assign(place, { chosen: true, stay: pick.stay });
+  for (const pick of picks) {
+    const [place] = places.filter((other) => !other.chosen && isSamePlace(pick, other)).sort((a, b) => metresFrom(pick, a) - metresFrom(pick, b));
+    if (place) Object.assign(place, { chosen: true, stay: pick.stay });
   }
 }
 
@@ -131,7 +139,8 @@ export function planLink(stops, points, chosen, avoid) {
     reached = ahead.reduce((a, b) => (metresFrom(stop, b) < metresFrom(stop, a) ? b : a)).distance;
     return { name: nameStop(stop), distance: reached };
   });
-  const added = chosen.map((place) => ({ name: `Waffle House, ${place.address}, ${place.city}, ${place.state}`, distance: place.distance }));
+  // A park has several entrances, so only its position says which one is meant.
+  const added = chosen.map((place) => ({ name: place.address ? `Waffle House, ${place.address}, ${place.city}, ${place.state}` : `${place.lat},${place.lon}`, distance: place.distance }));
   const waypoints = [...own, ...added].sort((a, b) => a.distance - b.distance);
   const query = new URLSearchParams({
     api: 1,

@@ -34,6 +34,13 @@ Waffle House locations are a file in `site/data/`, collected by
 [All the Places](https://www.alltheplaces.xyz/) under CC0. Refresh it now and then
 with `node tools/update-waffle-houses.mjs`.
 
+Scenic stops are `site/data/scenic.json`, made by `tools/update-scenic.py`, which
+lists its sources. The places come from OpenStreetMap, so the page must credit it,
+and the list is under the same license, the ODbL. How well known a place is, is the
+number of languages in which Wikipedia has a page about it. The list knows nothing
+about closures, fees or trees in the view, so the page says to check. Refresh it about
+once a year.
+
 Towns of about 1,000 people or more are files in `site/data/towns/`, one for each
 square of 10 degrees, from [GeoNames](https://www.geonames.org/export/) under CC BY 4.0.
 The page must credit it. `tools/update-towns.mjs` says how to refresh them.

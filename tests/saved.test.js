@@ -52,6 +52,14 @@ test('keeps what shows the trip again, with a shorter line', () => {
   assert.deepEqual([back.forecasts[0].visibility, back.official.alerts[0].end], [Infinity, Infinity]);
 });
 
+test('keeps the chosen scenic stops of a trip, if they are on', () => {
+  const scenic = [{ name: 'A', chosen: true }, { name: 'B' }];
+  const trip = { route: { points: [{ time: 0 }, { time: 1 }], scenic, scenicPicks: [{}] } };
+  assert.deepEqual(snapshotOf(trip, false, true).route.scenic, [scenic[0]]);
+  assert.deepEqual(snapshotOf(trip, true, false).route.scenic, []);
+  assert.equal(snapshotOf(trip, true, true).route.scenicPicks, undefined);
+});
+
 test('keeps every script for use without a connection', async () => {
   const site = new URL('../site/', import.meta.url);
   const worker = await readFile(new URL('sw.js', site), 'utf8');

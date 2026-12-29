@@ -14,6 +14,7 @@ const SHAPES = {
   snow: `${RAIN_CLOUD}<path d="M8 17v.1M12 17v.1M16 17v.1M10 20.5v.1M14 20.5v.1" stroke-width="2.6"/>`,
   storm: `${RAIN_CLOUD}<path d="m12.5 14.5-2.5 4h4l-2.5 4"/>`,
   unknown: '<path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18v.1"/>',
+  view: '<path d="M2.5 19 9 7.5l4 7 2.5-4L21.5 19z"/><circle cx="17.5" cy="5.5" r="1.8"/>',
   food: '<path d="M7 3v18M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M16.5 21v-7M16.5 14c-2 0-2.5-2-2.5-5s1-6 2.5-6z"/>',
 };
 const WEATHER = { '☀️': 'sun', '🌤️': 'partly', '⛅': 'partly', '🌙': 'moon', '☁️': 'cloud', '🌫️': 'fog', '🌦️': 'drizzle', '🌧️': 'rain', '🧊': 'ice', '🌨️': 'snow', '❄️': 'snow', '⛈️': 'storm' };
