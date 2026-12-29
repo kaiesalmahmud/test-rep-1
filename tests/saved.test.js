@@ -93,7 +93,7 @@ test('gets the newest files, and leaves map pictures alone', async () => {
   };
   await ask('https://example.com/app/js/app.js');
   await ask('https://example.com/app/', 'navigate');
-  assert.deepEqual(asked, [['https://example.com/app/js/app.js', { cache: 'no-cache' }], ['https://example.com/app/', { cache: 'no-cache' }]]);
+  assert.deepEqual(asked, [['https://example.com/app/js/app.js', { cache: 'no-cache' }], ['https://example.com/app/', { cache: 'no-cache', redirect: 'manual' }]]);
   for (const url of ['https://tile.openstreetmap.org/1/1/1.png', 'https://api.open-meteo.com/v1/forecast']) assert.equal(ask(url), undefined);
   isOnline = false;
   assert.equal(await ask('https://example.com/app/js/app.js'), 'the copy');

@@ -5,7 +5,8 @@ workers_dev = true
 preview_urls = false
 
 [vars]
-ALLOWED_ORIGIN = "https://kaiesalmahmud.github.io"
+# With a space between them.
+ALLOWED_ORIGINS = "https://weathermile.com https://kaiesalmahmud.github.io"
 
 # Links say where people travel, so none are logged.
 [observability]

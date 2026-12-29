@@ -25,8 +25,9 @@ self.addEventListener('fetch', (event) => {
 async function newest(request) {
   const cache = await caches.open(CACHE);
   try {
-    // A request for a page cannot be changed, but its address can be asked for.
-    const response = await (request.mode === 'navigate' ? fetch(request.url, FRESH) : fetch(request, FRESH));
+    // A request for a page cannot be changed, but its address can be asked for. If
+    // the page has moved, the browser itself has to follow.
+    const response = await (request.mode === 'navigate' ? fetch(request.url, { ...FRESH, redirect: 'manual' }) : fetch(request, FRESH));
     // Keeping a copy may fail for lack of room, which is no reason to wait or stop.
     if (response.ok) cache.put(request, response.clone()).catch(() => {});
     return response;
