@@ -10,7 +10,8 @@ time you would reach each part of it: <https://kaiesalmahmud.github.io/test-rep-
 The drive is a road from start to finish, under the sky you would have there.
 Along it, in the order you meet them:
 
-- the forecast about every half hour, with a warning sign where the weather is rough
+- the forecast about every half hour, with a warning sign where
+  the weather is rough, you cannot see far, new snow may lie, or wind hits the side
 - official alerts, in the United States only
 - sunrise, sunset, dark stretches, and stretches with a low sun straight ahead
 - state lines, with the driving rules that change there, and time zone changes

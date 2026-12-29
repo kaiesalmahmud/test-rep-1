@@ -124,6 +124,30 @@ test('rates conditions by how much they matter to a driver', () => {
   assert.deepEqual([level(0, 60), level(0, 80)], [1, 2]);
 });
 
+test('counts visibility, new snow and wind from the side', () => {
+  const level = (more) => riskLevel({ code: 0, gusts: 0, ...more });
+  assert.deepEqual([5000, 1500, 399].map((visibility) => level({ visibility })), [0, 1, 2]);
+  assert.deepEqual([0.9, 1, 5].map((newSnow) => level({ newSnow })), [0, 1, 2]);
+  assert.deepEqual([49, 50].map((sideGusts) => level({ sideGusts })), [0, 1]);
+});
+
+test('reads the wind by the way the road runs, and snow from the hours before', async () => {
+  const answer = place(Array(20).fill(0));
+  Object.assign(answer.hourly, {
+    temperature_2m: Array(20).fill(-2), wind_gusts_10m: Array(20).fill(55), wind_direction_10m: Array(20).fill(270),
+    // The first hours are too long ago.
+    visibility: Array(20).fill(300), snowfall: [9, 9, 9, 9, 9, 9, 0, 0, 0, 0, 0, 0, 0, 1, 1.5, 0, 0, 0, 9, 9],
+  });
+  const at = (heading, departure = 17 * hour) => forecastsAt([{ time: 0, heading }], [answer], departure)[0];
+  assert.equal(Math.round(at(0).sideGusts), 55);
+  assert.equal(Math.round(at(90).sideGusts), 0);
+  assert.deepEqual([at(0).newSnow, at(0).visibility, at(0).level], [2.5, 300, 2]);
+  answer.hourly.temperature_2m.fill(4);
+  assert.equal(at(0).newSnow, 0);
+  const { sideGusts, visibility, newSnow, level } = forecastsAt([{ time: 0, heading: 0 }], [place([0])], 0)[0];
+  assert.deepEqual([sideGusts, visibility, newSnow, level], [0, Infinity, 0, 0]);
+});
+
 test('has words for unknown codes', () => {
   assert.equal(describe(null).label, 'No forecast');
 });

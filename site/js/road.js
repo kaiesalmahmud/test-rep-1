@@ -1,6 +1,7 @@
 // Puts everything met on a drive in order, on a road under a changing sky.
 
 import { sunAt } from './sun.js';
+import { SNOWY } from './weather.js';
 
 const MOST_WAFFLES = 3; // In a row, before they fold into one line.
 const ORDER = ['weather', 'stop', 'state', 'zone', 'turn', 'alert', 'dark', 'glare', 'waffle']; // For things at the same moment.
@@ -35,7 +36,7 @@ export function roadRows({ forecasts, light, alerts, waffles, stops = [], lines 
     // The sun is up in both of these rows, and the horizon is their edge.
     if (row.kind === 'turn') isDay = true;
     const nearest = forecasts.reduce((a, b) => (Math.abs(b.time - row.time) < Math.abs(a.time - row.time) ? b : a));
-    Object.assign(row, { isDay, surface: surfaceFor(current.code), sky: skyAt(sunAt(row, first.arrival + row.time).height, nearest.code, isDay) });
+    Object.assign(row, { isDay, surface: current.newSnow >= SNOWY ? 'white' : surfaceFor(current.code), sky: skyAt(sunAt(row, first.arrival + row.time).height, nearest.code, isDay) });
     if (row.kind === 'turn') isDay = row.name === 'Sunrise';
   }
   rows.forEach((row, i) => {

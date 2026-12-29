@@ -4,7 +4,7 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
 import { leaveTable, departureFor } from './leave.js';
 import { getAlerts, alertsAt } from './alerts.js';
-import { worstOf, nameRisk, advise } from './advice.js';
+import { worstOf, nameRisk, nameHazards, advise } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
@@ -21,8 +21,8 @@ import { drawIcon, weatherIcon } from './icons.js';
 const $ = (id) => document.getElementById(id);
 const RISK = ['Fine', 'Take care', 'Hazardous'];
 const KEY = { fine: RISK[0], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahead', night: 'Dark' };
-const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km` };
-const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi` };
+const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km`, view: (m) => (m < 1000 ? `${Math.round(m / 100) * 100 || 50} m` : `${(m / 1000).toFixed(1)} km`), snow: (cm) => `${Math.round(cm)} cm` };
+const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi`, view: (m) => `${Math.max(0.1, m / 1609).toFixed(1)} mi`, snow: (cm) => `${(cm / 2.54).toFixed(1)} in` };
 
 let map;
 let layer;
@@ -668,6 +668,8 @@ function fillRow(what, row, forecasts, units, shown) {
     const { forecast } = row;
     addWeather(what, forecast, units);
     placeLines.set(forecast, add(what, 'p', 'place', placeName(forecast)));
+    const hazards = nameHazards(forecast, units).join(', ');
+    if (hazards) add(what, 'p', 'hazards', hazards.charAt(0).toUpperCase() + hazards.slice(1));
     add(what, 'p', 'detail', `${forecast.rainChance ?? 0}% rain or snow, wind ${units.speed(forecast.wind)}, gusts ${units.speed(forecast.gusts)}`);
   } else if (row.kind === 'turn') {
     add(what, 'strong', 'label', row.name);

@@ -1,11 +1,23 @@
 // Puts the forecast for a whole trip into a sentence.
 
+import { SIDE, POOR_VIEW, SNOWY } from './weather.js';
+
 export function worstOf(forecasts) {
   return forecasts.reduce((a, b) => (b.level > a.level ? b : a));
 }
 
-export function nameRisk({ label, gusts }, units) {
-  return label.toLowerCase() + (gusts >= 60 ? `, gusts to ${units.speed(gusts)}` : '');
+export function nameRisk(point, units) {
+  const { label, gusts } = point;
+  return [label.toLowerCase(), ...(gusts >= 60 ? [`gusts to ${units.speed(gusts)}`] : []), ...nameHazards(point, units)].join(', ');
+}
+
+// What the weather's own name and its gusts do not tell.
+export function nameHazards({ sideGusts, visibility, newSnow }, units) {
+  return [
+    sideGusts >= SIDE && 'strong wind from the side',
+    visibility < POOR_VIEW && `visibility ${units.view(visibility)}`,
+    newSnow >= SNOWY && `about ${units.snow(newSnow)} of new snow`,
+  ].filter(Boolean);
 }
 
 // Whether to wait, or to leave earlier if `isEarlier`, for a trip planned by its

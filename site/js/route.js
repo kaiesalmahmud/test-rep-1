@@ -2,6 +2,7 @@
 
 const MIN_GAP = 30 * 60;
 const MAX_POINTS = 24;
+const AROUND = 120; // Seconds.
 
 export async function locateStops(stops, fetchFn = fetch) {
   const located = [];
@@ -155,9 +156,25 @@ export function samplePoints(points, duration) {
   for (let n = 0; n <= gaps; n++) {
     const target = (duration * n) / gaps;
     while (i < points.length - 1 && points[i].time < target) i++;
-    samples.push(n === gaps ? points.at(-1) : points[i]);
+    const point = n === gaps ? points.at(-1) : points[i];
+    samples.push({ ...point, heading: headingAt(points, point.time) });
   }
   return samples;
+}
+
+// The way the road goes around a time, over a few minutes, since one bend says
+// little about the wind.
+function headingAt(points, time) {
+  const from = points.findLast((point) => point.time <= time - AROUND) ?? points[0];
+  const to = points.find((point) => point.time >= time + AROUND) ?? points.at(-1);
+  return headingFrom(from, to);
+}
+
+// Degrees clockwise from north.
+export function headingFrom(from, to) {
+  const rad = Math.PI / 180;
+  const [lat1, lat2, turn] = [from.lat * rad, to.lat * rad, (to.lon - from.lon) * rad];
+  return Math.atan2(Math.sin(turn) * Math.cos(lat2), Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(turn)) / rad;
 }
 
 export function metresBetween([lon1, lat1], [lon2, lat2]) {

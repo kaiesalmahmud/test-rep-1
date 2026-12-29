@@ -203,6 +203,7 @@ body:has(#map.full) { overflow: hidden; }
 .weather-line { display: flex; align-items: center; gap: .5rem; }
 .weather-line .label { flex: 1; min-width: 0; }
 .temperature { font-size: 1.1875rem; font-variant-numeric: tabular-nums; }
+.hazards { font-weight: 600; font-size: .9375rem; }
 .place { min-height: 1.45em; font-weight: 600; font-size: .9375rem; }
 .detail { font-size: .9375rem; line-height: 1.4; }
 .dark .what, .alert .what, .waffle .what { padding-block: .5rem; }

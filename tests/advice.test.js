@@ -34,6 +34,11 @@ test('says when waiting does not help', () => {
   assert.equal(advise(point(1), null, 0, units), 'There is no forecast yet for leaving later.');
 });
 
+test('names what the weather’s name does not tell', () => {
+  const all = { ...units, view: (m) => `${m} m`, snow: (cm) => `${cm} cm` };
+  assert.equal(nameRisk({ ...point(1, 'Clear'), sideGusts: 52, visibility: 900, newSnow: 3 }, all), 'clear, strong wind from the side, visibility 900 m, about 3 cm of new snow');
+});
+
 test('looks at leaving earlier for a trip planned by its arrival', () => {
   const say = (worst, better, hours) => advise(worst, better, hours, units, {}, true);
   assert.equal(say(point(1), { ...later(point(0)), isEarlier: true }, 12), 'Leaving 4 h earlier looks better, with no rough weather.');
