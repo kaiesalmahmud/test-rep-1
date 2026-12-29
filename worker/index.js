@@ -5,23 +5,26 @@ const MAX_LENGTH = 200;
 
 export default {
   async fetch(request, env) {
-    if (request.headers.get('Origin') !== env.ALLOWED_ORIGIN) return reply(env, 403, 'Not allowed');
-    if (request.method !== 'POST') return reply(env, 405, 'Use POST');
+    const allowed = env.ALLOWED_ORIGINS.split(' ');
+    const origin = allowed.find((one) => one === request.headers.get('Origin'));
+    const reply = (status, text) => answer(origin ?? allowed[0], status, text);
+    if (!origin) return reply(403, 'Not allowed');
+    if (request.method !== 'POST') return reply(405, 'Use POST');
 
     // Only the code is used, so no other address can ever be fetched.
     const text = await readStart(request.body);
     const code = text.length <= MAX_LENGTH && text.match(/^https:\/\/maps\.app\.goo\.gl\/([\w-]+)(?:\?\S*)?$/)?.[1];
-    if (!code) return reply(env, 400, 'Not a short Google Maps link');
+    if (!code) return reply(400, 'Not a short Google Maps link');
 
     let target;
     try {
       const response = await fetch(`https://maps.app.goo.gl/${code}`, { redirect: 'manual', signal: AbortSignal.timeout(8000) });
-      if (response.status === 429 || response.status >= 500) return reply(env, 502, 'Google is not answering');
+      if (response.status === 429 || response.status >= 500) return reply(502, 'Google is not answering');
       target = response.headers.get('Location');
     } catch {
-      return reply(env, 502, 'Google is not answering');
+      return reply(502, 'Google is not answering');
     }
-    return isGoogleMaps(target) ? reply(env, 200, target) : reply(env, 404, 'The link does not lead to Google Maps');
+    return isGoogleMaps(target) ? reply(200, target) : reply(404, 'The link does not lead to Google Maps');
   },
 };
 
@@ -43,11 +46,11 @@ function isGoogleMaps(address) {
     && (/^\/maps(\/|$)/.test(pathname) || (hostname.startsWith('maps.') && pathname === '/'));
 }
 
-function reply(env, status, text) {
+function answer(origin, status, text) {
   return new Response(text, {
     status,
     headers: {
-      'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN,
+      'Access-Control-Allow-Origin': origin,
       'Cache-Control': 'no-store',
       'Content-Type': 'text/plain; charset=utf-8',
       'X-Content-Type-Options': 'nosniff',
