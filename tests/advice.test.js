@@ -29,7 +29,7 @@ test('never sounds carefree while an official alert covers the drive', () => {
 });
 
 test('says when waiting does not help', () => {
-  assert.equal(advise(point(0), null, 12, units), 'This is a good time to leave.');
+  assert.equal(advise(point(0), null, 12, units), 'The forecast gives no reason to wait.');
   assert.equal(advise(point(1), null, 5, units), 'Waiting up to 5 h would not improve the weather.');
   assert.equal(advise(point(1), null, 0, units), 'There is no forecast yet for leaving later.');
 });
