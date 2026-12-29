@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { roadRows, surfaceFor, skyAt } from '../site/js/road.js';
+
+const at = (text) => Date.parse(text) / 1000;
+const HOUR = 3600;
+const point = (hours) => ({ lat: 0, lon: -hours * 0.5, time: hours * HOUR, distance: hours * 50000 });
+
+// A drive along the equator on an equinox, where the sun sets close to 18:10.
+const trip = ({ start = '2026-03-20T10:00:00Z', codes = [0, 0, 0], ...rest } = {}) => roadRows({
+  forecasts: codes.map((code, i) => ({ ...point(i), arrival: at(start) + i * HOUR, code, level: 0 })),
+  light: { dark: [], glare: [], turns: [], startsLight: true, ...rest.light },
+  alerts: rest.alerts ?? [],
+  waffles: rest.waffles ?? [],
+});
+const kinds = (rows) => rows.map(({ kind }) => kind);
+const luminance = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
+  .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  .reduce((total, c, i) => total + c * [0.2126, 0.7152, 0.0722][i], 0);
+
+test('puts everything in the order the driver meets it', () => {
+  const rows = trip({
+    light: { glare: [{ from: point(0.25), to: point(0.5) }], dark: [{ from: point(1.75), to: point(2) }], turns: [{ name: 'Sunset', at: point(1.5) }] },
+    alerts: [{ event: 'Flood Watch', stretches: [{ from: point(1), to: point(2) }] }],
+    waffles: [{ ...point(0.75), city: 'Quito' }],
+  });
+  assert.deepEqual(kinds(rows), ['weather', 'glare', 'waffle', 'weather', 'alert', 'turn', 'dark', 'weather']);
+  assert.equal(rows[2].waffle.city, 'Quito');
+  assert.equal(rows[5].name, 'Sunset');
+});
+
+test('starts and ends with the weather, whatever else is there', () => {
+  const rows = trip({ alerts: [{ event: 'Flood Watch', stretches: [{ from: point(0), to: point(2) }] }], waffles: [point(0), point(2)] });
+  assert.equal(rows[0].kind, 'weather');
+  assert.equal(rows.at(-1).kind, 'weather');
+  assert.equal(rows.length, 6);
+});
+
+test('shows an alert once, where it is first met', () => {
+  const stretches = [{ from: point(1), to: point(1) }, { from: point(1.5), to: point(2) }];
+  assert.deepEqual(kinds(trip({ alerts: [{ event: 'Flood Watch', stretches }] })), ['weather', 'weather', 'alert', 'weather']);
+});
+
+test('folds a long run of Waffle Houses, but not a short one', () => {
+  const run = (count) => Array.from({ length: count }, (_, i) => point(0.1 + i / 10));
+  assert.deepEqual(kinds(trip({ waffles: run(3) })), ['weather', 'waffle', 'waffle', 'waffle', 'weather', 'weather']);
+  const rows = trip({ waffles: run(5) });
+  assert.deepEqual(kinds(rows), ['weather', 'waffles', 'weather', 'weather']);
+  assert.equal(rows[1].waffles.length, 5);
+  assert.equal(rows[1].time, 0.1 * HOUR);
+  assert.equal(rows[1].to.time, 0.5 * HOUR);
+});
+
+test('changes from day to night at sunset, and back at sunrise', () => {
+  const dusk = trip({ start: '2026-03-20T16:40:00Z', light: { turns: [{ name: 'Sunset', at: point(1.5) }] } });
+  assert.deepEqual(dusk.map(({ isDay }) => isDay), [true, true, true, false]);
+  const dawn = trip({ start: '2026-03-20T04:40:00Z', light: { startsLight: false, turns: [{ name: 'Sunrise', at: point(1.5) }] } });
+  assert.deepEqual(dawn.map(({ isDay }) => isDay), [false, false, true, true]);
+});
+
+test('blends the sky from row to row, except across the horizon', () => {
+  const rows = trip({ start: '2026-03-20T16:40:00Z', light: { turns: [{ name: 'Sunset', at: point(1.5) }] } });
+  assert.equal(rows[0].skyAfter, rows[1].sky);
+  assert.notEqual(rows[2].skyAfter, rows[3].sky);
+  // Each side of it keeps its own color.
+  assert.equal(rows[2].skyAfter, rows[2].sky);
+});
+
+test('keeps text readable on every sky', () => {
+  for (let height = -90; height <= 90; height += 0.5) {
+    for (const code of [0, 3, 63]) {
+      // The text is #0e1a22 by day and white at night.
+      const [day, night] = [true, false].map((isDay) => luminance(skyAt(height, code, isDay)));
+      assert.ok((day + 0.05) / (luminance('#0e1a22') + 0.05) >= 4.5, `day at ${height}, code ${code}`);
+      assert.ok(1.05 / (night + 0.05) >= 4.5, `night at ${height}`);
+    }
+  }
+});
+
+test('keeps the sky gray under clouds, and glowing when a low sun shows', () => {
+  const start = '2026-03-20T17:30:00Z';
+  const warmth = ({ sky }) => parseInt(sky.slice(1, 3), 16) - parseInt(sky.slice(5, 7), 16);
+  assert.ok(warmth(trip({ start, codes: [0, 0] })[0]) > 60);
+  assert.ok(warmth(trip({ start, codes: [3, 3] })[0]) < 20);
+  assert.ok(warmth(trip({ codes: [0, 0] })[0]) < 0);
+});
+
+test('names the surface the forecast leaves on the road', () => {
+  assert.deepEqual([0, 3, 45].map(surfaceFor), ['dry', 'dry', 'dry']);
+  assert.deepEqual([51, 63, 82, 95].map(surfaceFor), ['wet', 'wet', 'wet', 'wet']);
+  assert.deepEqual([48, 56, 67, 73, 77, 86].map(surfaceFor), ['white', 'white', 'white', 'white', 'white', 'white']);
+  // It lasts until the next forecast.
+  const rows = trip({ codes: [66, 0, 0], waffles: [point(0.5), point(1.5)] });
+  assert.deepEqual(rows.map(({ surface }) => surface), ['white', 'white', 'dry', 'dry', 'dry']);
+});
