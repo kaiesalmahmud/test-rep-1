@@ -119,6 +119,8 @@ test('ships a list of places the page can read', async () => {
   assert.deepEqual(close, []);
   // Just across the border, in Canada.
   for (const abroad of ['Thousand Islands National Park', 'Horseshoe Falls', 'Boundary Bay Wildlife Management Area']) assert.ok(!places.some(({ name }) => name === abroad), abroad);
+  // Not a place to visit, though its name has “Entrance” in it.
+  assert.ok(!places.some(({ detail }) => /military|army|university/i.test(detail)));
   // The park has two entrances far apart, and one is next to the interstate.
   const zion = places.filter(({ name }) => name === 'Zion National Park');
   assert.ok(zion.some(({ lat }) => lat > 37.4) && zion.some(({ lat }) => lat < 37.3));

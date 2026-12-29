@@ -49,6 +49,8 @@ NOT_A_VIEW = r'(?i)plane|aircraft|airport|rail|train|bird|wildlife|blind|webcam|
 NO_NAME = r'(?i)^(?:the |a )?(?:scenic |city |lake |river |ocean |north |south |east |west )*(?:overlook|view|viewpoint|vista|vista point|lookout|outlook|point|observation (?:deck|tower|point))$'
 # The first takes a permit and a long walk, and the second is on private land.
 NOT_OPEN = ['Havasu Falls', 'The Geyser']
+# Other visitor centers, and entrances to something else than the park.
+NOT_A_DOOR = r'(?i)convention|tourism|rental|shop|store|hospital|school|hotel|parking|military|army|command|universit|academy|chamber|\bscout|library|roundabout|renfest|commercial|arboretum|botanical|plantation|trail\b.*entrance|meet minneapolis|trenton|blixseth|arcosanti'
 GOOD = r'(?i)national park|national monument|state park|state beach|recreation area|conservation area|national seashore|national lakeshore|national preserve|mountain park|tribal park|waterfall|geyser|hot spring|beach|natural arch|rock formation|monolith|butte|mesa|granite dome|desert|scenic viewpoint|scenic route|wildlife refuge|nature reserve|canyon|show cave|valley|badlands|landform|protected area'
 BAD = r'(?i)urban park|square|botanical|arboretum|neighborhood|cemetery|museum|\bfort\b|military|historic|\bhouse\b|building|sculpture|\bcity\b|county seat|township|village|town in|civil town|hotel|\bfilm|human|canada|qu[eé]bec|mexico|provincial|skyscraper|incident|hiking trail|national scenic trail|rail trail|golf|zoo|amusement|theme park|sect|census|ghost town|battlefield|plantation|memorial|archaeological|playground|organization|surf'
 NATIONAL = r'National Park of the United States|National Monument of the United States|national park\b|national monument'
@@ -99,8 +101,7 @@ def find_entrances():
     fields = {'name': NAME, 'lat': ('bbox', 'ymin'), 'lon': ('bbox', 'xmin')}
     listed = overture('theme=places/type=place', where & (pc.field('confidence') > 0.6), {**fields, 'confidence': 'confidence'})
     mapped = overture('theme=base/type=infrastructure', where & (pc.field('class') == 'information'), fields).assign(confidence=1)
-    found = pd.concat([mapped, listed], ignore_index=True)
-    return found[~found.name.str.contains(r'(?i)convention|tourism|rental|shop|store|hospital|school|hotel|parking')]
+    return pd.concat([mapped, listed], ignore_index=True)
 
 
 def find_neighbors():
@@ -239,6 +240,7 @@ def look(points):
 
 places = kept('places', find_places)
 entrances = kept('entrances', find_entrances)
+entrances = entrances[~entrances.name.str.contains(NOT_A_DOOR)]
 languages = kept('languages', lambda: count_languages(sorted(places.wikidata.dropna().unique())))
 about = kept('about', lambda: describe(sorted(languages)))
 # Beaches and capes can lie just outside these coarse outlines, so they are widened,
@@ -297,7 +299,7 @@ for place in famous.itertuples():
     doors = []
     if shape is not None and size > 6:
         near = entrances[entrances.lon.between(place.west - .02, place.east + .02) & entrances.lat.between(place.south - .02, place.north + .02)]
-        near = near[shapely.contains_xy(shape.buffer(.01), near.lon, near.lat)].sort_values('confidence', ascending=False)
+        near = near[shapely.contains_xy(shape.buffer(.005), near.lon, near.lat)].sort_values('confidence', ascending=False)
         for door in near.itertuples():
             if all(km_between(door.lat, door.lon, other.lat, other.lon) > 3 for other in doors):
                 doors.append(door)
