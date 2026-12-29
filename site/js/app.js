@@ -14,12 +14,14 @@ import { nameTowns } from './towns.js';
 import { makeShareLink, tripId, readShareLink, chooseDeparture } from './share.js';
 import { listTrips, saveTrip, updateTrip, removeTrip, snapshotOf } from './saved.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
+import { loadScenic, scenicNear, pickScenic, lightAt } from './scenic.js';
 import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE } from './markers.js';
 import { roadRows } from './road.js';
 import { example } from './example.js';
 import { drawIcon, weatherIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
+const LOOKING = 'Looking for scenic stops…';
 const RISK = ['Fine', 'Take care', 'Hazardous'];
 const KEY = { fine: RISK[0], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahead', night: 'Dark' };
 const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km`, view: (m) => (m < 1000 ? `${Math.round(m / 100) * 100 || 50} m` : `${(m / 1000).toFixed(1)} km`), snow: (cm) => `${Math.round(cm)} cm` };
@@ -38,6 +40,7 @@ let placeLines = new Map();
 let detourLines = new Map();
 let request = 0;
 let waffleRequest = 0;
+let scenicRequest = 0;
 
 $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => {
@@ -50,7 +53,7 @@ $('trip').addEventListener('submit', (event) => {
   // on it, or while it is on show, unless it starts from where the viewer is.
   // Otherwise asking again looks everything up again.
   const isPlanned = lastFound?.link === $('link').value
-    && (lastFound.departure !== $('departure').value || [...lastFound.stops, ...lastFound.route.waffles ?? []].some(({ chosen, stay }) => chosen || stay)
+    && (lastFound.departure !== $('departure').value || [...lastFound.stops, ...lastFound.route.waffles ?? [], ...lastFound.route.scenic ?? []].some(({ chosen, stay }) => chosen || stay)
       || (trip && trip.stops[0].name !== 'Your location'));
   // The page now shows more than the shared link it was opened with.
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -118,6 +121,7 @@ function showLink() {
 }
 showLink();
 $('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
+$('show-scenic').addEventListener('change', () => trip && addScenic(trip));
 
 // The departure field holds the viewer's own clock time.
 const toInput = (date) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -148,6 +152,7 @@ function open(shared, saved) {
   drawExample();
   setDeparture(shared.leave ?? Date.now() / 1000);
   $('show-waffles').checked = shared.waffles;
+  $('show-scenic').checked = shared.scenic;
   opened = { ...shared, departure: $('departure').value };
   check(null, shared.from, shared, saved);
 }
@@ -173,7 +178,7 @@ function entryOf(shown) {
     hash: new URL(linkTo(shown)).hash,
     when: formatTime(shown.forecasts[0]),
     checked: Date.now() / 1000,
-    snapshot: snapshotOf(shown, $('show-waffles').checked),
+    snapshot: snapshotOf(shown, $('show-waffles').checked, $('show-scenic').checked),
   };
 }
 
@@ -200,8 +205,8 @@ function showSaveButton() {
 
 // What changed since is kept too. Nothing is said if there is no more room.
 function keepSaved(shown) {
-  // Chosen Waffle Houses are known only once their list has loaded.
-  const isWaiting = $('show-waffles').checked && !shown.route.waffles;
+  // Chosen places are known only once their list has loaded.
+  const isWaiting = ($('show-waffles').checked && !shown.route.waffles) || ($('show-scenic').checked && !shown.route.scenic);
   if (shown.isOffline || isWaiting || !isSaved(shown)) return;
   try {
     updateTrip(storage, entryOf(shown));
@@ -236,11 +241,12 @@ function showSaved() {
 function showOffline({ snapshot, checked }) {
   const { stops, route, pauses } = snapshot;
   // The road shows what the places and pauses hold, so they must be the same ones.
-  const own = [...stops, ...route.waffles];
+  const own = [...stops, ...route.waffles, ...route.scenic ?? []];
   const same = ({ name, address, lat, lon }) => own.find((place) => place.name === name && place.address === address && place.lat === lat && place.lon === lon);
   for (const pause of pauses) pause.place = same(pause.place);
   trip = { ...snapshot, routes: [route], road: withPauses(route.points, pauses), better: null, hoursCompared: 0, isOffline: true };
   $('show-waffles').checked = route.waffles.length > 0;
+  $('show-scenic').checked = route.scenic?.length > 0;
   $('status').classList.remove('error');
   $('status').textContent = `No new forecast could be loaded. This one is from ${new Date(checked * 1000).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`;
   $('result').hidden = false;
@@ -262,6 +268,8 @@ function linkTo({ link, stops, route, forecasts }) {
     waffles: $('show-waffles').checked,
     // Before the list has loaded, the stops are still those of the shared link.
     picks: route.waffles?.filter((place) => place.chosen) ?? route.picks,
+    scenic: $('show-scenic').checked,
+    scenicPicks: route.scenic?.filter((place) => place.chosen) ?? route.scenicPicks,
   });
 }
 
@@ -339,9 +347,15 @@ function countStops() {
   return true;
 }
 
+// The places chosen here to stop at, of the kinds that are switched on.
+function chosenOn(route) {
+  return [...($('show-waffles').checked ? route.waffles ?? [] : []), ...($('show-scenic').checked ? route.scenic ?? [] : [])]
+    .filter((place) => place.chosen).sort((a, b) => a.distance - b.distance);
+}
+
 // The trip with its stops worked in: where the driver is at what time.
 function timeTrip({ stops, route }) {
-  const pauses = pausesOf(stops, route, $('show-waffles').checked ? route.waffles ?? [] : []);
+  const pauses = pausesOf(stops, route, chosenOn(route));
   return { pauses, road: withPauses(route.points, pauses), samples: samplePoints(route.points, route.duration).map((sample) => shift(sample, pauses)) };
 }
 
@@ -412,6 +426,7 @@ function showLeaveTable(shown) {
 async function check(found, position, shared, saved) {
   const id = ++request;
   waffleRequest += 1;
+  scenicRequest += 1;
   const say = (text, isError = false) => {
     if (id !== request) return;
     $('progress').textContent = '';
@@ -455,6 +470,7 @@ async function check(found, position, shared, saved) {
     addTowns(shown, () => id === request && shown.forecasts === forecasts).then(() => trip === shown && keepSaved(shown));
     addStates(trip);
     addWaffles(trip);
+    addScenic(trip);
   } catch (error) {
     if (id === request) hideResult();
     if (id === request && saved) {
@@ -523,6 +539,7 @@ async function findRoutes(say, position, shared) {
   const isCloser = (a, b) => Math.abs(a.distance - shared.length) < Math.abs(b.distance - shared.length);
   const route = shared?.length ? routes.reduce((best, option) => (isCloser(option, best) ? option : best)) : routes[0];
   route.picks = shared?.picks;
+  route.scenicPicks = shared?.scenicPicks;
   stops.slice(1, -1).forEach((stop, i) => { stop.stay = shared?.stays[i]; });
   return { link, stops, routes, route, mode, avoid };
 }
@@ -678,7 +695,7 @@ async function addWaffles(shown) {
   }
   // Chosen ones are stops, so they come and go with their time.
   if (!countChanged(shown)) {
-    showWaffles(shown);
+    showPlaces(shown);
     keepSaved(shown);
   }
   if (!$('show-waffles').checked) return;
@@ -692,16 +709,50 @@ async function addWaffles(shown) {
   }, isShown);
 }
 
+// Suggests scenic stops if the option is on. Which ones are best depends on their
+// detours, so they show once those are measured.
+async function addScenic(shown) {
+  if (shown.isOffline) return;
+  const id = ++scenicRequest;
+  const { route, avoid } = shown;
+  const isShown = () => id === scenicRequest;
+  if ($('show-scenic').checked && !route.scenic) {
+    $('scenic-note').textContent = '';
+    $('scenic-status').textContent = LOOKING;
+    try {
+      const places = await loadScenic();
+      if (!route.scenic) {
+        const picks = route.scenicPicks ?? [];
+        route.scenic = scenicNear(route.points, places, picks);
+        choosePlaces(route.scenic, picks);
+      }
+    } catch {
+      if (isShown()) $('scenic-status').textContent = 'The list of scenic stops did not load. Switch the option off and on to try again.';
+      return;
+    }
+    if (!isShown()) return;
+  }
+  if (!countChanged(shown)) {
+    showPlaces(shown);
+    keepSaved(shown);
+  }
+  if (!$('show-scenic').checked) return;
+  const unknown = route.scenic.filter((place) => place.detour === undefined);
+  if (!unknown.length) return;
+  await measureDetours(route.points, unknown, avoid, (place, seconds) => { place.detour = seconds; }, isShown);
+  if (isShown() && !countChanged(shown)) showPlaces(shown);
+}
+
 // Counts the stops again if they take a different time than what is shown. If the
-// forecast is too short for them, the Waffle Houses are no longer stops.
+// forecast is too short for them, the places chosen here are no longer stops.
 function countChanged(shown) {
   const { pauses } = timeTrip(shown);
   const list = (all) => all.map(({ time, seconds }) => `${time} ${seconds}`).join();
   if (list(pauses) === list(shown.pauses)) return false;
   if (countStops()) return true;
-  for (const place of shown.route.waffles ?? []) place.chosen = false;
+  for (const place of chosenOn(shown.route)) place.chosen = false;
   countStops();
-  noteShare('There is no forecast that far ahead, so the Waffle Houses are no longer counted as stops.');
+  noteShare('There is no forecast that far ahead, so the places you ticked are no longer counted as stops.');
   return true;
 }
 
@@ -718,23 +769,35 @@ function changeStop(place, change) {
   noteShare('There is no forecast that far ahead, so this stop stays as it was.');
 }
 
-// Draws the road again, with or without the Waffle Houses.
-function showWaffles(shown) {
-  const { route: { waffles }, forecasts } = shown;
-  const isOn = $('show-waffles').checked && Boolean(waffles);
+// Draws the road again, with or without the Waffle Houses and scenic stops.
+function showPlaces(shown) {
+  const { route, forecasts } = shown;
   const units = chosenUnits();
+  const hasWaffles = $('show-waffles').checked;
+  const waffles = hasWaffles ? route.waffles ?? [] : [];
   // Until the list is there, this says that it is loading or did not load.
-  if (waffles || !$('show-waffles').checked) $('waffle-status').textContent = isOn && !waffles.length ? 'There are no Waffle Houses close to this route.' : '';
-  $('waffle-note').textContent = isOn && waffles.length
+  if (route.waffles || !hasWaffles) $('waffle-status').textContent = hasWaffles && !waffles.length ? 'There are no Waffle Houses close to this route.' : '';
+  $('waffle-note').textContent = waffles.length
     ? `${waffles.length} Waffle ${waffles.length === 1 ? 'House' : 'Houses'} within ${units === imperial ? '3 miles' : '5 km'} of the road, open 24 hours unless noted. Tick the ones to stop at.`
     : '';
-  drawRoad(shown, isOn ? waffles : [], units);
-  if (isOn) showPlan(shown);
-  else $('waffle-plan').hidden = true;
-  drawMarkers(forecasts, isOn ? waffles : [], units);
+  const hasScenic = $('show-scenic').checked;
+  const scenic = hasScenic ? pickScenic(route.scenic ?? [], (place) => visitTo(place, shown)) : [];
+  const isMeasuring = route.scenic?.some(({ detour }) => detour === undefined) && !shown.isOffline;
+  if (route.scenic || !hasScenic) $('scenic-status').textContent = !hasScenic ? '' : isMeasuring ? LOOKING : scenic.length ? '' : 'No scenic stops stand out close to this route. The list covers the United States without Alaska and Hawaii.';
+  $('scenic-note').textContent = scenic.length ? 'Scenic stops are well-known parks, or viewpoints with an open view. Check for closures, fees and reservations before you go. Tick the ones to stop at.' : '';
+  drawRoad(shown, waffles, scenic, units);
+  showPlan(shown);
+  drawMarkers(forecasts, waffles, scenic, units);
 }
 
-function drawRoad(shown, waffles, units) {
+// The weather and the light when the driver gets to a place, halfway its detour.
+function visitTo(place, { pauses, forecasts }) {
+  const { time } = shift(place, pauses);
+  const forecast = forecasts.reduce((a, b) => (Math.abs(b.time - time) < Math.abs(a.time - time) ? b : a));
+  return { forecast, ...lightAt(place, forecasts[0].arrival + time + (place.detour ?? 0) / 2, forecast.code) };
+}
+
+function drawRoad(shown, waffles, scenic, units) {
   const { stops, route, road, pauses, forecasts } = shown;
   const alerts = alertsFor(shown, forecasts);
   const rows = roadRows({
@@ -743,6 +806,7 @@ function drawRoad(shown, waffles, units) {
     alerts,
     ...linesOf(shown),
     waffles: waffles.map((place) => ({ ...shift(place, pauses), place })),
+    scenic: scenic.map(({ place, ...visit }) => ({ ...shift(place, pauses), place, visit })),
     stops: stops.slice(1, -1).map((place, i) => ({ ...shift(route.via[i], pauses), place })),
   });
   placeLines = new Map();
@@ -776,7 +840,7 @@ function roadItem(row, forecasts, units) {
   const lane = add(item, 'div', 'lane');
   lane.setAttribute('aria-hidden', 'true');
   const level = (row.forecast ?? row.alert)?.level;
-  const mark = level ? 'level' : { glare: 'sun', waffle: 'food', waffles: 'food' }[row.kind];
+  const mark = level ? 'level' : { glare: 'sun', scenic: 'view', waffle: 'food', waffles: 'food' }[row.kind];
   if (mark) {
     const sign = add(lane, 'span', `mark ${mark}`);
     if (mark === 'level') sign.dataset.level = level;
@@ -847,6 +911,8 @@ function fillRow(what, row, forecasts, units, shown) {
   } else if (row.kind === 'stop') {
     placeLines.set(row.stop.place, add(what, 'strong', 'label', `Stop: ${nameStop(row.stop.place)}`));
     what.append(stayField(row.stop, 0, forecasts));
+  } else if (row.kind === 'scenic') {
+    what.append(...scenicRow(row.stop, forecasts, units));
   } else if (row.kind === 'waffle') {
     what.append(...waffleRow(row.waffle, forecasts));
   } else {
@@ -891,17 +957,39 @@ function keepScroll(change) {
 
 function waffleRow(stop, forecasts, prefix = '') {
   const { place } = stop;
-  const label = document.createElement('label');
-  const text = add(label, 'span');
+  const text = add(null, 'span');
   add(text, 'strong', '', `Waffle House, ${place.city}`);
   const line = add(text, 'span', 'detail', `${prefix}${place.address}${nameHours(place)}, `);
   detourLines.set(place, add(line, 'span', '', nameDetour(place)));
+  return tickRow(stop, text, `${place.address}, ${place.city}`, forecasts);
+}
+
+function scenicRow(stop, forecasts, units) {
+  const { place, visit: { forecast, sun, isDark } } = stop;
+  const text = add(null, 'span');
+  add(text, 'strong', '', place.name);
+  if (sun) add(text, 'span', 'detail sun-note', nameSun(sun, forecast));
+  if (place.detail) add(text, 'span', 'detail', place.detail);
+  const weather = `${forecast.label}, ${units.temperature(forecast.temperature)}${isDark ? ', and dark' : ''} around then`;
+  add(text, 'span', 'detail', `${weather}, ${nameDetour(place)}`);
+  return tickRow(stop, text, `${place.name} ${place.lat},${place.lon}`, forecasts);
+}
+
+function nameSun({ name, wait }, { code }) {
+  const sky = code === 2 ? 'partly cloudy skies' : 'clear skies';
+  return `Open to the ${name}: you’d arrive ${wait < 60 ? 'just in time' : `about ${formatDuration(wait)} before it`}, with ${sky} in the forecast`;
+}
+
+// A place with a box to tick, and the time to spend there once it is.
+function tickRow(stop, text, key, forecasts) {
+  const { place } = stop;
+  const label = add(null, 'label');
   const box = document.createElement('input');
   box.type = 'checkbox';
-  box.dataset.key = `stop ${place.address}, ${place.city}`;
+  box.dataset.key = `stop ${key}`;
   box.checked = Boolean(place.chosen);
   box.addEventListener('change', () => changeStop(place, { chosen: box.checked }));
-  label.append(box);
+  label.append(text, box);
   return place.chosen ? [label, stayField(stop, USUAL_STAY, forecasts)] : [label];
 }
 
@@ -936,8 +1024,8 @@ function formatExtra(seconds, sign = '') {
 }
 
 function showPlan({ stops, route, avoid, isOffline }) {
-  const chosen = route.waffles.filter((place) => place.chosen);
-  $('waffle-plan').hidden = chosen.length === 0;
+  const chosen = chosenOn(route);
+  $('stop-plan').hidden = chosen.length === 0;
   if (chosen.length === 0) return;
   const { seconds, unknown } = extraDriving(chosen);
   const count = `${chosen.length} ${chosen.length === 1 ? 'stop' : 'stops'}`;
@@ -945,9 +1033,9 @@ function showPlan({ stops, route, avoid, isOffline }) {
   const notes = [unknown === chosen.length ? `${count}, extra driving not known.` : `${count}, ${formatExtra(seconds)} of extra driving${unknown ? `, not counting ${unknown} without a time` : ''}.`];
   if (waypoints > MAX_STOPS) notes.push(`Google Maps takes at most ${MAX_STOPS} stops on the way, so choose fewer.`);
   else if (waypoints > 3) notes.push('A phone’s browser may keep only the first 3 stops.');
-  $('waffle-total').textContent = notes.join(' ');
-  $('waffle-link').hidden = isOffline || waypoints > MAX_STOPS;
-  $('waffle-link').href = planLink(stops, route.points, chosen, avoid);
+  $('stop-total').textContent = notes.join(' ');
+  $('stop-link').hidden = isOffline || waypoints > MAX_STOPS;
+  $('stop-link').href = planLink(stops, route.points, chosen, avoid);
 }
 
 function show(shown) {
@@ -978,11 +1066,12 @@ function show(shown) {
   if (!isByArrival) $('arrive-by').value = toField(forecasts.at(-1));
   $('times-to-leave').hidden = isOffline;
   $('waffle-option').hidden = isOffline;
+  $('scenic-option').hidden = isOffline;
   if (!isOffline) showLeaveTable(shown);
   const light = lightAlong(road, forecasts);
   $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;
   draw(road, forecasts, light, route);
-  showWaffles(shown);
+  showPlaces(shown);
   // Changing a stop takes the forecast of other hours.
   if (isOffline) $('road').querySelectorAll('select, input').forEach((control) => { control.disabled = true; });
   showSaveButton();
@@ -1108,7 +1197,7 @@ function resizeMap(isFull) {
   map.scrollWheelZoom[isFull ? 'enable' : 'disable']();
 }
 
-function drawMarkers(forecasts, waffles, units) {
+function drawMarkers(forecasts, waffles, scenic, units) {
   if (!map) return;
   markerLayer.clearLayers();
   const weather = forecasts.map((point) => {
@@ -1148,6 +1237,15 @@ function drawMarkers(forecasts, waffles, units) {
     // Weather comes first where there is no room for both, unless this is a chosen stop.
     return { point: { lat: place.lat, lon: place.lon, get level() { return place.chosen ? 3 : -1; } }, marker };
   });
+  for (const { place, sun, forecast } of scenic) {
+    const marker = L.marker([place.lat, place.lon], {
+      title: place.name,
+      alt: place.name,
+      icon: L.divIcon({ className: 'pin stop', html: drawIcon('view'), iconSize: [MARKER_SIZE, MARKER_SIZE] }),
+    }).bindPopup(add(null, 'p', '', [place.name, place.detail, nameDetour(place), sun && nameSun(sun, forecast)].filter(Boolean).join('. ')));
+    // After the weather, but before the Waffle Houses, since these are few.
+    stops.unshift({ point: { lat: place.lat, lon: place.lon, get level() { return place.chosen ? 3 : -0.5; } }, marker });
+  }
   // The trip's start and end stay first and last, since those are kept longest.
   markers = [weather[0], ...stops, ...weather.slice(1)];
   updateMarkers();

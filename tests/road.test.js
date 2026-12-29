@@ -12,6 +12,7 @@ const trip = ({ start = '2026-03-20T10:00:00Z', codes = [0, 0, 0], ...rest } = {
   light: { dark: [], glare: [], turns: [], startsLight: true, ...rest.light },
   alerts: rest.alerts ?? [],
   waffles: rest.waffles ?? [],
+  scenic: rest.scenic,
   stops: rest.stops,
   lines: rest.lines,
   zones: rest.zones,
@@ -53,6 +54,12 @@ test('folds a long run of Waffle Houses, but not a short one', () => {
   assert.equal(rows[1].waffles.length, 5);
   assert.equal(rows[1].time, 0.1 * HOUR);
   assert.equal(rows[1].to.time, 0.5 * HOUR);
+});
+
+test('puts scenic stops among the rest', () => {
+  const rows = trip({ scenic: [{ ...point(0.5), visit: { isDark: false } }], waffles: [point(0.5)] });
+  assert.deepEqual(kinds(rows), ['weather', 'scenic', 'waffle', 'weather', 'weather']);
+  assert.equal(rows[1].stop.visit.isDark, false);
 });
 
 test('changes from day to night at sunset, and back at sunrise', () => {

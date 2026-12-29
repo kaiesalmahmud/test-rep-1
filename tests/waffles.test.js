@@ -36,6 +36,18 @@ test('counts only the time a stop adds to the drive', async () => {
   assert.deepEqual(asked.costing_options, { auto: { use_tolls: 0 } });
 });
 
+test('leaves the road further back for a place that is far from it', async () => {
+  let asked;
+  // About 33 km to the north.
+  const far = placesNear(road, [place(1.5, 32.3)], 40000);
+  assert.ok(Math.abs(far[0].away - 33359) < 100);
+  await measureDetours(road, far, [], () => {}, () => true, async (url) => {
+    asked = JSON.parse(new URL(url).searchParams.get('json'));
+    return matrix([[1, 1], [1, 1]]);
+  }, 0);
+  assert.deepEqual([asked.sources[0].lon, asked.targets.at(-1).lon], [-84, -81]);
+});
+
 test('asks in batches the service accepts, and carries on after one fails', async () => {
   const sizes = [];
   const answer = async (url) => {
@@ -98,6 +110,12 @@ test('links to Google Maps with the stops in driving order', () => {
   assert.deepEqual([avoid, mode], [['highways', 'tolls'], 'driving']);
   assert.equal(new URL(link).searchParams.get('api'), '1');
   assert.equal(new URL(planLink(stops, road, [], [])).searchParams.has('avoid'), false);
+});
+
+test('links to a scenic stop by its position, since a park has many entrances', () => {
+  const stops = [{ name: 'A', lat: 32, lon: -84 }, { name: 'B', lat: 32, lon: -81 }];
+  const link = planLink(stops, road, placesNear(road, [{ name: 'Big Park', lat: 32.01, lon: -82.5 }]), []);
+  assert.deepEqual(parseDirectionsLink(link).stops.map(({ name }) => name), ['A', '32.01,-82.5', 'B']);
 });
 
 test('keeps the order of stops when the route doubles back', () => {
