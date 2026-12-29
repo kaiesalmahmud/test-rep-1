@@ -1,4 +1,5 @@
-// Picks which weather markers fit on the map without overlapping.
+// Picks which weather markers fit on the map without overlapping, and what the
+// line of the route shows.
 
 export const MARKER_SIZE = 32;
 export const MIN_MARKER_GAP = MARKER_SIZE + 4;
@@ -25,4 +26,17 @@ export function visibleMarkers(points, project, minGap = MIN_MARKER_GAP) {
     if (!overlaps) kept.push(candidate);
   }
   return new Set(kept.map((item) => item.index));
+}
+
+const COLORS = ['fine', 'care', 'hazard'];
+
+// The level of each part of the line, between one forecast and the next.
+export function lineLevels(forecasts) {
+  return forecasts.slice(1).map(({ level }, i) => Math.max(forecasts[i].level, level));
+}
+
+// The names of the colors that the line has on this trip.
+export function lineKey(forecasts, { dark, glare }) {
+  const levels = lineLevels(forecasts);
+  return [...COLORS.filter((_, level) => levels.includes(level)), ...(glare.length ? ['glare'] : []), ...(dark.length ? ['night'] : [])];
 }

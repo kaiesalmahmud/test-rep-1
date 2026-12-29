@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visibleMarkers, MARKER_SIZE, MIN_MARKER_GAP } from '../site/js/markers.js';
+import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE, MIN_MARKER_GAP } from '../site/js/markers.js';
 
 // Standard Web Mercator projection matching Leaflet's EPSG:3857 map.project.
 function project({ lat, lon }, zoom) {
@@ -72,4 +72,17 @@ test('avoids bounding-box overlap on diagonals and handles boundaries and short 
   assert.equal(visibleMarkers([{ level: 0, x: 0, y: 0 }, { level: 0, x: 25, y: 25 }], identity).size, 1);
   assert.equal(visibleMarkers([], identity).size, 0);
   assert.deepEqual([...visibleMarkers([{ level: 1, x: 10, y: 20 }], identity)], [0]);
+});
+
+test('colors each part of the line by the worse of its two ends', () => {
+  assert.deepEqual(lineLevels([0, 0, 1, 2, 0].map((level) => ({ level }))), [0, 1, 2, 2]);
+});
+
+test('lists in the key only what the line shows', () => {
+  const key = (levels, light = {}) => lineKey(levels.map((level) => ({ level })), { dark: [], glare: [], ...light });
+  assert.deepEqual(key([0, 0]), ['fine']);
+  // The point that is fine is only passed on a part that needs care.
+  assert.deepEqual(key([1, 0]), ['care']);
+  assert.deepEqual(key([0, 0, 2, 2, 1, 1], { dark: [{}], glare: [{}, {}] }), ['fine', 'care', 'hazard', 'glare', 'night']);
+  assert.deepEqual(key([0, 0], { dark: [{}] }), ['fine', 'night']);
 });
