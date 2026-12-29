@@ -1,0 +1,131 @@
+import { test as base, expect } from '@playwright/test';
+import { standIn, NOW, SHORT_LINK, FULL_LINK, WAFFLE_HOUSE } from './services.js';
+
+// Each test starts on the app's first page, and fails if a script does.
+const test = base.extend({
+  // The copy of the app for use without a connection has its own test.
+  serviceWorkers: 'block',
+  page: async ({ page, context }, use) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await standIn(context);
+    await page.clock.setFixedTime(NOW);
+    await page.goto('./');
+    await use(page);
+    expect(errors, 'errors in the scripts').toEqual([]);
+  },
+});
+
+async function showTrip(page) {
+  await page.getByLabel('Google Maps directions link').fill(FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#verdict')).toContainText('Take care: rain');
+}
+
+async function expectNoSidewaysScroll(page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'pixels too wide').toBeLessThanOrEqual(0);
+}
+
+test('shows the weather for a short link that was copied as a link', async ({ page }) => {
+  // As an iPhone hands it over: a link without any text. Tests cannot answer the
+  // question that iOS asks first.
+  await page.addInitScript((link) => {
+    const item = { types: ['text/uri-list'], getType: async () => new Blob([link], { type: 'text/uri-list' }) };
+    Object.defineProperty(navigator, 'clipboard', { value: { read: async () => [item] } });
+  }, SHORT_LINK);
+  await page.reload();
+  await page.getByRole('button', { name: 'Paste link and show weather' }).tap();
+  await expect(page.locator('#verdict')).toContainText('Take care: rain');
+  await expect(page.locator('#totals')).toContainText('200 mi, about 3 h of driving');
+  await expect(page.locator('#road > .weather')).toHaveCount(7);
+});
+
+test('fits the screen, before and after there is a trip', async ({ page }) => {
+  await expect(page.locator('#example-road > li').first()).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await showTrip(page);
+  await page.getByText('Waffle Houses', { exact: true }).tap();
+  await page.getByText('Other times to leave, or when to arrive').tap();
+  await expect(page.locator('#leave-table')).toBeVisible();
+  await expect(page.locator('#road > .waffle')).toContainText('+5 min detour'.replaceAll(' ', '\u00a0'));
+  await expectNoSidewaysScroll(page);
+});
+
+test('has fields large enough that an iPhone does not zoom in on them', async ({ page }) => {
+  await showTrip(page);
+  // A stop brings a field of its own.
+  await page.getByText('Waffle Houses', { exact: true }).tap();
+  await page.locator('#road').getByRole('checkbox').tap();
+  await expect(page.getByLabel('Time here')).toBeVisible();
+  const sizes = await page.evaluate(() => [...document.querySelectorAll('input:not([type="checkbox"]), select, textarea')]
+    .map((field) => [field.id || field.outerHTML, parseFloat(getComputedStyle(field).fontSize)]));
+  expect(sizes.length).toBeGreaterThan(3);
+  expect(sizes.filter(([, size]) => size < 16)).toEqual([]);
+});
+
+test('sets a time to leave and a time to arrive', async ({ page }) => {
+  await page.getByLabel('Leaving').fill('2027-01-12T08:00');
+  await showTrip(page);
+  await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
+  await page.getByText('Other times to leave, or when to arrive').tap();
+  await page.getByLabel('Arrive by, in local time there').fill('2027-01-12T18:00');
+  await page.getByRole('button', { name: 'Set', exact: true }).tap();
+  await expect(page.locator('#leave')).toContainText('Leave Tue 3:00 PM');
+});
+
+test('opens the map over the whole screen, and copies an address from it', async ({ page }) => {
+  await showTrip(page);
+  await page.getByText('Waffle Houses', { exact: true }).tap();
+  // The map leaves out a place that lies close to the weather, unless it is a stop.
+  await page.locator('#road').getByRole('checkbox').tap();
+  await page.getByRole('button', { name: 'Map', exact: true }).tap();
+  const { width, height } = page.viewportSize();
+  expect(await page.locator('#map').boundingBox()).toEqual({ x: 0, y: 0, width, height });
+  await page.getByRole('button', { name: /^Waffle House, Midway/ }).tap();
+  // Said only once the browser has taken it. Safari lets no test read it back.
+  await expect(page.locator('.leaflet-popup')).toContainText(WAFFLE_HOUSE);
+  await expect(page.locator('.leaflet-popup')).toContainText('Address copied');
+  await page.getByRole('button', { name: 'Close map' }).tap();
+  await expect(page.locator('#map')).toBeHidden();
+});
+
+test('shares a link that opens the same trip', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Safari opens its share menu only right after a tap.
+    navigator.share = async ({ url }) => { window.shared = { url, isAfterTap: navigator.userActivation.isActive }; };
+  });
+  await page.reload();
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Share' }).tap();
+  const shared = await page.evaluate(() => window.shared);
+  expect(shared.isAfterTap).toBe(true);
+  await page.goto('about:blank');
+  await page.goto(shared.url);
+  await expect(page.locator('#verdict')).toContainText('Take care: rain');
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+});
+
+test('opens a saved trip without a signal', async ({ page, context }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.reload();
+  await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
+  await page.locator('#saved-list .open').tap();
+  await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
+  await expect(page.locator('#road > .weather')).toHaveCount(7);
+});
+
+test.describe('without a connection', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('opens from the copy that the browser keeps', async ({ page, context }) => {
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    // The page now belongs to the worker, which has kept every file.
+    await page.reload();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('#example-road > li').first()).toBeVisible();
+    expect(await page.evaluate(() => Boolean(window.L)), 'the map library is kept too').toBe(true);
+  });
+});

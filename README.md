@@ -67,6 +67,26 @@ npx http-server site
 
 Open the address it prints. Run the tests with `node --test`.
 
+## Test it in Safari's engine
+
+`safari/` holds tests that use the app in WebKit, the engine of Safari, at the size
+of two iPhones. They use a made-up trip and need no service on the internet:
+
+```
+npm ci
+npx playwright install webkit
+npm run test:safari
+```
+
+GitHub also runs them on every push.
+
+This is not Safari on a real iPhone. The tests cannot catch problems with what iOS
+adds: the question before pasting, the share menu, the date picker, the keyboard and
+its zoom, the Home Screen app, the notch, or a new version of iOS. They also cannot
+tell that a real service has changed. Try those on an iPhone.
+
+## Publishing
+
 Every change merged to `main` is published to GitHub Pages once its checks pass.
 
 ## Publish the short link helper

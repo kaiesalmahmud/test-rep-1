@@ -2,5 +2,12 @@
   "name": "weathermile",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test" }
+  "scripts": {
+    "test": "node --test",
+    "test:safari": "playwright test --config safari/playwright.config.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "leaflet": "1.9.4"
+  }
 }

@@ -8,7 +8,8 @@
 - **Not doing:** accounts, paid services, API keys, or a server beyond the one
   helper in `worker/`. Everything else runs in the browser.
 - **Stack:** plain HTML, CSS and JavaScript modules in `site/`, with no build step.
-  Leaflet draws the map. Tests use Node's own test runner (`node --test`).
+  Leaflet draws the map. Tests use Node's own test runner (`node --test`),
+  and Playwright for those in Safari's engine (`safari/`).
 - **Quality bar:** correct times and places first, then clear messages when
   something cannot be done, then speed.
 
