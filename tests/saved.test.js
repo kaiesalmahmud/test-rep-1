@@ -104,11 +104,13 @@ test('sends the browser on when the page has moved', async () => {
   const listeners = {};
   const hidden = { type: 'opaqueredirect', ok: false, status: 0 };
   let canFollow = true;
+  let next = { ok: true, redirected: true, url: 'https://new.example/' };
   const cache = { put: () => assert.fail('nothing is kept'), match: () => assert.fail('the copy is not used') };
-  new Function('self', 'caches', 'fetch', code)({ registration: { scope: 'https://old.example/app/' }, addEventListener: (name, listener) => { listeners[name] = listener; } }, { open: async () => cache }, async (url, { redirect }) => {
+  new Function('self', 'caches', 'fetch', code)({ registration: { scope: 'https://old.example/app/' }, addEventListener: (name, listener) => { listeners[name] = listener; } }, { open: async () => cache }, async (url, { redirect, cache: kept }) => {
+    assert.deepEqual([url, kept], ['https://old.example/app/', 'no-cache']);
     if (redirect === 'manual') return hidden;
     if (!canFollow) throw new TypeError('not allowed');
-    return { ok: true, url: 'https://new.example/' };
+    return next;
   });
   const ask = () => {
     let answer;
@@ -117,6 +119,8 @@ test('sends the browser on when the page has moved', async () => {
   };
   const { status, headers } = await ask();
   assert.deepEqual([status, headers.get('Location')], [302, 'https://new.example/']);
+  next = { ok: true, redirected: false, url: 'https://old.example/app/' };
+  assert.equal(await ask(), next);
   canFollow = false;
   assert.equal(await ask(), hidden);
 });

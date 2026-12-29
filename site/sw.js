@@ -42,8 +42,9 @@ async function newest(request) {
 // address works in more browsers than handing on the answer, which hides it.
 async function follow(request, response) {
   try {
-    const { url } = await fetch(request.url, FRESH);
-    return Response.redirect(url);
+    const followed = await fetch(request.url, FRESH);
+    // While a move spreads, the page can still be in its old place.
+    return followed.redirected ? Response.redirect(followed.url) : followed;
   } catch {
     return response;
   }
