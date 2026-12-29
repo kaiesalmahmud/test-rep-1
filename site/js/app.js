@@ -91,9 +91,14 @@ $('check').addEventListener('click', (event) => {
 $('paste').addEventListener('click', pasteLink);
 $('link').addEventListener('input', showLink);
 
+let isPasting = false;
 async function pasteLink() {
+  // A second tap must not make the phone ask twice.
+  if (isPasting) return;
+  isPasting = true;
   // An empty answer and a refusal both leave pasting by hand.
   const text = await readClipboard(navigator.clipboard).catch(() => '');
+  isPasting = false;
   if (text) {
     $('link').value = text;
     showLink();
@@ -107,8 +112,9 @@ async function pasteLink() {
 // Fits the form to the link in it, or to none.
 function showLink() {
   $('paste-status').textContent = '';
-  $('check').textContent = mainAction($('link').value, canPaste).label;
-  $('paste').hidden = !canPaste || !$('link').value;
+  const { pastes, label } = mainAction($('link').value, canPaste);
+  $('check').textContent = label;
+  $('paste').hidden = !canPaste || pastes;
 }
 showLink();
 $('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
@@ -139,6 +145,7 @@ function open(shared, saved) {
   $('link').value = shared.link;
   showLink();
   if (shared.units) $('units').value = shared.units;
+  drawExample();
   setDeparture(shared.leave ?? Date.now() / 1000);
   $('show-waffles').checked = shared.waffles;
   opened = { ...shared, departure: $('departure').value };
@@ -445,7 +452,7 @@ async function check(found, position, shared, saved) {
     show(trip);
     keepFocus(used, isUpdate, wasFormOpen);
     const shown = trip;
-    addTowns(shown, () => id === request).then(() => trip === shown && keepSaved(shown));
+    addTowns(shown, () => id === request && shown.forecasts === forecasts).then(() => trip === shown && keepSaved(shown));
     addStates(trip);
     addWaffles(trip);
   } catch (error) {
@@ -611,7 +618,7 @@ function alertItem({ event, level, stretches, notices }, forecasts, units) {
   const summary = add(item, 'summary');
   summary.dataset.key = `alert ${event}`;
   add(summary, 'strong', '', event);
-  add(summary, 'span', '', stretches.map((stretch) => nameStretch(stretch, forecasts, units)).join('; '));
+  add(summary, 'span', '', `${RISK[level]}. ${stretches.map((stretch) => nameStretch(stretch, forecasts, units)).join('; ')}`);
   for (const { sender, start, end, text, at } of notices) {
     const { offset } = localTime(at, forecasts);
     const notice = add(item, 'div');
@@ -709,7 +716,8 @@ function showWaffles(shown) {
   const { route: { waffles }, forecasts } = shown;
   const isOn = $('show-waffles').checked && Boolean(waffles);
   const units = chosenUnits();
-  $('waffle-status').textContent = isOn && !waffles.length ? 'There are no Waffle Houses close to this route.' : '';
+  // Until the list is there, this says that it is loading or did not load.
+  if (waffles || !$('show-waffles').checked) $('waffle-status').textContent = isOn && !waffles.length ? 'There are no Waffle Houses close to this route.' : '';
   $('waffle-note').textContent = isOn && waffles.length
     ? `${waffles.length} Waffle ${waffles.length === 1 ? 'House' : 'Houses'} within ${units === imperial ? '3 miles' : '5 km'} of the road, open 24 hours unless noted. Tick the ones to stop at.`
     : '';
@@ -760,10 +768,11 @@ function roadItem(row, forecasts, units) {
   add(when, 'span', 'distance', units.distance(row.distance));
   const lane = add(item, 'div', 'lane');
   lane.setAttribute('aria-hidden', 'true');
-  const mark = row.forecast?.level ? 'level' : { glare: 'sun', waffle: 'food', waffles: 'food' }[row.kind];
+  const level = (row.forecast ?? row.alert)?.level;
+  const mark = level ? 'level' : { glare: 'sun', waffle: 'food', waffles: 'food' }[row.kind];
   if (mark) {
     const sign = add(lane, 'span', `mark ${mark}`);
-    if (mark === 'level') sign.dataset.level = row.forecast.level;
+    if (mark === 'level') sign.dataset.level = level;
     else sign.innerHTML = drawIcon(mark);
   }
   add(item, 'div', 'what');
@@ -1029,7 +1038,7 @@ function draw(points, forecasts, light, route) {
 function fitMap() {
   // The buttons lie along the top and the key along the bottom, so the route is
   // fitted between them.
-  map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + 48], animate: false });
+  map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], animate: false });
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
 }
 

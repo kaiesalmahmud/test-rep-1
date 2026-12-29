@@ -92,3 +92,13 @@ test('has no glare while standing still', () => {
   const forecasts = points.map(({ time }) => ({ time, arrival: at('2026-03-20T17:00:00Z') + time, code: 0 }));
   assert.equal(lightAlong(points, forecasts).glare.length, 0);
 });
+
+test('leaves out darkness that ends within the first minute', () => {
+  // The first look is the last one below the limit.
+  let start = at('2026-03-20T05:40:00Z');
+  while (sunAt({ lat: 0, lon: 0 }, start + 60).height < -6) start += 60;
+  const points = [0, 1].map((part) => ({ lat: 0, lon: 0.01 * part, time: part * 1800, distance: part * 1000 }));
+  const forecasts = points.map(({ time }) => ({ time, arrival: start + time, code: 0 }));
+  assert.ok(sunAt(points[0], start).height < -6);
+  assert.deepEqual(lightAlong(points, forecasts).dark, []);
+});

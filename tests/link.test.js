@@ -42,6 +42,8 @@ test('explains links it cannot use', () => {
   const cases = [
     ['https://maps.app.goo.gl/abc123', /Short links/],
     ['https://www.google.com/maps/place/', /not a Google Maps directions link/],
+    ['https://www.google.com/maps/place/@31.5,-97.2,12z', /not a Google Maps directions link/],
+    ['https://www.google.com/maps/place/data=!3m1!4b1', /not a Google Maps directions link/],
     ['https://maps.google.com/?q=', /not a Google Maps directions link/],
     ['https://www.google.com/search?q=Austin', /not a Google Maps directions link/],
     ['https://maps.google.com.evil.example/?q=Austin', /not a Google Maps directions link/],
@@ -154,7 +156,7 @@ test('takes a link to one place as the destination', () => {
     ['https://www.google.com/maps/search/?api=1&query=31.5,-97.1', { name: '31.5,-97.1', lat: 31.5, lon: -97.1 }],
   ];
   for (const [link, place] of links) {
-    assert.throws(() => parseDirectionsLink(link), (error) => error instanceof MissingStartError && error.message.includes(`one place, ${place.name}.`));
+    assert.throws(() => parseDirectionsLink(link), (error) => error instanceof MissingStartError && error.message.includes(`one place, ${place.name}.`) && /open Directions in Google Maps/.test(error.message));
     const { stops, mode, avoid } = parseDirectionsLink(link, { lat: 30, lon: -98 });
     assert.deepEqual([stops, mode, avoid], [[{ name: 'Your location', lat: 30, lon: -98 }, place], 'driving', []]);
   }

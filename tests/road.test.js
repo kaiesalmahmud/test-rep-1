@@ -47,6 +47,7 @@ test('shows an alert once, where it is first met', () => {
 test('folds a long run of Waffle Houses, but not a short one', () => {
   const run = (count) => Array.from({ length: count }, (_, i) => point(0.1 + i / 10));
   assert.deepEqual(kinds(trip({ waffles: run(3) })), ['weather', 'waffle', 'waffle', 'waffle', 'weather', 'weather']);
+  assert.deepEqual(kinds(trip({ waffles: run(4) })), ['weather', 'waffles', 'weather', 'weather']);
   const rows = trip({ waffles: run(5) });
   assert.deepEqual(kinds(rows), ['weather', 'waffles', 'weather', 'weather']);
   assert.equal(rows[1].waffles.length, 5);

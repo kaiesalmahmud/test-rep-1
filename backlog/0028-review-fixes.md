@@ -21,4 +21,6 @@ reviewed them, and its findings that hold up are fixed here.
 - [ ] Wind, snow and temperature that are not known count for nothing
 - [ ] “Show it on the road” goes to the alert that the verdict names
 - [ ] Each state line after a stretch abroad tells all rules of the state
+- [ ] A row for an official alert tells how serious it is without color
+- [ ] The privacy page says what GitHub can tell from the town lists
 - [ ] Each fix that can be tested without a browser has a test
