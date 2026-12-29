@@ -50,7 +50,8 @@ export function parseDirectionsLink(text, position) {
 // The place in a link to only one, as the phone app and the website share it.
 function findPlace({ hostname, pathname, searchParams: query }) {
   const isMaps = /^\/maps\/?$/.test(pathname) || (hostname.startsWith('maps.') && pathname === '/');
-  const [, inPath] = pathname.match(/^\/maps\/place\/([^/]+)/) ?? [];
+  // The view of the map and its data can stand where the name would be.
+  const [, inPath] = pathname.match(/^\/maps\/place\/(?!@-?\d|data=)([^/]+)/) ?? [];
   const name = inPath ? decode(inPath) : isMaps && !query.has('daddr') ? query.get('q')?.trim() : /^\/maps\/search\/?$/.test(pathname) ? query.get('query')?.trim() : '';
   if (!name) return null;
   const [, lat, lon] = pathname.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)?.map(Number) ?? [];

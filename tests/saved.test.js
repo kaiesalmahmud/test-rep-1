@@ -38,7 +38,9 @@ test('has no trips where nothing can be read, and says when it cannot save', () 
 test('keeps what shows the trip again, with a shorter line', () => {
   const points = Array.from({ length: 5000 }, (_, i) => ({ lat: 1, lon: 1, time: i, distance: i }));
   const waffles = [{ city: 'A', chosen: true }, { city: 'B' }];
-  const snapshot = snapshotOf({ link: 'x', stops: [], mode: 'driving', avoid: [], pauses: [], places: ['a lot'], forecasts: [{ visibility: Infinity }], official: { alerts: [{ end: Infinity }] }, route: { name: 'I-16', points, waffles } });
+  const trip = { link: 'x', stops: [], mode: 'driving', avoid: [], pauses: [], places: ['a lot'], forecasts: [{ visibility: Infinity }], official: { alerts: [{ end: Infinity }] }, route: { name: 'I-16', points, waffles } };
+  const snapshot = snapshotOf(trip, true);
+  assert.deepEqual(snapshotOf(trip, false).route.waffles, []);
   assert.ok(snapshot.route.points.length <= 601);
   assert.equal(snapshot.route.points[0].time, 0);
   assert.equal(snapshot.route.points.at(-1).time, 4999);
@@ -64,4 +66,35 @@ test('has the icons that the Home Screen asks for', async () => {
     const image = await readFile(new URL(src, site));
     assert.equal(`${image.readUInt32BE(16)}x${image.readUInt32BE(20)}`, sizes);
   }
+});
+
+test('gets the newest files, and leaves map pictures alone', async () => {
+  const code = await readFile(new URL('../site/sw.js', import.meta.url), 'utf8');
+  const listeners = {};
+  const asked = [];
+  const kept = [];
+  const cache = { addAll: async (requests) => { kept.push(...requests); }, put: async () => {}, match: async () => 'the copy' };
+  const run = new Function('self', 'caches', 'fetch', 'Request', code);
+  let isOnline = true;
+  run({ registration: { scope: 'https://example.com/app/' }, skipWaiting() {}, addEventListener: (name, listener) => { listeners[name] = listener; } }, { open: async () => cache }, async (request, options) => {
+    asked.push([request.url ?? request, options]);
+    if (!isOnline) throw new TypeError('offline');
+    return { ok: true, clone() {} };
+  }, class { constructor(url, options) { Object.assign(this, { url, ...options }); } });
+  let installed;
+  listeners.install({ waitUntil: (promise) => { installed = promise; } });
+  await installed;
+  assert.ok(kept.some(({ url }) => url === 'js/app.js'));
+  assert.ok(kept.every((request) => request.cache === 'no-cache'));
+  const ask = (url, mode = 'cors') => {
+    let answer;
+    listeners.fetch({ request: { url, mode, method: 'GET' }, respondWith: (promise) => { answer = promise; } });
+    return answer;
+  };
+  await ask('https://example.com/app/js/app.js');
+  await ask('https://example.com/app/', 'navigate');
+  assert.deepEqual(asked, [['https://example.com/app/js/app.js', { cache: 'no-cache' }], ['https://example.com/app/', { cache: 'no-cache' }]]);
+  for (const url of ['https://tile.openstreetmap.org/1/1/1.png', 'https://api.open-meteo.com/v1/forecast']) assert.equal(ask(url), undefined);
+  isOnline = false;
+  assert.equal(await ask('https://example.com/app/js/app.js'), 'the copy');
 });

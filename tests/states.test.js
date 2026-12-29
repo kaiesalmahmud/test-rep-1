@@ -40,3 +40,19 @@ test('tells only the rules that change', () => {
   assert.deepEqual(rulesChanged('Georgia', 'Texas', units), ['No phone in your hand in school zones', 'Rural interstates: usually up to 75 mph']);
   assert.deepEqual(rulesChanged('Texas', 'Louisiana', units), ['No phone in your hand while driving', 'Headlights on in the rain']);
 });
+
+test('starts in the state where the drive starts, and tells all rules after a stretch abroad', () => {
+  const box = (west, east) => [[[west, 0], [east, 0], [east, 1], [west, 1], [west, 0]]];
+  const drive = (from, to) => [{ lat: 0.5, lon: from, time: 0, distance: 0 }, { lat: 0.5, lon: to, time: 7200, distance: 200000 }];
+  const lines = (from, to) => stateLines(drive(from, to), { Michigan: box(0, 1), 'New York': box(1.5, 3) }).map((line) => [line.from, line.to]);
+  assert.deepEqual(lines(0.5, 2), [[null, 'New York']]);
+  assert.deepEqual(stateLines(drive(0.99, 2), { A: box(0, 1), B: box(1, 3) }).map((line) => line.to), ['B']);
+  assert.deepEqual(stateLines(drive(0.5, 2.5), { A: [...box(0, 1), ...box(1.5, 3)] }), []);
+  assert.equal(rulesChanged(null, 'New York', units).length, 3);
+});
+
+test('says nothing on the way back into a state after only touching another', () => {
+  const box = (west, east) => [[[west, 0], [east, 0], [east, 1], [west, 1], [west, 0]]];
+  const drive = [{ lat: 0.5, lon: 0.5, time: 0, distance: 0 }, { lat: 0.5, lon: 2.5, time: 7200, distance: 200000 }];
+  assert.deepEqual(stateLines(drive, { Michigan: [...box(0, 1), ...box(2, 3)], 'New York': box(1.5, 1.51) }), []);
+});

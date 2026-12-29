@@ -45,7 +45,8 @@ export function lightAlong(points, forecasts) {
     return wasUp === height > SUNSET ? [] : [{ name: wasUp ? 'Sunset' : 'Sunrise', at: place }];
   });
   return {
-    dark: stretches(looks, ({ isDark }) => isDark),
+    // A single minute at either end has no length to show.
+    dark: stretches(looks, ({ isDark }) => isDark).filter(({ from, to }) => to.time > from.time),
     glare: stretches(looks, ({ isGlaring }) => isGlaring, BEND).filter(({ seconds }) => seconds >= SHORTEST),
     turns,
     startsLight: looks[0].height > SUNSET,

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAlerts, alertsAt, alertLevel } from '../site/js/alerts.js';
+import { getAlerts, alertsAt, alertLevel, describeAlerts } from '../site/js/alerts.js';
 
 const HOUR = 3600;
 const iso = (seconds) => new Date(seconds * 1000).toISOString();
@@ -148,4 +148,21 @@ test('joins lines that were broken to a fixed width', async () => {
   const text = alert('Wind Advisory', 0, 9 * HOUR, { properties: { description: '* WHAT...Strong\nwinds.\n\n* WHERE...Here.', instruction: 'Slow\ndown.' } });
   const { alerts } = await find({ '-84': [text] });
   assert.equal(alerts[0].text, '* WHAT...Strong winds.\n\n* WHERE...Here.\n\nSlow down.');
+});
+
+test('joins forecast points across a stop, but not two storms on either side of it', () => {
+  const place = (time, drive) => ({ lat: 1, lon: 1, distance: drive, time, drive });
+  const alert = (isSample) => [{ event: 'Flood Watch', level: 1, start: 0, end: 1e6, stretches: [[0, 0], [9000, 1800]].map(([time, drive]) => ({ from: place(time, drive), to: place(time, drive), isSample })) }];
+  assert.equal(alertsAt(alert(true), 0, 1800)[0].stretches.length, 1);
+  const storms = alert(false);
+  Object.assign(storms[0].stretches[1], { from: place(9000, 60), to: place(9000, 60) });
+  assert.equal(alertsAt(storms, 0, 1800)[0].stretches.length, 2);
+});
+
+test('says what is not known about alerts', () => {
+  const say = (alerts, more) => describeAlerts(alerts, { missing: 0, outside: 0, ...more });
+  assert.match(say([], {}), /^No official alerts are out/);
+  assert.match(say([], { isOffline: true }), /^Official alerts could not be checked/);
+  assert.match(say([{ event: 'Flood Watch' }], { missing: 1 }), /official alert: Flood Watch\. Some alerts could not be checked/);
+  assert.equal(say([], { isAbroad: true, outside: 3 }), 'Official alerts cover the United States only.');
 });

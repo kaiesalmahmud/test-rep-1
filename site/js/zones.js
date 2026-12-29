@@ -1,5 +1,7 @@
 // Keeps the clock right along a drive that changes time zones.
 
+import { shiftTime } from './stops.js';
+
 // States that lie in more than one zone, so a change is not always at their line.
 const SPLIT = ['Alaska', 'Florida', 'Idaho', 'Indiana', 'Kansas', 'Kentucky', 'Michigan', 'Nebraska', 'North Dakota', 'Oregon', 'South Dakota', 'Tennessee', 'Texas'];
 const clocks = new Map();
@@ -29,16 +31,25 @@ export function nameZone({ zone, arrival }, style) {
 // Notes on each forecast `since` when on the trip its clock holds, and returns the
 // places where the clock changes. That is at a state line where it must be, and
 // otherwise halfway between two forecasts.
-export function markZones(forecasts, lines) {
+export function markZones(forecasts, lines, pauses = []) {
   forecasts[0].since = 0;
   return forecasts.slice(1).flatMap((forecast, i) => {
     const before = forecasts[i];
     const line = lines.filter(({ time }) => time > before.time && time <= forecast.time);
-    const isExact = line.length === 1 && ![line[0].from, line[0].to].some((state) => SPLIT.includes(state));
-    const middle = Object.fromEntries(['lat', 'lon', 'time', 'distance'].map((name) => [name, (before[name] + forecast[name]) / 2]));
-    const at = isExact ? line[0] : middle;
-    forecast.since = at.time;
     const { zone, arrival, offset } = forecast;
+    // If both zones show the same time at the line, it is daylight saving that
+    // starts or ends.
+    const crossing = line.length === 1 ? before.arrival + line[0].time - before.time : arrival;
+    const isBorder = offsetAt(before.zone, crossing, before.offset) !== offsetAt(zone, crossing, offset);
+    const isExact = isBorder && line.length === 1 && ![line[0].from, line[0].to].some((state) => !state || SPLIT.includes(state));
+    const at = isExact ? line[0] : halfway(before, forecast, pauses);
+    forecast.since = at.time;
     return offset === before.offset ? [] : [{ ...at, zone, arrival, change: offset - before.offset, isExact }];
   });
+}
+
+function halfway(before, after, pauses) {
+  const [from, to] = [before, after].map(({ time, drive = time }) => drive);
+  const mix = (name) => (before[name] + after[name]) / 2;
+  return { lat: mix('lat'), lon: mix('lon'), distance: mix('distance'), drive: (from + to) / 2, time: shiftTime((from + to) / 2, pauses) };
 }

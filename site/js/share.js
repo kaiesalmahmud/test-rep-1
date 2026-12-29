@@ -2,13 +2,24 @@
 // after the “#”, which browsers keep to themselves, so the host never sees it.
 
 export function makeShareLink(page, { link, leave, units, length, from, stays = [], waffles, picks = [] }) {
-  const parts = new URLSearchParams({ link: link.match(/https?:\/\/\S+/)?.[0] ?? link.trim(), leave, length: Math.round(length) });
+  const parts = new URLSearchParams({ link: cleanLink(link), leave, length: Math.round(length) });
   if (from) parts.set('from', writePlace(from));
   // Minutes at each stop of the link.
   if (stays.some((stay) => stay > 0)) parts.set('stays', stays.join('_'));
   if (waffles) parts.set('waffles', picks.map(writePick).join('_'));
   parts.set('units', units);
   return `${page.split('#')[0]}#${parts}`;
+}
+
+// What tells one trip from another: its link, and its start if the link has none.
+// It stays the same when the trip comes back from a shared link.
+export function tripId(link, from) {
+  return [cleanLink(link), ...(from ? [writePlace(from)] : [])].join(' ');
+}
+
+// Shared text often has words around the link.
+function cleanLink(text) {
+  return text.match(/https?:\/\/\S+/)?.[0] ?? text.trim();
 }
 
 // The trip in the part after the “#”, or null if there is none. Parts that make

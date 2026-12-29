@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, nameDetails, advise } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameDetails, gravestOf, advise } from '../site/js/advice.js';
 
 const units = { speed: (k) => `${k} km/h` };
 const point = (level, label = 'Fog', gusts = 10) => ({ level, label, gusts });
@@ -36,7 +36,7 @@ test('says when waiting does not help', () => {
 
 test('names what the weather’s name does not tell', () => {
   const all = { ...units, view: (m) => `${m} m`, snow: (cm) => `${cm} cm` };
-  assert.equal(nameRisk({ ...point(1, 'Clear'), sideGusts: 52, visibility: 900, newSnow: 3 }, all), 'clear, strong wind from the side, visibility 900 m, about 3 cm of new snow');
+  assert.equal(nameRisk({ ...point(1, 'Clear'), sideGusts: 52, visibility: 900, newSnow: 3 }, all), 'clear, gusts of 52 km/h from the side, visibility 900 m, about 3 cm of new snow');
 });
 
 test('tells the rain and the wind only where they matter', () => {
@@ -72,4 +72,12 @@ test('keeps text readable in both themes', async () => {
     assert.ok(contrast('#ffffff', theme.service) >= 4.5);
     assert.ok(contrast(theme['on-action'], theme.action) >= 4.5);
   }
+});
+
+test('puts an official alert first only when it is graver', () => {
+  const forecasts = [point(0), point(1)];
+  const [warning, watch] = [{ event: 'Tornado Warning', level: 2 }, { event: 'Wind Advisory', level: 1 }];
+  assert.deepEqual(gravestOf(forecasts, [warning, watch]), { level: 2, worst: forecasts[1], alert: warning });
+  assert.deepEqual(gravestOf(forecasts, [watch]), { level: 1, worst: forecasts[1], alert: null });
+  assert.deepEqual(gravestOf([forecasts[0]], []), { level: 0, worst: forecasts[0], alert: null });
 });

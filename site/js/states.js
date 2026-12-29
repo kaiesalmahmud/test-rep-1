@@ -30,9 +30,10 @@ export function rulesOf(state) {
   };
 }
 
-// The rules of one state that differ from the other's, as short lines.
+// The rules of one state that differ from the other's, as short lines. All of them
+// if the drive comes from abroad.
 export function rulesChanged(from, to, units) {
-  const [before, after] = [rulesOf(from), rulesOf(to)];
+  const [before, after] = [from ? rulesOf(from) : {}, rulesOf(to)];
   return [
     after.phone !== before.phone && after.phone,
     after.lights !== before.lights && after.lights,
@@ -53,7 +54,8 @@ export function loadStates(fetchFn = fetch) {
   return list;
 }
 
-// The places on the line where the drive enters another state.
+// The places on the line where the drive enters another state. `from` is null when
+// it comes from outside the country.
 export function stateLines(points, states) {
   const areas = Object.entries(states).flatMap(([name, rings]) => rings.map((ring) => {
     const [lons, lats] = [0, 1].map((i) => ring.map((corner) => corner[i]));
@@ -64,11 +66,15 @@ export function stateLines(points, states) {
   let area;
   for (const point of fillIn(points)) {
     if (!area || !has(area, point)) area = areas.find((other) => has(other, point));
-    if (!area) continue;
-    if (runs.at(-1)?.name === area.name) runs.at(-1).to = point;
-    else runs.push({ name: area.name, at: point, to: point });
+    const name = area?.name ?? null; // Null is abroad, or out on the water.
+    if (runs.length && runs.at(-1).name === name) runs.at(-1).to = point;
+    else runs.push({ name, at: point, to: point });
   }
-  // The state where the trip ends counts, however close the line is.
-  runs = runs.filter(({ at, to }, i) => i === runs.length - 1 || to.time - at.time >= BRIEF);
-  return runs.slice(1).flatMap(({ name, at }, i) => (name === runs[i].name ? [] : [{ ...at, from: runs[i].name, to: name }]));
+  // The states where the trip starts and ends count, however close the line is.
+  runs = runs.filter(({ name, at, to }, i) => to.time - at.time >= BRIEF || (name && (i === 0 || i === runs.length - 1)));
+  // What was left out can have stood between two parts of one stretch.
+  runs = runs.filter(({ name }, i) => i === 0 || name !== runs[i - 1].name);
+  // Back in the state it left, as after a long bridge, nothing has changed.
+  runs = runs.filter(({ name }, i) => name || i === 0 || runs[i - 1].name !== runs[i + 1]?.name);
+  return runs.slice(1).flatMap(({ name, at }, i) => (!name || name === runs[i].name ? [] : [{ ...at, from: runs[i].name, to: name }]));
 }
