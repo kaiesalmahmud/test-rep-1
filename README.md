@@ -25,7 +25,7 @@ hours over the next week.
 
 - Paste a full or a short link with one button, on a phone or a computer. Until
   then the page shows an example drive. A link that starts from “Your location”
-  can use your current position.
+  can use your current position, and so can a link to one place.
 - Pick another route if Google Maps shows a different one. Links that avoid tolls
   or highways are followed where possible.
 - Tick Waffle Houses to stop at, and open the trip with them in Google Maps. Tap

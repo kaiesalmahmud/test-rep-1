@@ -20,8 +20,14 @@ export function parseDirectionsLink(text, position) {
   if (/(^|\.)goo\.gl$/.test(url.hostname)) {
     throw new LinkError('Short links cannot be read here. Open it in a browser, wait for the map, then copy the full address from the address bar.');
   }
+  const isGoogle = /(^|\.)google(\.[a-z]{2,3}){1,2}$/.test(url.hostname);
+  const place = isGoogle ? findPlace(url) : null;
+  if (place) {
+    if (position) return { stops: [{ name: 'Your location', ...position }, place], mode: 'driving', avoid: [] };
+    throw new MissingStartError(`This link is for one place, ${place.name}. Use your current position as the start. For another start, open Directions in Google Maps first, then share that.`);
+  }
   const older = url.searchParams.has('daddr') && (/^\/maps\/?$/.test(url.pathname) || (url.hostname.startsWith('maps.') && url.pathname === '/'));
-  if (!/(^|\.)google(\.[a-z]{2,3}){1,2}$/.test(url.hostname) || !(older || url.pathname.startsWith('/maps/dir'))) {
+  if (!isGoogle || !(older || url.pathname.startsWith('/maps/dir'))) {
     throw new LinkError('That is not a Google Maps directions link. It should start with https://www.google.com/maps/dir/');
   }
   const link = older ? fromOlderQuery(url.searchParams)
@@ -39,6 +45,16 @@ export function parseDirectionsLink(text, position) {
     throw new LinkError('The link has no fixed start or destination. In Google Maps, type a place instead of “Your location”, then copy the link again.');
   }
   return link;
+}
+
+// The place in a link to only one, as the phone app and the website share it.
+function findPlace({ hostname, pathname, searchParams: query }) {
+  const isMaps = /^\/maps\/?$/.test(pathname) || (hostname.startsWith('maps.') && pathname === '/');
+  const [, inPath] = pathname.match(/^\/maps\/place\/([^/]+)/) ?? [];
+  const name = inPath ? decode(inPath) : isMaps && !query.has('daddr') ? query.get('q')?.trim() : /^\/maps\/search\/?$/.test(pathname) ? query.get('query')?.trim() : '';
+  if (!name) return null;
+  const [, lat, lon] = pathname.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)?.map(Number) ?? [];
+  return lat !== undefined && isPosition(lat, lon) ? { name, lat, lon } : toStop(name);
 }
 
 function fromQuery(query) {
