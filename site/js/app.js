@@ -381,7 +381,8 @@ function showLeaveTable(shown) {
   if (days.length === 0) return;
   const head = add(null, 'tr');
   add(head, 'td');
-  for (const { departure } of days[0].times) add(head, 'th', '', formatHour(local(departure))).scope = 'col';
+  // By the clock, though it may skip one of these hours on a day.
+  days[0].times.forEach((_, i, { length }) => { add(head, 'th', '', formatHour({ arrival: (i * 24 * 3600) / length, offset: 0 })).scope = 'col'; });
   const rows = days.map(({ start: day, times }) => {
     const row = add(null, 'tr');
     add(row, 'th', '', formatDay(local(day))).scope = 'row';
@@ -543,7 +544,8 @@ function addTowns(shown, isShown) {
     $('places').textContent = nameTrip(stops);
     // Only the stops on the way have a row.
     if (placeLines.has(stop)) placeLines.get(stop).textContent = `Stop: ${nameStop(stop)}`;
-  }, isShown);
+    // The stops stay the same for another time to leave.
+  }, () => trip?.stops === stops);
   return Promise.all([naming, nameTowns(forecasts, (point, town) => {
     point.town = town;
     const units = chosenUnits();
@@ -1134,6 +1136,8 @@ function drawMarkers(forecasts, waffles, units) {
     const marker = L.marker([place.lat, place.lon], {
       title: name,
       alt: name,
+      // Above the posts of the weather, which can cross it.
+      zIndexOffset: 3000,
       icon: L.divIcon({ className: 'pin stop', html: drawIcon('food'), iconSize: [MARKER_SIZE, MARKER_SIZE] }),
     });
     const note = document.createElement('p');
