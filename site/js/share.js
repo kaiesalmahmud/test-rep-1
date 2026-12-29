@@ -1,12 +1,13 @@
 // Writes the trip on the page into a link, and reads it back. Everything sits
 // after the “#”, which browsers keep to themselves, so the host never sees it.
 
-export function makeShareLink(page, { link, leave, units, length, from, stays = [], waffles, picks = [] }) {
+export function makeShareLink(page, { link, leave, units, length, from, stays = [], waffles, picks = [], scenic, scenicPicks = [] }) {
   const parts = new URLSearchParams({ link: cleanLink(link), leave, length: Math.round(length) });
   if (from) parts.set('from', writePlace(from));
   // Minutes at each stop of the link.
   if (stays.some((stay) => stay > 0)) parts.set('stays', stays.join('_'));
   if (waffles) parts.set('waffles', picks.map(writePick).join('_'));
+  if (scenic) parts.set('scenic', scenicPicks.map(writePick).join('_'));
   parts.set('units', units);
   return `${page.split('#')[0]}#${parts}`;
 }
@@ -37,7 +38,9 @@ export function readShareLink(hash) {
     from: readPlace(parts.get('from') ?? '') ?? undefined,
     stays: parts.get('stays')?.split('_').map(readStay) ?? [],
     waffles: parts.has('waffles'),
-    picks: (parts.get('waffles') ?? '').split('_').map(readPick).filter(Boolean),
+    picks: readPicks(parts.get('waffles')),
+    scenic: parts.has('scenic'),
+    scenicPicks: readPicks(parts.get('scenic')),
   };
 }
 
@@ -60,6 +63,10 @@ function writePlace({ lat, lon }) {
 // A place to stop at, with the minutes spent there unless they are the usual.
 function writePick({ stay, ...place }) {
   return writePlace(place) + (stay === undefined ? '' : `,${stay}`);
+}
+
+function readPicks(text) {
+  return (text ?? '').split('_').map(readPick).filter(Boolean);
 }
 
 function readPick(text) {

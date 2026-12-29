@@ -16,6 +16,9 @@ Along it, in the order you meet them:
 - sunrise, sunset, dark stretches, and stretches with a low sun straight ahead
 - state lines, with the driving rules that change there, and time zone changes
 - Waffle Houses close to the road, if you switch them on, with the detour to each
+- up to six scenic stops, if you switch them on: well-known parks, and viewpoints
+  with an open view, in the United States without Alaska and Hawaii. It says when
+  you would reach one shortly before a clear sunrise or sunset
 
 Above the road it says how rough the drive gets, and offers a better time to
 leave in the next 12 hours if there is one. A table compares leaving every three
@@ -28,8 +31,8 @@ hours over the next week.
   can use your current position, and so can a link to one place.
 - Pick another route if Google Maps shows a different one. Links that avoid tolls
   or highways are followed where possible.
-- Tick Waffle Houses to stop at, and open the trip with them in Google Maps. Tap
-  one on the map to copy its address.
+- Tick Waffle Houses and scenic stops to stop at, and open the trip with them in
+  Google Maps. Tap a Waffle House on the map to copy its address.
 - Say when you need to arrive, and get the time to leave.
 - Set how long you stay at each stop. Everything after it moves along.
 - Share the trip as a link. Anyone who has the link can see the places in it.

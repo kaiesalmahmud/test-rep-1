@@ -91,21 +91,24 @@
         <div id="bar">
           <div id="tools">
             <button id="open-map" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/></svg>Map</button>
+            <label id="scenic-option"><input id="show-scenic" type="checkbox"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 19 9 7.5l4 7 2.5-4L21.5 19z"/><circle cx="17.5" cy="5.5" r="1.8"/></svg>Scenic</label>
             <label id="waffle-option"><input id="show-waffles" type="checkbox"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v18M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M16.5 21v-7M16.5 14c-2 0-2.5-2-2.5-5s1-6 2.5-6z"/></svg>Waffle Houses</label>
             <button id="save" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17L12 16l-5.5 4.5z"/></svg><span id="save-label">Save</span></button>
             <button id="share" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-3.5L16 7M6 11H4.5v9.5h15V11H18"/></svg>Share</button>
             <button id="change" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Change</button>
           </div>
           <p id="share-status" role="status"></p>
+          <p id="scenic-status" role="status"></p>
           <p id="waffle-status" role="status"></p>
         </div>
+        <p id="scenic-note" role="status"></p>
         <p id="waffle-note" role="status"></p>
         <div id="map-space"><div id="map"></div></div>
       </div>
       <div id="drive">
         <h3 id="road-title">The drive, from start to finish</h3>
         <ol id="road" class="road" aria-labelledby="road-title"></ol>
-        <p id="waffle-plan" hidden><span id="waffle-total"></span> <a id="waffle-link" target="_blank" rel="noopener">Open in Google Maps</a></p>
+        <p id="stop-plan" hidden><span id="stop-total"></span> <a id="stop-link" target="_blank" rel="noopener">Open in Google Maps</a></p>
         <div id="notes">
           <p id="light"></p>
           <p id="rules-note" hidden>At a state line, only the rules that change are shown, as of December 2026. Signs and state law come first. From the <a href="https://www.ghsa.org/state-laws-issues/distracted-driving">Governors Highway Safety Association</a> (phones), the <a href="https://www.iihs.org/research-areas/speed/speed-limit-laws">Insurance Institute for Highway Safety</a> (speeds), and state laws (headlights).</p>
@@ -118,7 +121,7 @@
     <p><a href="privacy.html">Privacy: where your trip is sent</a></p>
     <details>
       <summary>Our sources</summary>
-      <p>Routes come from <a href="https://valhalla.openstreetmap.de/">Valhalla</a> or <a href="https://project-osrm.org/">OSRM</a>, places without a position from <a href="https://photon.komoot.io/">Photon</a>, weather from <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), and official alerts from the <a href="https://www.weather.gov/">US National Weather Service</a>. Waffle House locations come from <a href="https://www.alltheplaces.xyz/">All the Places</a>, and Valhalla works out the detours. Town names come from a list by <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), shortened and cut up for this site. State lines come from the US Census Bureau. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. The letters are Overpass, the free version of the ones on American road signs.</p>
+      <p>Routes come from <a href="https://valhalla.openstreetmap.de/">Valhalla</a> or <a href="https://project-osrm.org/">OSRM</a>, places without a position from <a href="https://photon.komoot.io/">Photon</a>, weather from <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), and official alerts from the <a href="https://www.weather.gov/">US National Weather Service</a>. Waffle House locations come from <a href="https://www.alltheplaces.xyz/">All the Places</a>. Scenic stops were picked for this site with places from OpenStreetMap by way of <a href="https://overturemaps.org/">Overture Maps</a> (<a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>), page counts from <a href="https://www.wikidata.org/">Wikidata</a>, and land heights from <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>. Valhalla works out the detours. Town names come from a list by <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), shortened and cut up for this site. State lines come from the US Census Bureau. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. The letters are Overpass, the free version of the ones on American road signs.</p>
       <p>Weathermile is not affiliated with Google or Waffle House.</p>
     </details>
   </footer>
