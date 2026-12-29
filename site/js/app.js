@@ -740,7 +740,9 @@ async function addScenic(shown) {
   const unknown = route.scenic.filter((place) => place.detour === undefined);
   if (!unknown.length) return;
   await measureDetours(route.points, unknown, avoid, (place, seconds) => { place.detour = seconds; }, isShown);
-  if (isShown() && !countChanged(shown)) showPlaces(shown);
+  if (!isShown() || countChanged(shown)) return;
+  showPlaces(shown);
+  keepSaved(shown);
 }
 
 // Counts the stops again if they take a different time than what is shown. If the
@@ -1014,8 +1016,8 @@ function nameHours({ hours }) {
 }
 
 function nameDetour({ detour }) {
-  if (detour === undefined) return 'measuring the detour…';
-  return detour === null ? 'detour not known' : `${formatExtra(detour, '+')} detour`.replaceAll(' ', '\u00a0');
+  if (detour === undefined && !trip?.isOffline) return 'measuring the detour…';
+  return !Number.isFinite(detour) ? 'detour not known' : `${formatExtra(detour, '+')} detour`.replaceAll(' ', '\u00a0');
 }
 
 function formatExtra(seconds, sign = '') {

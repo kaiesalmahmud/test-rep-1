@@ -13,8 +13,9 @@ so give an empty one for new data. It uses only free sources that need no key:
 - Terrain Tiles on AWS (https://registry.opendata.aws/terrain-tiles/): whether land
   blocks the view of the rising or setting sun.
 
-Each row is [lat, lon, name, languages, sun, detail]. `sun` is 1 for a view of the
-sunrise, 2 for the sunset, 3 for both. `detail` is the entrance, or the park that a
+Each row is [lat, lon, name, languages, sunrise, sunset, detail]. The two for the sun
+have a bit for each way in SIDES, set where the view is open, or are 0 for a place
+that is not a view of it. `detail` is the entrance, or the park that a
 viewpoint is in. A big park has one row for each entrance.
 """
 
@@ -65,14 +66,14 @@ def kept(name, make):
 
 # Overture Maps
 
-def overture(kind, where, columns):
+def overture(kind, where, columns, is_whole=True):
     proxy = os.environ.get('HTTPS_PROXY')
     s3 = fs.S3FileSystem(anonymous=True, region='us-west-2', **({'proxy_options': proxy} if proxy else {}))
     release = max(item.path for item in s3.get_file_info(fs.FileSelector('overturemaps-us-west-2/release')))
     box = (pc.field('bbox', 'xmin') > -125) & (pc.field('bbox', 'xmax') < -66.5) & (pc.field('bbox', 'ymin') > 24.4) & (pc.field('bbox', 'ymax') < 49.4)
     data = ds.dataset(f'{release}/{kind}/', filesystem=s3, format='parquet')
     fields = {name: pc.field(*path) if isinstance(path, tuple) else pc.field(path) for name, path in columns.items()}
-    return data.scanner(columns=fields, filter=box & where).to_table().to_pandas()
+    return data.scanner(columns=fields, filter=box & where if is_whole else where).to_table().to_pandas()
 
 
 NAME = ('names', 'primary')
@@ -100,6 +101,11 @@ def find_entrances():
     mapped = overture('theme=base/type=infrastructure', where & (pc.field('class') == 'information'), fields).assign(confidence=1)
     found = pd.concat([mapped, listed], ignore_index=True)
     return found[~found.name.str.contains(r'(?i)convention|tourism|rental|shop|store|hospital|school|hotel|parking')]
+
+
+def find_neighbors():
+    where = (pc.field('subtype') == 'country') & (pc.field('class') == 'land') & pc.field('country').isin(['CA', 'MX'])
+    return overture('theme=divisions/type=division_area', where, {'geometry': 'geometry'}, is_whole=False)
 
 
 # Wikidata
@@ -170,7 +176,7 @@ def find_roads(points):
 ZOOM = 11
 STEPS = [.15, .3, .5, .8, 1.2, 1.8, 2.5, 3.5, 5, 7, 10, 14, 20]  # km
 # Where the sun rises and sets over the year, in most of the country.
-SIDES = {1: range(60, 125, 8), 2: range(236, 301, 8)}
+SIDES = [range(60, 125, 8), range(236, 301, 8)]
 
 
 def pixel(lat, lon):
@@ -179,8 +185,9 @@ def pixel(lat, lon):
 
 
 def look(points):
-    """1, 2 or 3 for each (lat, lon) from which the land falls away and nothing rises
-    more than 1.5 degrees above the horizon toward the sunrise, the sunset, or both."""
+    """The open ways toward the sunrise and the sunset, as bits, for each (lat, lon). A
+    way is open if nothing rises more than 1.5 degrees above the horizon. Most of a side
+    has to be, and its land has to fall away, or it is 0."""
     tiles = WORK / 'tiles'
     tiles.mkdir(exist_ok=True)
 
@@ -196,7 +203,7 @@ def look(points):
         if not path.exists():
             subprocess.run(['curl', '-sSf', '-m', '60', '--retry', '3', '-o', path, f'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{ZOOM}/{tile[0]}/{tile[1]}.png'], check=True)
 
-    needed = {tile_of(*along(lat, lon, way, km)) for lat, lon in points for ways in SIDES.values() for way in ways for km in [0, *STEPS]}
+    needed = {tile_of(*along(lat, lon, way, km)) for lat, lon in points for ways in SIDES for way in ways for km in [0, *STEPS]}
     with ThreadPoolExecutor(16) as pool:
         list(pool.map(fetch, sorted(needed)))
     loaded = {}
@@ -214,17 +221,17 @@ def look(points):
     seen = {}
     for lat, lon in sorted(points):
         eye = height(lat, lon) + 2
-        sun = 0
-        for side, ways in SIDES.items():
+        sun = []
+        for ways in SIDES:
             rises, drops = [], []
             for way in ways:
                 heights = [(km, height(*along(lat, lon, way, km))) for km in STEPS]
                 # The ground curves away, less what the air bends the light.
                 rises.append(max(math.degrees(math.atan2(land - eye - km * km * .0675, km * 1000)) for km, land in heights))
                 drops.append(max(eye - land for km, land in heights if km <= 5))
-            if np.median(rises) <= 1.5 and np.median(drops) >= 40:
-                sun += side
-        seen[lat, lon] = sun
+            is_view = np.median(rises) <= 1.5 and np.median(drops) >= 40
+            sun.append(sum(1 << i for i, rise in enumerate(rises) if rise <= 1.5) if is_view else 0)
+        seen[lat, lon] = tuple(sun)
     return seen
 
 
@@ -234,8 +241,13 @@ places = kept('places', find_places)
 entrances = kept('entrances', find_entrances)
 languages = kept('languages', lambda: count_languages(sorted(places.wikidata.dropna().unique())))
 about = kept('about', lambda: describe(sorted(languages)))
+# Beaches and capes can lie just outside these coarse outlines, so they are widened,
+# and what is across the border is left out by its own outline.
 outlines = shapely.union_all([shapely.Polygon(ring) for rings in json.loads((SITE / 'states.json').read_text()).values() for ring in rings]).buffer(.01)
 shapely.prepare(outlines)
+abroad = shapely.from_wkb(kept('neighbors', find_neighbors).geometry)
+for area in abroad:
+    shapely.prepare(area)
 
 places['fame'] = places.wikidata.map(languages).fillna(0).astype(int)
 for field in ('point', 'title', 'kinds'):
@@ -255,7 +267,7 @@ is_peak = famous.kind.isin(['peak', 'volcano']) & ~famous.kinds.str.contains(BAD
 is_scenic = famous.kinds.str.contains(GOOD) & ~famous.kinds.str.contains(BAD)
 is_sight = (famous.group == 'park') & famous.name.str.contains(r'National Park$|National Monument$|National Memorial$|State Park$') & ~famous.kinds.str.contains(r'(?i)cemetery|sculpture|urban|museum|\bfort\b|military|building|canada|mexico')
 famous = famous[(is_peak & (famous.fame >= PEAK_ENOUGH)) | (~is_peak & (is_national | is_scenic | is_sight))]
-famous = famous[~famous.name.isin(NOT_OPEN) & ~famous.name.str.contains(r'National Forest$')]
+famous = famous[~famous.name.isin(NOT_OPEN) & ~famous.name.str.contains(r'National Forests?$')]
 famous = famous.sort_values('fame', ascending=False).drop_duplicates('wikidata')
 
 outline_ids = list(famous[famous.group == 'park'].id)
@@ -296,7 +308,7 @@ for place in famous.itertuples():
 for view in views.drop_duplicates(['name', 'lat', 'lon']).itertuples():
     spots.append((view.lat, view.lon, view.name, view.fame, park_around(view)[0], 'view'))
 spots = pd.DataFrame(spots, columns=['lat', 'lon', 'name', 'fame', 'detail', 'how']).round({'lat': 5, 'lon': 5})
-spots = spots[shapely.contains_xy(outlines, spots.lon, spots.lat)]
+spots = spots[shapely.contains_xy(outlines, spots.lon, spots.lat) & ~np.any([shapely.contains_xy(area, spots.lon, spots.lat) for area in abroad], axis=0)]
 print(f'{len(spots)} places before looking for roads', flush=True)
 
 roads = kept('roads', lambda: find_roads(sorted({(row.lat, row.lon) for row in spots.itertuples()})))
@@ -313,7 +325,9 @@ spots.loc[is_off, 'lon'] = [road[1] for road in spots.road[is_off]]
 
 high = spots[spots.how.isin(['view', 'peak'])]
 suns = kept('suns', lambda: look({(row.lat, row.lon) for row in high.itertuples()}))
-spots['sun'] = [suns.get((row.lat, row.lon), 0) if row.how in ('view', 'peak') else 0 for row in spots.itertuples()]
+sun = [suns.get((row.lat, row.lon), (0, 0)) if row.how in ('view', 'peak') else (0, 0) for row in spots.itertuples()]
+spots['sunrise'], spots['sunset'] = zip(*sun)
+spots['sun'] = (spots.sunrise > 0) * 1 + (spots.sunset > 0) * 1
 # A viewpoint that few have written about has to earn its place with its view.
 spots = spots[(spots.fame >= FAMOUS_ENOUGH) | (spots.sun > 0)]
 spots = spots.sort_values(['fame', 'sun'], ascending=False)
@@ -324,10 +338,13 @@ for spot in spots.itertuples():
     # The map often has several viewpoints around one parking lot.
     cell = (round(lat * 50), round(lon * 50))
     beside = [other for x in (-1, 0, 1) for y in (-1, 0, 1) for other in cells.get((cell[0] + x, cell[1] + y), [])]
-    if spot.how == 'view' and any(km_between(lat, lon, other[0], other[1]) < 1 and (other[4] or not spot.sun) for other in beside):
+    if spot.how == 'view' and any(km_between(lat, lon, other[0], other[1]) < 1 and (other[4] or other[5] or not spot.sun) for other in beside):
+        continue
+    # Parks can share an entrance, and one stop there is enough.
+    if any(km_between(lat, lon, other[0], other[1]) < .1 for other in beside):
         continue
     detail = '' if spot.detail == spot.name else spot.detail
-    row = [lat, lon, ' '.join(spot.name.split()), int(spot.fame), int(spot.sun), ' '.join(detail.split())]
+    row = [lat, lon, ' '.join(spot.name.split()), int(spot.fame), int(spot.sunrise), int(spot.sunset), ' '.join(detail.split())]
     cells.setdefault(cell, []).append(row)
     rows.append(row)
 if len(rows) < 2000:

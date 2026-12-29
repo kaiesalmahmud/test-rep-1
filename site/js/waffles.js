@@ -107,11 +107,17 @@ async function askDetours(points, batch, avoid, fetchFn) {
   });
 }
 
-// Ticks the places that were chosen before, wherever the list now has them.
+// A new list may have moved a place a little.
+export function isSamePlace(a, b) {
+  return metresFrom(a, b) < 50;
+}
+
+// Ticks the places that were chosen before, wherever the list now has them. Each
+// pick is one place, the closest one.
 export function choosePlaces(places, picks) {
-  for (const place of places) {
-    const pick = picks.find((other) => metresFrom(other, place) < 50);
-    if (pick) Object.assign(place, { chosen: true, stay: pick.stay });
+  for (const pick of picks) {
+    const [place] = places.filter((other) => !other.chosen && isSamePlace(pick, other)).sort((a, b) => metresFrom(pick, a) - metresFrom(pick, b));
+    if (place) Object.assign(place, { chosen: true, stay: pick.stay });
   }
 }
 
