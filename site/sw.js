@@ -3,6 +3,8 @@
 
 const CACHE = 'weathermile';
 const LIBRARY = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/';
+// The server lets browsers use old files for some minutes, so ask if they changed.
+const FRESH = { cache: 'no-cache' };
 const FILES = [
   './', 'style.css', 'privacy.html', 'manifest.webmanifest', 'fonts/overpass.woff2', 'data/states.json',
   ...['advice', 'alerts', 'app', 'example', 'icons', 'leave', 'link', 'markers', 'paste', 'road', 'route', 'saved', 'share', 'short-link', 'states', 'stops', 'sun', 'towns', 'waffles', 'weather', 'zones'].map((name) => `js/${name}.js`),
@@ -10,7 +12,7 @@ const FILES = [
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, FRESH)))));
 });
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
@@ -23,7 +25,8 @@ self.addEventListener('fetch', (event) => {
 async function newest(request) {
   const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(request);
+    // A request for a page cannot be changed, but its address can be asked for.
+    const response = await (request.mode === 'navigate' ? fetch(request.url, FRESH) : fetch(request, FRESH));
     // Keeping a copy may fail for lack of room, which is no reason to wait or stop.
     if (response.ok) cache.put(request, response.clone()).catch(() => {});
     return response;

@@ -12,6 +12,9 @@ const trip = ({ start = '2026-03-20T10:00:00Z', codes = [0, 0, 0], ...rest } = {
   light: { dark: [], glare: [], turns: [], startsLight: true, ...rest.light },
   alerts: rest.alerts ?? [],
   waffles: rest.waffles ?? [],
+  stops: rest.stops,
+  lines: rest.lines,
+  zones: rest.zones,
 });
 const kinds = (rows) => rows.map(({ kind }) => kind);
 const luminance = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
@@ -92,4 +95,16 @@ test('names the surface the forecast leaves on the road', () => {
   // It lasts until the next forecast.
   const rows = trip({ codes: [66, 0, 0], waffles: [point(0.5), point(1.5)] });
   assert.deepEqual(rows.map(({ surface }) => surface), ['white', 'white', 'dry', 'dry', 'dry']);
+});
+
+test('puts stops, state lines and clock changes on the road, after the weather there', () => {
+  const rows = trip({ stops: [{ ...point(1), name: 'Lunch' }], lines: [{ ...point(1), to: 'Georgia' }], zones: [{ ...point(1.5) }] });
+  assert.deepEqual(kinds(rows), ['weather', 'weather', 'stop', 'state', 'zone', 'weather']);
+  assert.equal(rows[2].stop.name, 'Lunch');
+});
+
+test('draws the road white where new snow may lie', () => {
+  const forecasts = [0, 1, 0].map((newSnow, i) => ({ ...point(i), arrival: at('2026-03-20T10:00:00Z') + i * HOUR, code: 0, level: 0, newSnow }));
+  const rows = roadRows({ forecasts, light: { dark: [], glare: [], turns: [], startsLight: true }, alerts: [], waffles: [] });
+  assert.deepEqual(rows.map(({ surface }) => surface), ['dry', 'white', 'dry']);
 });

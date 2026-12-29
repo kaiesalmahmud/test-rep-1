@@ -6,6 +6,13 @@ export function worstOf(forecasts) {
   return forecasts.reduce((a, b) => (b.level > a.level ? b : a));
 }
 
+// How rough the whole trip is, with the first of its worst points, and the alert
+// if an official one is graver. The alerts come gravest first.
+export function gravestOf(forecasts, [alert]) {
+  const worst = worstOf(forecasts);
+  return alert && alert.level > worst.level ? { level: alert.level, worst, alert } : { level: worst.level, worst, alert: null };
+}
+
 export function nameRisk(point, units) {
   const { label, gusts } = point;
   return [label.toLowerCase(), ...(gusts >= 60 ? [`gusts to ${units.speed(gusts)}`] : []), ...nameHazards(point, units)].join(', ');
@@ -14,7 +21,7 @@ export function nameRisk(point, units) {
 // What the weather's own name and its gusts do not tell.
 export function nameHazards({ sideGusts, visibility, newSnow }, units) {
   return [
-    sideGusts >= SIDE && 'strong wind from the side',
+    sideGusts >= SIDE && `gusts of ${units.speed(sideGusts)} from the side`,
     visibility < POOR_VIEW && `visibility ${units.view(visibility)}`,
     newSnow >= SNOWY && `about ${units.snow(newSnow)} of new snow`,
   ].filter(Boolean);

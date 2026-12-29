@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { locateStops, getRoute, getRoutes, timePoints, samplePoints } from '../site/js/route.js';
+import { locateStops, getRoute, getRoutes, timePoints, samplePoints, headingFrom } from '../site/js/route.js';
 
 const answer = (body, ok = true) => async () => ({ ok, json: async () => body });
 const line = [[0, 0], [1, 0], [2, 0]];
@@ -129,4 +129,12 @@ test('falls back to the other service, and says what was not avoided', async () 
       assert.deepEqual(routes.map((route) => [route.name, route.distance, route.points.length]), [['', 2000, 3]]);
     }
   }
+});
+
+test('knows which way the road runs, bends aside', () => {
+  const from = { lat: 0, lon: 0 };
+  assert.deepEqual([[1, 0], [0, 1], [-1, 0], [0, -1]].map(([lat, lon]) => Math.round(headingFrom(from, { lat, lon }))), [0, 90, 180, -90]);
+  // East all the way, but for a short bend to the north at the middle.
+  const points = [[0, 0], [0, 0.9], [0.01, 0.9], [0.01, 1.8]].map(([lat, lon], i) => ({ lat, lon, time: [0, 1790, 1810, 3600][i], distance: 0 }));
+  for (const { heading } of samplePoints(points, 3600)) assert.ok(Math.abs(heading - 90) < 2, `${heading}`);
 });

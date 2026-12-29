@@ -126,7 +126,7 @@ test('rates conditions by how much they matter to a driver', () => {
 
 test('counts visibility, new snow and wind from the side', () => {
   const level = (more) => riskLevel({ code: 0, gusts: 0, ...more });
-  assert.deepEqual([5000, 1500, 399].map((visibility) => level({ visibility })), [0, 1, 2]);
+  assert.deepEqual([5000, 1600, 400].map((visibility) => level({ visibility })), [0, 1, 2]);
   assert.deepEqual([0.9, 1, 5].map((newSnow) => level({ newSnow })), [0, 1, 2]);
   assert.deepEqual([49, 50].map((sideGusts) => level({ sideGusts })), [0, 1]);
 });
@@ -150,4 +150,23 @@ test('reads the wind by the way the road runs, and snow from the hours before', 
 
 test('has words for unknown codes', () => {
   assert.equal(describe(null).label, 'No forecast');
+});
+
+test('takes missing numbers as not known', () => {
+  const answer = place([0]);
+  Object.assign(answer.hourly, { wind_gusts_10m: [55], wind_direction_10m: [null], snowfall: [3], temperature_2m: [null], visibility: [null] });
+  const read = () => forecastsAt([{ time: 0, heading: 90 }], [answer], 0)[0];
+  assert.deepEqual([read().sideGusts, read().newSnow, read().level], [0, 0, 0]);
+  // Each counts by itself, and snow up to 1°C.
+  answer.hourly.temperature_2m = [1];
+  assert.deepEqual([read().newSnow, read().level], [3, 1]);
+  Object.assign(answer.hourly, { temperature_2m: [5], wind_direction_10m: [0] });
+  assert.deepEqual([read().sideGusts, read().newSnow, read().level], [55, 0, 1]);
+});
+
+test('uses the clock of the day of arrival', () => {
+  const seconds = Date.parse('2027-03-14T08:00:00Z') / 1000;
+  const answer = { ...place([0]), timezone: 'America/New_York', utc_offset_seconds: -18000 };
+  answer.hourly.time = [seconds];
+  assert.equal(forecastsAt([{ time: 0 }], [answer], seconds)[0].offset, -14400);
 });

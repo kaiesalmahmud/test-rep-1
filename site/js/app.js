@@ -3,15 +3,15 @@ import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
 import { leaveTable, departureFor } from './leave.js';
-import { getAlerts, alertsAt } from './alerts.js';
-import { worstOf, nameRisk, nameHazards, nameDetails, advise } from './advice.js';
+import { getAlerts, alertsAt, describeAlerts } from './alerts.js';
+import { worstOf, nameRisk, nameHazards, nameDetails, gravestOf, advise } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
 import { loadStates, stateLines, rulesChanged } from './states.js';
-import { markZones, nameZone } from './zones.js';
+import { markZones, nameZone, offsetAt } from './zones.js';
 import { nameTowns } from './towns.js';
-import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
+import { makeShareLink, tripId, readShareLink, chooseDeparture } from './share.js';
 import { listTrips, saveTrip, updateTrip, removeTrip, snapshotOf } from './saved.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE } from './markers.js';
@@ -57,6 +57,7 @@ $('trip').addEventListener('submit', (event) => {
   check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
 });
 $('leave-later').addEventListener('click', () => {
+  $('arrival-status').textContent = '';
   pick(trip.better.departure, trip.isByArrival);
   // The button may be gone now.
   $('places').focus({ preventScroll: true });
@@ -155,7 +156,7 @@ const storage = (() => {
 })();
 
 // The link and its start are what makes it the same trip.
-const idOf = ({ link, stops: [start] }) => [link, ...(start.name === 'Your location' ? [start.lat, start.lon] : [])].join(' ');
+const idOf = ({ link, stops: [start] }) => tripId(link, start.name === 'Your location' ? start : undefined);
 const isSaved = (shown) => listTrips(storage).some(({ id }) => id === idOf(shown));
 
 function entryOf(shown) {
@@ -165,7 +166,7 @@ function entryOf(shown) {
     hash: new URL(linkTo(shown)).hash,
     when: formatTime(shown.forecasts[0]),
     checked: Date.now() / 1000,
-    snapshot: snapshotOf(shown),
+    snapshot: snapshotOf(shown, $('show-waffles').checked),
   };
 }
 
@@ -192,7 +193,9 @@ function showSaveButton() {
 
 // What changed since is kept too. Nothing is said if there is no more room.
 function keepSaved(shown) {
-  if (shown.isOffline || !isSaved(shown)) return;
+  // Chosen Waffle Houses are known only once their list has loaded.
+  const isWaiting = $('show-waffles').checked && !shown.route.waffles;
+  if (shown.isOffline || isWaiting || !isSaved(shown)) return;
   try {
     updateTrip(storage, entryOf(shown));
   } catch {
@@ -336,15 +339,21 @@ function timeTrip({ stops, route }) {
   return { pauses, road: withPauses(route.points, pauses), samples: samplePoints(route.points, route.duration).map((sample) => shift(sample, pauses)) };
 }
 
+// How far the clock at a point is from UTC at any moment.
+function clockOf({ zone, offset }) {
+  return (seconds) => offsetAt(zone, seconds, offset);
+}
+
 function leavingFor(duration) {
-  return Math.floor(departureFor($('arrive-by').value, trip.forecasts.at(-1).offset, duration) / 60) * 60;
+  return departureFor($('arrive-by').value, clockOf(trip.forecasts.at(-1)), duration);
 }
 
 function arriveBy() {
   const last = trip.forecasts.at(-1);
   const departure = leavingFor(last.time);
+  if (departure === null) return;
   const now = Math.floor(Date.now() / 60000) * 60;
-  if (departure < now) $('arrival-status').textContent = `That is too soon. Leaving now gets you there at about ${formatTime({ arrival: now + last.time, offset: last.offset })}.`;
+  if (departure < now) $('arrival-status').textContent = `That is too soon. Leaving now gets you there at about ${formatTime({ arrival: now + last.time, offset: clockOf(last)(now + last.time) })}.`;
   else if (!pick(departure, true)) $('arrival-status').textContent = 'There is no forecast that far ahead. Pick an earlier arrival.';
   else $('arrival-status').textContent = `Leave ${formatTime(trip.forecasts[0])} to arrive by then, without traffic.`;
 }
@@ -352,21 +361,24 @@ function arriveBy() {
 // How rough the drive is for other times to leave, one row for each day.
 function showLeaveTable(shown) {
   const { samples, places, forecasts } = shown;
-  const [{ arrival: chosen, offset }] = forecasts;
+  const [start] = forecasts;
+  const chosen = start.arrival;
+  const clock = clockOf(start);
+  const local = (arrival) => ({ arrival, offset: clock(arrival) });
   const rate = (departure) => {
     const then = forecastsAt(samples, places, departure);
     return then && Math.max(worstOf(then).level, alertsFor(shown, then)[0]?.level ?? 0);
   };
-  const days = leaveTable({ now: Date.now() / 1000, offset, rate });
+  const days = leaveTable({ now: Date.now() / 1000, offsetAt: clock, rate });
   const used = document.activeElement?.dataset.leave;
   $('leave-choice').hidden = days.length === 0;
   if (days.length === 0) return;
   const head = add(null, 'tr');
   add(head, 'td');
-  for (const { departure } of days[0].times) add(head, 'th', '', formatHour({ arrival: departure, offset })).scope = 'col';
-  const rows = days.map(({ start, times }) => {
+  for (const { departure } of days[0].times) add(head, 'th', '', formatHour(local(departure))).scope = 'col';
+  const rows = days.map(({ start: day, times }) => {
     const row = add(null, 'tr');
-    add(row, 'th', '', formatDay({ arrival: start, offset })).scope = 'row';
+    add(row, 'th', '', formatDay(local(day))).scope = 'row';
     for (const { departure, level } of times) {
       const cell = add(row, 'td');
       if (level === null) continue;
@@ -374,7 +386,7 @@ function showLeaveTable(shown) {
       button.type = 'button';
       button.dataset.level = level;
       button.dataset.leave = departure;
-      button.setAttribute('aria-label', `Leave ${formatTime({ arrival: departure, offset })}: ${RISK[level]}`);
+      button.setAttribute('aria-label', `Leave ${formatTime(local(departure))}: ${RISK[level]}`);
       button.setAttribute('aria-pressed', departure === chosen);
       button.addEventListener('click', () => {
         $('arrival-status').textContent = '';
@@ -544,7 +556,7 @@ async function addStates(shown) {
 // changes at a state line is told there.
 function linesOf({ route, pauses, forecasts }) {
   const lines = (route.lines ?? []).map((line) => shift(line, pauses));
-  const zones = markZones(forecasts, lines);
+  const zones = markZones(forecasts, lines, pauses);
   return {
     lines: lines.map((line) => ({ ...line, zone: zones.find(({ isExact, time }) => isExact && time === line.time) })),
     zones: zones.filter(({ isExact }) => !isExact),
@@ -557,12 +569,10 @@ function nameClock({ change, isExact }) {
 
 // An official alert speaks first when it is graver than the forecast.
 function showVerdict(shown, units) {
-  const worst = worstOf(shown.forecasts);
-  const [alert] = alertsFor(shown, shown.forecasts);
-  const level = Math.max(worst.level, alert?.level ?? 0);
+  const { level, worst, alert } = gravestOf(shown.forecasts, alertsFor(shown, shown.forecasts));
   const start = alert?.stretches[0].from;
   if (level === 0) $('verdict').textContent = 'The forecast shows no rough weather at the points checked.';
-  else if (level > worst.level) $('verdict').textContent = `${RISK[level]}: ${alert.event} ${start.time === 0 ? 'where you start' : `from about ${formatTime(localTime(start, shown.forecasts))}, ${units.distance(start.distance)} in`}.`;
+  else if (alert) $('verdict').textContent = `${RISK[level]}: ${alert.event} ${start.time === 0 ? 'where you start' : `from about ${formatTime(localTime(start, shown.forecasts))}, ${units.distance(start.distance)} in`}.`;
   else $('verdict').textContent = `${RISK[level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
   $('verdict-sign').dataset.level = level;
   $('show-worst').hidden = level === 0;
@@ -582,23 +592,16 @@ function localTime({ time }, forecasts) {
 
 // Goes to the row of what the verdict names.
 function showWorst() {
-  const worst = worstOf(trip.forecasts);
-  const [alert] = alertsFor(trip, trip.forecasts);
-  const row = alert?.level > worst.level ? $('road').querySelector('.alert') : placeLines.get(worst).closest('li');
+  const { worst, alert } = gravestOf(trip.forecasts, alertsFor(trip, trip.forecasts));
+  const line = alert ? [...$('road').querySelectorAll('.alert summary')].find(({ dataset }) => dataset.key === `alert ${alert.event}`) : placeLines.get(worst);
+  const row = line.closest('li');
   row.tabIndex = -1;
   row.focus({ preventScroll: true });
   row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
 
-function showAlerts({ official: { missing, outside }, forecasts, isOffline }, alerts) {
-  const isAbroad = outside === forecasts.length;
-  const notes = [];
-  if (alerts.length) notes.push(`On the road, look for the official ${alerts.length === 1 ? 'alert' : 'alerts'}: ${alerts.map(({ event }) => event).join(', ')}.`);
-  if (isAbroad) notes.push('Official alerts cover the United States only.');
-  else if (missing || (isOffline && !alerts.length)) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
-  else if (!alerts.length) notes.push('No official alerts are out for the times you pass. New ones can come at any time.');
-  if (outside && !isAbroad) notes.push('Alerts cover only the part in the United States.');
-  $('alerts-status').textContent = notes.join(' ');
+function showAlerts({ official, forecasts, isOffline }, alerts) {
+  $('alerts-status').textContent = describeAlerts(alerts, { ...official, isAbroad: official.outside === forecasts.length, isOffline });
 }
 
 function alertItem({ event, level, stretches, notices }, forecasts, units) {
@@ -660,7 +663,10 @@ async function addWaffles(shown) {
     if (!isShown()) return;
   }
   // Chosen ones are stops, so they come and go with their time.
-  if (!countChanged(shown)) showWaffles(shown);
+  if (!countChanged(shown)) {
+    showWaffles(shown);
+    keepSaved(shown);
+  }
   if (!$('show-waffles').checked) return;
   // Null means it was tried and cannot be measured.
   const unknown = route.waffles.filter((place) => place.detour === undefined);
@@ -672,19 +678,27 @@ async function addWaffles(shown) {
   }, isShown);
 }
 
-// Counts the stops again if they take a different time than what is shown.
+// Counts the stops again if they take a different time than what is shown. If the
+// forecast is too short for them, the Waffle Houses are no longer stops.
 function countChanged(shown) {
   const { pauses } = timeTrip(shown);
   const list = (all) => all.map(({ time, seconds }) => `${time} ${seconds}`).join();
-  return list(pauses) !== list(shown.pauses) && countStops();
+  if (list(pauses) === list(shown.pauses)) return false;
+  if (countStops()) return true;
+  for (const place of shown.route.waffles ?? []) place.chosen = false;
+  countStops();
+  noteShare('There is no forecast that far ahead, so the Waffle Houses are no longer counted as stops.');
+  return true;
 }
 
 // Changes the time at a stop, unless the forecast is too short for it.
 function changeStop(place, change) {
   const before = Object.fromEntries(Object.keys(change).map((name) => [name, place[name]]));
   Object.assign(place, change);
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-  if (countStops()) return;
+  if (countStops()) {
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    return;
+  }
   Object.assign(place, before);
   show(trip);
   noteShare('There is no forecast that far ahead, so this stop stays as it was.');
@@ -823,7 +837,7 @@ function fillRow(what, row, forecasts, units, shown) {
     const group = add(what, 'details', 'group');
     group.open = row.waffles.some(({ place }) => place.chosen);
     const summary = add(group, 'summary', '', `${row.waffles.length} Waffle Houses until ${units.distance(row.to.distance).replace(' ', '\u00a0')}`);
-    summary.dataset.key = `group ${row.waffles[0].address}`;
+    summary.dataset.key = `group ${row.waffles[0].place.address}`;
     for (const place of row.waffles) group.append(...waffleRow(place, forecasts, `${units.distance(place.distance)}, ${formatClock(localTime(place, forecasts))}. `));
   }
 }
@@ -905,7 +919,7 @@ function formatExtra(seconds, sign = '') {
   return seconds < 30 ? 'under 1 min' : sign + formatDuration(seconds);
 }
 
-function showPlan({ stops, route, avoid }) {
+function showPlan({ stops, route, avoid, isOffline }) {
   const chosen = route.waffles.filter((place) => place.chosen);
   $('waffle-plan').hidden = chosen.length === 0;
   if (chosen.length === 0) return;
@@ -916,7 +930,7 @@ function showPlan({ stops, route, avoid }) {
   if (waypoints > MAX_STOPS) notes.push(`Google Maps takes at most ${MAX_STOPS} stops on the way, so choose fewer.`);
   else if (waypoints > 3) notes.push('A phone’s browser may keep only the first 3 stops.');
   $('waffle-total').textContent = notes.join(' ');
-  $('waffle-link').hidden = waypoints > MAX_STOPS;
+  $('waffle-link').hidden = isOffline || waypoints > MAX_STOPS;
   $('waffle-link').href = planLink(stops, route.points, chosen, avoid);
 }
 

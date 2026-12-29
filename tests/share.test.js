@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeShareLink, readShareLink, chooseDeparture } from '../site/js/share.js';
+import { makeShareLink, readShareLink, tripId, chooseDeparture } from '../site/js/share.js';
 import { choosePlaces } from '../site/js/waffles.js';
 
 const page = 'https://example.com/weather/';
@@ -58,4 +58,17 @@ test('ticks the shared stops, even if the list moved them slightly', () => {
   const places = [{ lat: 32, lon: -84 }, { lat: 32.01, lon: -84 }, { lat: 33, lon: -84 }];
   choosePlaces(places, [{ lat: 32.0002, lon: -84 }, { lat: 40, lon: -84 }]);
   assert.deepEqual(places.map(({ chosen }) => Boolean(chosen)), [true, false, false]);
+});
+
+test('knows a trip again after it was in a link', () => {
+  const [text, from] = [`My trip ${link} for today`, { lat: 33.748995, lon: -84.387982 }];
+  const back = readShareLink(new URL(makeShareLink(page, { ...trip, link: text, from })).hash);
+  assert.equal(tripId(back.link, back.from), tripId(text, from));
+  assert.notEqual(tripId(text), tripId(text, from));
+});
+
+test('keeps the time at a place that is chosen again', () => {
+  const places = [{ lat: 32, lon: -83 }, { lat: 33, lon: -83 }, { lat: 34, lon: -83 }];
+  choosePlaces(places, [{ lat: 32, lon: -83, stay: 0 }, { lat: 33, lon: -83 }]);
+  assert.deepEqual(places.map(({ chosen, stay }) => [chosen, stay]), [[true, 0], [true, undefined], [undefined, undefined]]);
 });

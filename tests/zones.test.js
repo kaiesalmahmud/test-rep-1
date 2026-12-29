@@ -38,3 +38,15 @@ test('names a zone', () => {
   assert.match(nameZone(last, 'longGeneric'), /Central/);
   assert.equal(nameZone({ zone: 'Nowhere/Land', arrival: 0 }, 'short'), '');
 });
+
+test('does not put daylight saving at a state line', () => {
+  const forecasts = ['2027-03-14T06:40:00Z', '2027-03-14T07:10:00Z'].map((time, i) => ({ lat: 43, lon: -73, time: i * 1800, distance: i * 50000, arrival: at(time), zone: 'America/New_York', offset: (i - 5) * HOUR }));
+  const [change] = markZones(forecasts, [{ time: 900, distance: 25000, from: 'New York', to: 'Vermont' }]);
+  assert.deepEqual([change.change, change.isExact], [HOUR, false]);
+});
+
+test('puts the change where the drive is, not where a stop is', () => {
+  const forecasts = trip().slice(1).map((forecast, i) => ({ ...forecast, drive: forecast.time, time: forecast.time + i * 7200 }));
+  const [change] = markZones(forecasts, [], [{ time: 1800.5, seconds: 7200 }]);
+  assert.deepEqual([change.drive, change.time, change.distance], [2700, 9900, 75000]);
+});

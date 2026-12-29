@@ -87,6 +87,17 @@ export function alertsAt(alerts, departure, gap) {
   return [...kinds.values()].sort((a, b) => b.level - a.level || a.stretches[0].from.time - b.stretches[0].from.time);
 }
 
+// Says which alerts are on the road, and what is not known about them.
+export function describeAlerts(alerts, { missing, outside, isAbroad, isOffline }) {
+  const notes = [];
+  if (alerts.length) notes.push(`On the road, look for the official ${alerts.length === 1 ? 'alert' : 'alerts'}: ${alerts.map(({ event }) => event).join(', ')}.`);
+  if (isAbroad) notes.push('Official alerts cover the United States only.');
+  else if (missing || (isOffline && !alerts.length)) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
+  else if (!alerts.length) notes.push('No official alerts are out for the times you pass. New ones can come at any time.');
+  if (outside && !isAbroad) notes.push('Alerts cover only the part in the United States.');
+  return notes.join(' ');
+}
+
 // The road between two samples in a row is taken to be covered as well. Storm
 // areas have exact edges, so those only join where they meet.
 function join(stretches, gap) {
@@ -94,7 +105,7 @@ function join(stretches, gap) {
   for (const { from, to, isSample } of [...stretches].sort((a, b) => a.from.time - b.from.time)) {
     const last = joined.at(-1);
     // Samples are not spaced exactly evenly.
-    if (last && driven(from) - driven(last.to) <= (isSample && last.isSample ? gap * 1.5 : SAME)) {
+    if (last && (isSample && last.isSample ? driven(from) - driven(last.to) <= gap * 1.5 : from.time - last.to.time <= SAME)) {
       if (to.time > last.to.time) Object.assign(last, { to, isSample });
     } else {
       joined.push({ from, to, isSample });

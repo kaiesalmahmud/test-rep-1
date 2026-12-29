@@ -35,10 +35,11 @@ function write(storage, trips) {
   storage.setItem(KEY, JSON.stringify(trips, (_, value) => (value === Infinity ? FOREVER : value)));
 }
 
-// What it takes to show a trip again without asking any service.
-export function snapshotOf({ link, stops, route, mode, avoid, forecasts, pauses, official, isUnderWay }) {
+// What it takes to show a trip again without asking any service, with its Waffle
+// Houses if those are on.
+export function snapshotOf({ link, stops, route, mode, avoid, forecasts, pauses, official, isUnderWay }, hasWaffles) {
   const { points, waffles = [], picks, ...rest } = route;
   const step = Math.ceil(points.length / POINTS);
   const line = points.filter((_, i) => i % step === 0 || i === points.length - 1);
-  return { link, stops, mode, avoid, forecasts, pauses, official, isUnderWay, route: { ...rest, points: line, waffles: waffles.filter(({ chosen }) => chosen) } };
+  return { link, stops, mode, avoid, forecasts, pauses, official, isUnderWay, route: { ...rest, points: line, waffles: hasWaffles ? waffles.filter(({ chosen }) => chosen) : [] } };
 }

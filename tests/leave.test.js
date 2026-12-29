@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leaveTable, departureFor } from '../site/js/leave.js';
+import { offsetAt } from '../site/js/zones.js';
 
 const at = (text) => Date.parse(text) / 1000;
 
 test('lists times to leave by the clock at the start, from now on', () => {
-  const days = leaveTable({ now: at('2026-12-29T14:30:00Z'), offset: -5 * 3600, rate: () => 0 });
+  const days = leaveTable({ now: at('2026-12-29T14:30:00Z'), offsetAt: () => -5 * 3600, rate: () => 0 });
   assert.equal(days.length, 7);
   assert.equal(days[0].start, at('2026-12-29T05:00:00Z'));
   // It is 9:30 there, so noon is the first time left.
@@ -16,12 +17,24 @@ test('lists times to leave by the clock at the start, from now on', () => {
 
 test('leaves out days that are over or have no forecast', () => {
   const lateEvening = at('2026-12-29T23:00:00Z');
-  const days = leaveTable({ now: lateEvening, offset: 0, rate: (departure) => (departure < at('2026-12-31T09:00:00Z') ? 2 : null) });
+  const days = leaveTable({ now: lateEvening, offsetAt: () => 0, rate: (departure) => (departure < at('2026-12-31T09:00:00Z') ? 2 : null) });
   assert.deepEqual(days.map(({ start }) => start), [at('2026-12-30T00:00:00Z'), at('2026-12-31T00:00:00Z')]);
   assert.deepEqual(days[1].times.map(({ level }) => level), [2, 2, 2, null, null, null, null, null]);
 });
 
 test('works back from an arrival by the clock at the end', () => {
-  assert.equal(departureFor('2026-12-30T18:00', -6 * 3600, 4 * 3600), at('2026-12-30T20:00:00Z'));
-  assert.equal(departureFor('', 0, 0), null);
+  assert.equal(departureFor('2026-12-30T18:00', () => -6 * 3600, 4 * 3600), at('2026-12-30T20:00:00Z'));
+  assert.equal(departureFor('', () => 0, 0), null);
+});
+
+test('keeps to the clock when it changes on the way', () => {
+  const inNewYork = (seconds) => offsetAt('America/New_York', seconds);
+  const days = leaveTable({ now: at('2027-03-13T17:00:00Z'), offsetAt: inNewYork, rate: () => 0 });
+  const hours = ({ times }) => times.map(({ departure }) => new Date((departure + inNewYork(departure)) * 1000).getUTCHours());
+  assert.deepEqual(hours(days[0]), [0, 3, 6, 9, 12, 15, 18, 21]);
+  assert.deepEqual(hours(days[1]), [0, 3, 6, 9, 12, 15, 18, 21]);
+  assert.equal(days[1].times[3].departure, at('2027-03-14T13:00:00Z'));
+  // Six in the evening is 22:00 UTC after the change, and two hours of driving before.
+  assert.equal(departureFor('2027-03-14T18:00', inNewYork, 7200), at('2027-03-14T20:00:00Z'));
+  assert.equal(departureFor('2027-11-07T18:00', inNewYork, 7200), at('2027-11-07T21:00:00Z'));
 });
