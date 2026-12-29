@@ -1,13 +1,18 @@
 import { parseDirectionsLink, MissingStartError } from './link.js';
 import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
-import { getForecasts, FORECAST_DAYS } from './weather.js';
+import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
+import { leaveTable, departureFor } from './leave.js';
 import { getAlerts, alertsAt } from './alerts.js';
-import { worstOf, nameRisk, advise } from './advice.js';
+import { worstOf, nameRisk, nameHazards, nameDetails, advise } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
+import { STAYS, USUAL_STAY, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
+import { loadStates, stateLines, rulesChanged } from './states.js';
+import { markZones, nameZone } from './zones.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
+import { listTrips, saveTrip, updateTrip, removeTrip, snapshotOf } from './saved.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE } from './markers.js';
 import { roadRows } from './road.js';
@@ -17,8 +22,8 @@ import { drawIcon, weatherIcon } from './icons.js';
 const $ = (id) => document.getElementById(id);
 const RISK = ['Fine', 'Take care', 'Hazardous'];
 const KEY = { fine: RISK[0], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahead', night: 'Dark' };
-const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km` };
-const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi` };
+const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km`, view: (m) => (m < 1000 ? `${Math.round(m / 100) * 100 || 50} m` : `${(m / 1000).toFixed(1)} km`), snow: (cm) => `${Math.round(cm)} cm` };
+const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi`, view: (m) => `${Math.max(0.1, m / 1609).toFixed(1)} mi`, snow: (cm) => `${(cm / 2.54).toFixed(1)} in` };
 
 let map;
 let layer;
@@ -45,24 +50,32 @@ $('trip').addEventListener('submit', (event) => {
   // on it, or while it is on show, unless it starts from where the viewer is.
   // Otherwise asking again looks everything up again.
   const isPlanned = lastFound?.link === $('link').value
-    && (lastFound.departure !== $('departure').value || lastFound.route.waffles?.some((place) => place.chosen)
+    && (lastFound.departure !== $('departure').value || [...lastFound.stops, ...lastFound.route.waffles ?? []].some(({ chosen, stay }) => chosen || stay)
       || (trip && trip.stops[0].name !== 'Your location'));
   // The page now shows more than the shared link it was opened with.
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
 });
 $('leave-later').addEventListener('click', () => {
-  setDeparture(trip.better.departure);
-  check(trip);
+  pick(trip.better.departure, trip.isByArrival);
+  // The button may be gone now.
+  $('places').focus({ preventScroll: true });
+});
+$('arrival').addEventListener('submit', (event) => {
+  event.preventDefault();
+  arriveBy();
 });
 
 $('use-position').addEventListener('click', usePosition);
 $('share').addEventListener('click', share);
+$('show-worst').addEventListener('click', showWorst);
+$('save').addEventListener('click', toggleSaved);
 $('open-map').addEventListener('click', () => {
   resizeMap(true);
   $('map-size').focus();
 });
 $('change').addEventListener('click', () => {
+  showSaved();
   document.body.classList.remove('has-trip');
   $('trip').focus();
 });
@@ -118,31 +131,133 @@ function setDeparture(seconds) {
 // Shows the trip in the page's own address, if it holds a shared one.
 function openShared() {
   const shared = readShareLink(location.hash);
-  if (!shared) return;
+  if (shared) open(shared);
+}
+
+function open(shared, saved) {
   $('link').value = shared.link;
   showLink();
   if (shared.units) $('units').value = shared.units;
   setDeparture(shared.leave ?? Date.now() / 1000);
   $('show-waffles').checked = shared.waffles;
   opened = { ...shared, departure: $('departure').value };
-  check(null, shared.from, shared);
+  check(null, shared.from, shared, saved);
 }
-openShared();
 window.addEventListener('hashchange', openShared);
 
-async function share() {
-  const { link, stops: [start], route, forecasts } = trip;
-  const waffles = $('show-waffles').checked;
-  const url = makeShareLink(location.href, {
+// Storage is not there at all in some private windows.
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+
+// The link and its start are what makes it the same trip.
+const idOf = ({ link, stops: [start] }) => [link, ...(start.name === 'Your location' ? [start.lat, start.lon] : [])].join(' ');
+const isSaved = (shown) => listTrips(storage).some(({ id }) => id === idOf(shown));
+
+function entryOf(shown) {
+  return {
+    id: idOf(shown),
+    name: shown.stops.map((stop) => stop.name).join(' to '),
+    hash: new URL(linkTo(shown)).hash,
+    when: formatTime(shown.forecasts[0]),
+    checked: Date.now() / 1000,
+    snapshot: snapshotOf(shown),
+  };
+}
+
+function toggleSaved() {
+  try {
+    if (isSaved(trip)) {
+      removeTrip(storage, idOf(trip));
+      noteShare('Removed from this device.');
+    } else {
+      saveTrip(storage, entryOf(trip));
+      noteShare('Saved on this device. It opens from the first page, also without a signal.');
+    }
+  } catch {
+    noteShare('This browser does not let the app save trips.');
+  }
+  showSaveButton();
+}
+
+function showSaveButton() {
+  const isOn = isSaved(trip);
+  $('save').setAttribute('aria-pressed', isOn);
+  $('save-label').textContent = isOn ? 'Saved' : 'Save';
+}
+
+// What changed since is kept too. Nothing is said if there is no more room.
+function keepSaved(shown) {
+  if (shown.isOffline || !isSaved(shown)) return;
+  try {
+    updateTrip(storage, entryOf(shown));
+  } catch {
+    // The older copy stays.
+  }
+}
+
+function showSaved() {
+  const trips = listTrips(storage);
+  $('saved').hidden = trips.length === 0;
+  $('saved-list').replaceChildren(...trips.map((entry) => {
+    const item = add(null, 'li');
+    const button = add(item, 'button', 'open');
+    button.type = 'button';
+    add(button, 'strong', '', entry.name);
+    add(button, 'span', '', `Leave ${entry.when}`);
+    button.addEventListener('click', () => open(readShareLink(entry.hash), entry));
+    const remove = add(item, 'button', 'remove', 'Remove');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Remove ${entry.name}`);
+    remove.addEventListener('click', () => {
+      removeTrip(storage, entry.id);
+      showSaved();
+      ($('saved-list').querySelector('.remove') ?? $('link')).focus();
+    });
+    return item;
+  }));
+}
+
+// Shows a saved trip as it was, when there is no way to get a new forecast.
+function showOffline({ snapshot, checked }) {
+  const { stops, route, pauses } = snapshot;
+  // The road shows what the places and pauses hold, so they must be the same ones.
+  const own = [...stops, ...route.waffles];
+  const same = ({ name, address, lat, lon }) => own.find((place) => place.name === name && place.address === address && place.lat === lat && place.lon === lon);
+  for (const pause of pauses) pause.place = same(pause.place);
+  trip = { ...snapshot, routes: [route], road: withPauses(route.points, pauses), better: null, hoursCompared: 0, isOffline: true };
+  $('show-waffles').checked = route.waffles.length > 0;
+  $('status').classList.remove('error');
+  $('status').textContent = `No new forecast could be loaded. This one is from ${new Date(checked * 1000).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`;
+  $('result').hidden = false;
+  document.body.classList.add('has-trip');
+  show(trip);
+  $('places').focus();
+}
+
+// A link that opens the trip just as it is shown.
+function linkTo({ link, stops, route, forecasts }) {
+  const [start] = stops;
+  return makeShareLink(location.href, {
     link,
     leave: forecasts[0].arrival,
     units: $('units').value,
     length: route.distance,
     from: start.name === 'Your location' ? start : undefined,
-    waffles,
+    stays: stops.slice(1, -1).map(({ stay = 0 }) => stay),
+    waffles: $('show-waffles').checked,
     // Before the list has loaded, the stops are still those of the shared link.
     picks: route.waffles?.filter((place) => place.chosen) ?? route.picks,
   });
+}
+
+async function share() {
+  const { stops: [start] } = trip;
+  const url = linkTo(trip);
   const warning = 'Anyone who has it can see the places in your trip.';
   // Phones have a share menu worth using. Elsewhere, copying is quicker.
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -176,10 +291,106 @@ async function copy(text) {
   }
 }
 
+function pick(departure, isByArrival) {
+  // The page now shows more than the shared link it was opened with.
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  return leaveAt(departure, { isByArrival });
+}
+
+// Shows the trip for another departure, from the forecast that is already here.
+// False if the forecast does not reach that far.
+function leaveAt(departure, { isByArrival = false, isUnderWay = false } = {}) {
+  const { samples, places, forecasts: before } = trip;
+  const forecasts = forecastsAt(samples, places, departure);
+  if (!forecasts) return false;
+  forecasts.forEach((point, i) => { point.town = before[i].town; });
+  Object.assign(trip, { forecasts, isByArrival, isUnderWay }, compareTimes(samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000 }));
+  if (isUnderWay) trip.better = null;
+  setDeparture(departure);
+  lastFound.departure = $('departure').value;
+  show(trip);
+  const shown = trip;
+  addTowns(shown, () => trip === shown && shown.forecasts === forecasts);
+  return true;
+}
+
+// Counts the time at the stops again. False if the forecast is too short for it.
+function countStops() {
+  const { departure, isByArrival, isUnderWay } = { ...trip, departure: trip.forecasts[0].arrival };
+  const before = { ...trip };
+  Object.assign(trip, timeTrip(trip));
+  const arrival = isByArrival ? leavingFor(trip.samples.at(-1).time) : null;
+  const isLate = arrival !== null && arrival < Date.now() / 1000 - 60;
+  if (!leaveAt(arrival === null || isLate ? departure : arrival, { isByArrival: isByArrival && !isLate, isUnderWay })) {
+    Object.assign(trip, before);
+    return false;
+  }
+  $('arrival-status').textContent = '';
+  if (isLate) noteShare('With that stop, you would arrive later than you asked for.');
+  return true;
+}
+
+// The trip with its stops worked in: where the driver is at what time.
+function timeTrip({ stops, route }) {
+  const pauses = pausesOf(stops, route, $('show-waffles').checked ? route.waffles ?? [] : []);
+  return { pauses, road: withPauses(route.points, pauses), samples: samplePoints(route.points, route.duration).map((sample) => shift(sample, pauses)) };
+}
+
+function leavingFor(duration) {
+  return Math.floor(departureFor($('arrive-by').value, trip.forecasts.at(-1).offset, duration) / 60) * 60;
+}
+
+function arriveBy() {
+  const last = trip.forecasts.at(-1);
+  const departure = leavingFor(last.time);
+  const now = Math.floor(Date.now() / 60000) * 60;
+  if (departure < now) $('arrival-status').textContent = `That is too soon. Leaving now gets you there at about ${formatTime({ arrival: now + last.time, offset: last.offset })}.`;
+  else if (!pick(departure, true)) $('arrival-status').textContent = 'There is no forecast that far ahead. Pick an earlier arrival.';
+  else $('arrival-status').textContent = `Leave ${formatTime(trip.forecasts[0])} to arrive by then, without traffic.`;
+}
+
+// How rough the drive is for other times to leave, one row for each day.
+function showLeaveTable(shown) {
+  const { samples, places, forecasts } = shown;
+  const [{ arrival: chosen, offset }] = forecasts;
+  const rate = (departure) => {
+    const then = forecastsAt(samples, places, departure);
+    return then && Math.max(worstOf(then).level, alertsFor(shown, then)[0]?.level ?? 0);
+  };
+  const days = leaveTable({ now: Date.now() / 1000, offset, rate });
+  const used = document.activeElement?.dataset.leave;
+  $('leave-choice').hidden = days.length === 0;
+  if (days.length === 0) return;
+  const head = add(null, 'tr');
+  add(head, 'td');
+  for (const { departure } of days[0].times) add(head, 'th', '', formatHour({ arrival: departure, offset })).scope = 'col';
+  const rows = days.map(({ start, times }) => {
+    const row = add(null, 'tr');
+    add(row, 'th', '', formatDay({ arrival: start, offset })).scope = 'row';
+    for (const { departure, level } of times) {
+      const cell = add(row, 'td');
+      if (level === null) continue;
+      const button = add(cell, 'button', '', ['✓', '!', '!!'][level]);
+      button.type = 'button';
+      button.dataset.level = level;
+      button.dataset.leave = departure;
+      button.setAttribute('aria-label', `Leave ${formatTime({ arrival: departure, offset })}: ${RISK[level]}`);
+      button.setAttribute('aria-pressed', departure === chosen);
+      button.addEventListener('click', () => {
+        $('arrival-status').textContent = '';
+        pick(departure);
+      });
+    }
+    return row;
+  });
+  $('leave-table').replaceChildren(head, ...rows);
+  if (used) $('leave-table').querySelector(`[data-leave="${used}"]`)?.focus({ preventScroll: true });
+}
+
 // Checks the link in the form, or a route that was already found. `position` is
 // the viewer's own, for a link that starts from “Your location”. `shared` is
-// what a shared link says about the trip.
-async function check(found, position, shared) {
+// what a shared link says about the trip, and `saved` the copy on this device.
+async function check(found, position, shared, saved) {
   const id = ++request;
   waffleRequest += 1;
   const say = (text, isError = false) => {
@@ -208,21 +419,29 @@ async function check(found, position, shared) {
       if (isUpdate) $('progress').textContent = 'Getting the forecast…';
       else say('Getting the forecast…');
     }
-    const samples = samplePoints(route.points, route.duration);
-    const [{ forecasts, better, hoursCompared }, official] = await Promise.all([getForecasts(samples, departure), getAlerts(route.points, samples)]);
+    const timed = timeTrip({ stops, route });
+    // Alerts keep to the driving times, since the stops can change.
+    const [{ forecasts, places, better, hoursCompared }, official] = await Promise.all([getForecasts(timed.samples, departure), getAlerts(route.points, samplePoints(route.points, route.duration))]);
     if (id !== request) return;
-    say([isOld ? 'The shared trip started more than a day ago, so this shows leaving now.' : '', explainRoute(mode, route)].join(' ').trim());
-    trip = { link, stops, routes, route, mode, avoid, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
+    say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', explainRoute(mode, route)].join(' ').trim());
+    trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
+    $('arrival-status').textContent = '';
     $('result').hidden = false;
     $('result').inert = false;
     const wasFormOpen = isFormOpen();
     document.body.classList.add('has-trip');
     show(trip);
     keepFocus(used, isUpdate, wasFormOpen);
-    addTowns(trip, () => id === request);
+    const shown = trip;
+    addTowns(shown, () => id === request).then(() => trip === shown && keepSaved(shown));
+    addStates(trip);
     addWaffles(trip);
   } catch (error) {
     if (id === request) hideResult();
+    if (id === request && saved) {
+      showOffline(saved);
+      return;
+    }
     if (error instanceof MissingStartError) {
       say(error.message);
       $('use-position').hidden = false;
@@ -285,6 +504,7 @@ async function findRoutes(say, position, shared) {
   const isCloser = (a, b) => Math.abs(a.distance - shared.length) < Math.abs(b.distance - shared.length);
   const route = shared?.length ? routes.reduce((best, option) => (isCloser(option, best) ? option : best)) : routes[0];
   route.picks = shared?.picks;
+  stops.slice(1, -1).forEach((stop, i) => { stop.stay = shared?.stays[i]; });
   return { link, stops, routes, route, mode, avoid };
 }
 
@@ -300,12 +520,39 @@ function explainRoute(mode, { unavoided }) {
 function addTowns(shown, isShown) {
   const { forecasts } = shown;
   const worst = worstOf(forecasts);
-  nameTowns(forecasts, (point, town) => {
+  return nameTowns(forecasts, (point, town) => {
     point.town = town;
     const units = chosenUnits();
     placeLines.get(point).textContent = placeName(point);
     if (point === worst) showVerdict(shown, units);
   }, isShown);
+}
+
+// Adds the state lines once their outlines are here. Without them, the drive is
+// still worth showing.
+async function addStates(shown) {
+  const { route } = shown;
+  const isInAmerica = route.points.some(({ lat, lon }) => lat > 18 && lat < 72 && lon < -66);
+  if (route.lines || !isInAmerica) return;
+  const states = await loadStates().catch(() => null);
+  if (!states) return;
+  route.lines = stateLines(route.points, states);
+  if (route.lines.length && trip === shown) show(shown);
+}
+
+// The state lines and the clock changes, with the stops worked in. A clock that
+// changes at a state line is told there.
+function linesOf({ route, pauses, forecasts }) {
+  const lines = (route.lines ?? []).map((line) => shift(line, pauses));
+  const zones = markZones(forecasts, lines);
+  return {
+    lines: lines.map((line) => ({ ...line, zone: zones.find(({ isExact, time }) => isExact && time === line.time) })),
+    zones: zones.filter(({ isExact }) => !isExact),
+  };
+}
+
+function nameClock({ change, isExact }) {
+  return `clock goes ${change < 0 ? 'back' : 'forward'} ${formatDuration(Math.abs(change))}${isExact ? '' : ' around here'}`;
 }
 
 // An official alert speaks first when it is graver than the forecast.
@@ -318,25 +565,37 @@ function showVerdict(shown, units) {
   else if (level > worst.level) $('verdict').textContent = `${RISK[level]}: ${alert.event} ${start.time === 0 ? 'where you start' : `from about ${formatTime(localTime(start, shown.forecasts))}, ${units.distance(start.distance)} in`}.`;
   else $('verdict').textContent = `${RISK[level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
   $('verdict-sign').dataset.level = level;
+  $('show-worst').hidden = level === 0;
 }
 
 // The alerts met on the trip, for this or a later departure.
-function alertsFor({ official }, forecasts) {
-  return alertsAt(official.alerts, forecasts[0].arrival, forecasts.at(-1).time / (forecasts.length - 1));
+function alertsFor({ official, pauses }, forecasts) {
+  const alerts = official.alerts.map(({ stretches, ...alert }) => ({ ...alert, stretches: stretches.flatMap((stretch) => shiftStretch(stretch, pauses)) }));
+  return alertsAt(alerts, forecasts[0].arrival, forecasts.at(-1).drive / (forecasts.length - 1));
 }
 
-// When the driver passes a point, in the time of the nearest forecast.
+// When the driver passes a point, by the clock there.
 function localTime({ time }, forecasts) {
-  const { offset } = forecasts.reduce((a, b) => (Math.abs(b.time - time) < Math.abs(a.time - time) ? b : a));
+  const { offset } = forecasts.findLast(({ since = 0 }) => since <= time) ?? forecasts[0];
   return { arrival: forecasts[0].arrival + time, offset };
 }
 
-function showAlerts({ official: { missing, outside }, forecasts }, alerts) {
+// Goes to the row of what the verdict names.
+function showWorst() {
+  const worst = worstOf(trip.forecasts);
+  const [alert] = alertsFor(trip, trip.forecasts);
+  const row = alert?.level > worst.level ? $('road').querySelector('.alert') : placeLines.get(worst).closest('li');
+  row.tabIndex = -1;
+  row.focus({ preventScroll: true });
+  row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
+
+function showAlerts({ official: { missing, outside }, forecasts, isOffline }, alerts) {
   const isAbroad = outside === forecasts.length;
   const notes = [];
   if (alerts.length) notes.push(`On the road, look for the official ${alerts.length === 1 ? 'alert' : 'alerts'}: ${alerts.map(({ event }) => event).join(', ')}.`);
   if (isAbroad) notes.push('Official alerts cover the United States only.');
-  else if (missing) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
+  else if (missing || (isOffline && !alerts.length)) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
   else if (!alerts.length) notes.push('No official alerts are out for the times you pass. New ones can come at any time.');
   if (outside && !isAbroad) notes.push('Alerts cover only the part in the United States.');
   $('alerts-status').textContent = notes.join(' ');
@@ -381,6 +640,7 @@ function chosenUnits() {
 // Lists the Waffle Houses if the option is on. They are kept with the route, so
 // the chosen stops survive a new departure time.
 async function addWaffles(shown) {
+  if (shown.isOffline) return;
   const id = ++waffleRequest;
   const { route, avoid } = shown;
   const isShown = () => id === waffleRequest;
@@ -399,15 +659,35 @@ async function addWaffles(shown) {
     }
     if (!isShown()) return;
   }
-  showWaffles(shown);
+  // Chosen ones are stops, so they come and go with their time.
+  if (!countChanged(shown)) showWaffles(shown);
   if (!$('show-waffles').checked) return;
   // Null means it was tried and cannot be measured.
   const unknown = route.waffles.filter((place) => place.detour === undefined);
   await measureDetours(route.points, unknown, avoid, (place, seconds) => {
     place.detour = seconds;
+    if (place.chosen && countChanged(shown)) return;
     detourLines.get(place).textContent = nameDetour(place);
     showPlan(shown);
   }, isShown);
+}
+
+// Counts the stops again if they take a different time than what is shown.
+function countChanged(shown) {
+  const { pauses } = timeTrip(shown);
+  const list = (all) => all.map(({ time, seconds }) => `${time} ${seconds}`).join();
+  return list(pauses) !== list(shown.pauses) && countStops();
+}
+
+// Changes the time at a stop, unless the forecast is too short for it.
+function changeStop(place, change) {
+  const before = Object.fromEntries(Object.keys(change).map((name) => [name, place[name]]));
+  Object.assign(place, change);
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  if (countStops()) return;
+  Object.assign(place, before);
+  show(trip);
+  noteShare('There is no forecast that far ahead, so this stop stays as it was.');
 }
 
 // Draws the road again, with or without the Waffle Houses.
@@ -426,9 +706,16 @@ function showWaffles(shown) {
 }
 
 function drawRoad(shown, waffles, units) {
-  const { route, forecasts } = shown;
+  const { stops, route, road, pauses, forecasts } = shown;
   const alerts = alertsFor(shown, forecasts);
-  const rows = roadRows({ forecasts, light: lightAlong(route.points, forecasts), alerts, waffles });
+  const rows = roadRows({
+    forecasts,
+    light: lightAlong(road, forecasts),
+    alerts,
+    ...linesOf(shown),
+    waffles: waffles.map((place) => ({ ...shift(place, pauses), place })),
+    stops: stops.slice(1, -1).map((place, i) => ({ ...shift(route.via[i], pauses), place })),
+  });
   placeLines = new Map();
   detourLines = new Map();
   let day;
@@ -503,7 +790,10 @@ function fillRow(what, row, forecasts, units, shown) {
     const { forecast } = row;
     addWeather(what, forecast, units);
     placeLines.set(forecast, add(what, 'p', 'place', placeName(forecast)));
-    add(what, 'p', 'detail', `${forecast.rainChance ?? 0}% rain or snow, wind ${units.speed(forecast.wind)}, gusts ${units.speed(forecast.gusts)}`);
+    const hazards = nameHazards(forecast, units).join(', ');
+    if (hazards) add(what, 'p', 'hazards', hazards.charAt(0).toUpperCase() + hazards.slice(1));
+    const details = nameDetails(forecast, units);
+    if (details) add(what, 'p', 'detail', details.charAt(0).toUpperCase() + details.slice(1));
   } else if (row.kind === 'turn') {
     add(what, 'strong', 'label', row.name);
   } else if (row.kind === 'dark') {
@@ -513,14 +803,28 @@ function fillRow(what, row, forecasts, units, shown) {
     add(what, 'p', 'detail', `In your eyes until ${until(row.to)}`);
   } else if (row.kind === 'alert') {
     what.append(alertItem(row.alert, forecasts, units));
+  } else if (row.kind === 'state') {
+    add(what, 'strong', 'label', `Into ${row.line.to}`);
+    const { from, to, zone } = row.line;
+    const rules = [...(zone ? [`${nameZone(zone, 'longGeneric') || 'New time zone'}: ${nameClock(zone)}`] : []), ...rulesChanged(from, to, units)];
+    if (rules.length) {
+      const list = add(what, 'ul', 'rules');
+      for (const rule of rules) add(list, 'li', '', rule);
+    }
+  } else if (row.kind === 'zone') {
+    add(what, 'strong', 'label', nameZone(row.zone, 'longGeneric') || 'New time zone');
+    add(what, 'p', 'detail', `The ${nameClock(row.zone)}`);
+  } else if (row.kind === 'stop') {
+    add(what, 'strong', 'label', `Stop: ${row.stop.place.name}`);
+    what.append(stayField(row.stop, 0, forecasts));
   } else if (row.kind === 'waffle') {
-    what.append(waffleRow(row.waffle, shown));
+    what.append(...waffleRow(row.waffle, forecasts));
   } else {
     const group = add(what, 'details', 'group');
-    group.open = row.waffles.some((place) => place.chosen);
+    group.open = row.waffles.some(({ place }) => place.chosen);
     const summary = add(group, 'summary', '', `${row.waffles.length} Waffle Houses until ${units.distance(row.to.distance).replace(' ', '\u00a0')}`);
     summary.dataset.key = `group ${row.waffles[0].address}`;
-    for (const place of row.waffles) group.append(waffleRow(place, shown, `${units.distance(place.distance)}, ${formatClock(localTime(place, forecasts))}. `));
+    for (const place of row.waffles) group.append(...waffleRow(place, forecasts, `${units.distance(place.distance)}, ${formatClock(localTime(place, forecasts))}. `));
   }
 }
 
@@ -555,7 +859,8 @@ function keepScroll(change) {
   if (before !== undefined && after !== undefined) window.scrollBy({ top: after - before, behavior: 'instant' });
 }
 
-function waffleRow(place, shown, prefix = '') {
+function waffleRow(stop, forecasts, prefix = '') {
+  const { place } = stop;
   const label = document.createElement('label');
   const text = add(label, 'span');
   add(text, 'strong', '', `Waffle House, ${place.city}`);
@@ -565,13 +870,24 @@ function waffleRow(place, shown, prefix = '') {
   box.type = 'checkbox';
   box.dataset.key = `stop ${place.address}, ${place.city}`;
   box.checked = Boolean(place.chosen);
-  box.addEventListener('change', () => {
-    place.chosen = box.checked;
-    showPlan(shown);
-    updateMarkers();
-  });
+  box.addEventListener('change', () => changeStop(place, { chosen: box.checked }));
   label.append(box);
-  return label;
+  return place.chosen ? [label, stayField(stop, USUAL_STAY, forecasts)] : [label];
+}
+
+// Sets the time spent at a stop, and says when the drive goes on.
+function stayField({ distance, place }, usual, forecasts) {
+  const line = add(null, 'div', 'stay');
+  const label = add(line, 'label', '', 'Time here');
+  const select = add(label, 'select');
+  select.dataset.key = `stay ${place.address ?? place.name} ${Math.round(distance)}`;
+  const stay = place.stay ?? usual;
+  for (const minutes of new Set([...STAYS, stay].sort((a, b) => a - b))) add(select, 'option', '', minutes ? formatDuration(minutes * 60) : 'Not counted').value = minutes;
+  select.value = stay;
+  select.addEventListener('change', () => changeStop(place, { stay: Number(select.value) }));
+  const pause = trip.pauses.find((other) => other.place === place);
+  if (pause) add(line, 'span', '', `Go on at ${formatClock(localTime({ time: pause.ends }, forecasts))}`);
+  return line;
 }
 
 // The usual 24 hours are said once, above the list.
@@ -605,13 +921,18 @@ function showPlan({ stops, route, avoid }) {
 }
 
 function show(shown) {
-  const { stops, routes, route, forecasts, better, hoursCompared, isUnderWay } = shown;
+  const { stops, routes, route, forecasts, road, pauses, better, hoursCompared, isUnderWay, isByArrival, isOffline } = shown;
   const units = chosenUnits();
+  const { lines } = linesOf(shown);
+  const [start, end] = [forecasts[0], forecasts.at(-1)];
+  // Which clock, if there are two.
+  const zoneOf = (point) => (start.offset === end.offset ? '' : `\u00a0${nameZone(point, 'short')}`);
+  $('rules-note').hidden = lines.length === 0;
   $('share-status').textContent = '';
   $('places').textContent = stops.map((stop) => stop.name).join(' to ');
-  $('leave').textContent = `Leave ${formatTime(forecasts[0])}`;
-  $('arrive').textContent = `Arrive ${formatTime(forecasts.at(-1))}`;
-  $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}`;
+  $('leave').textContent = `Leave ${formatTime(start)}${zoneOf(start)}`;
+  $('arrive').textContent = `Arrive ${formatTime(end)}${zoneOf(end)}`;
+  $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}${pauses.length ? `, and ${formatDuration(pauses.reduce((total, { seconds }) => total + seconds, 0))} for stops` : ''}`;
   $('routes').hidden = routes.length < 2;
   $('routes-title').textContent = `${route.name ? `Via ${route.name}` : 'This route'}, or ${routes.length === 2 ? 'another route' : `${routes.length - 1} other routes`}`;
   $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
@@ -620,13 +941,22 @@ function show(shown) {
   const alerts = alertsFor(shown, forecasts);
   showAlerts(shown, alerts);
   const covered = { now: alerts.length > 0, later: Boolean(better) && alertsFor(shown, better.forecasts).length > 0 };
-  $('advice').textContent = isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units, covered);
+  $('advice').textContent = isOffline ? '' : isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units, covered, isByArrival);
   $('leave-later').hidden = !better;
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
-  const light = lightAlong(route.points, forecasts);
+  // What was asked for stays, though the drive can end a minute before it.
+  if (!isByArrival) $('arrive-by').value = toField(forecasts.at(-1));
+  $('times-to-leave').hidden = isOffline;
+  $('waffle-option').hidden = isOffline;
+  if (!isOffline) showLeaveTable(shown);
+  const light = lightAlong(road, forecasts);
   $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;
-  draw(route.points, forecasts, light);
+  draw(road, forecasts, light, route);
   showWaffles(shown);
+  // Changing a stop takes the forecast of other hours.
+  if (isOffline) $('road').querySelectorAll('select, input').forEach((control) => { control.disabled = true; });
+  showSaveButton();
+  keepSaved(shown);
 }
 
 function routeButton(option, chosen, units) {
@@ -640,7 +970,10 @@ function routeButton(option, chosen, units) {
   return button;
 }
 
-function draw(points, forecasts, light) {
+function draw(points, forecasts, light, route) {
+  // The library may not have loaded. The road says it all without the map.
+  $('open-map').hidden = !window.L;
+  if (!window.L) return;
   if (!map) {
     map = L.map('map', { scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -673,8 +1006,10 @@ function draw(points, forecasts, light) {
   showKey(lineKey(forecasts, light), colors);
   const bounds = layer.getBounds();
   for (const point of forecasts) bounds.extend([point.lat, point.lon]);
-  fitted = { bounds };
-  fitMap();
+  // The same route keeps the view that the viewer chose.
+  const isKept = fitted?.route === route && !isRouteFitted();
+  fitted = { ...fitted, bounds, route };
+  if (!isKept) fitMap();
 }
 
 function fitMap() {
@@ -744,6 +1079,7 @@ function resizeMap(isFull) {
 }
 
 function drawMarkers(forecasts, waffles, units) {
+  if (!map) return;
   markerLayer.clearLayers();
   const weather = forecasts.map((point) => {
     const name = `${formatTime(point)}: ${point.label}, ${units.temperature(point.temperature)}`;
@@ -808,10 +1144,18 @@ const formatTime = ({ arrival, offset }) => join(new Date((arrival + offset) * 1
 const formatDay = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
 const formatClock = ({ arrival, offset }) => join(new Date((arrival + offset) * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
 
+const formatHour = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toLocaleTimeString(undefined, { hour: 'numeric', timeZone: 'UTC' });
+// For a field that holds the clock time at that place.
+const toField = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toISOString().slice(0, 16);
+
 function formatDuration(seconds) {
   const minutes = Math.round(seconds / 60);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 }
 
 // Last, once everything it is written with is there.
 drawExample();
+showSaved();
+openShared();
+navigator.serviceWorker?.register('sw.js').catch(() => {});

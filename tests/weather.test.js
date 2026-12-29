@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getForecasts, describe, riskLevel } from '../site/js/weather.js';
+import { getForecasts, forecastsAt, compareTimes, describe, riskLevel } from '../site/js/weather.js';
 
 const hour = 3600;
 const place = (codes) => ({
@@ -103,10 +103,49 @@ test('looks no further than 12 hours, or the end of the forecast', async () => {
   assert.equal((await forecast(Array(20).fill(61))).hoursCompared, 12);
 });
 
+test('looks at earlier departures, but not before now', async () => {
+  const places = [place([0, 0, 0, 61, 95, 95, 95]), place([0, 0, 0, 61, 95, 95, 95])];
+  const look = (notBefore) => compareTimes(trip, places, 5 * hour, { isEarlier: true, notBefore });
+  const { better, hoursCompared } = look(0);
+  assert.deepEqual([better.hours, better.isEarlier, better.departure, hoursCompared], [4, true, hour, 5]);
+  assert.deepEqual([look(2 * hour).better.hours, look(2 * hour).hoursCompared], [3, 3]);
+  assert.deepEqual(look(5 * hour), { better: null, hoursCompared: 0 });
+});
+
+test('gives the forecast of another departure without asking again', async () => {
+  const { places } = await getForecasts(trip, 0, async () => ({ ok: true, json: async () => [place([0, 0, 61, 95]), place([0, 0, 61, 95])] }));
+  assert.deepEqual(forecastsAt(trip, places, 2 * hour).map(({ label }) => label), ['Light rain', 'Thunderstorm']);
+  assert.equal(forecastsAt(trip, places, 3 * hour), null);
+});
+
 test('rates conditions by how much they matter to a driver', () => {
   const level = (code, gusts = 0) => riskLevel({ code, gusts });
   assert.deepEqual([0, 3, 45, 61, 65, 67, 75, 86, 95].map((code) => level(code)), [0, 0, 1, 1, 2, 2, 2, 2, 2]);
   assert.deepEqual([level(0, 60), level(0, 80)], [1, 2]);
+});
+
+test('counts visibility, new snow and wind from the side', () => {
+  const level = (more) => riskLevel({ code: 0, gusts: 0, ...more });
+  assert.deepEqual([5000, 1500, 399].map((visibility) => level({ visibility })), [0, 1, 2]);
+  assert.deepEqual([0.9, 1, 5].map((newSnow) => level({ newSnow })), [0, 1, 2]);
+  assert.deepEqual([49, 50].map((sideGusts) => level({ sideGusts })), [0, 1]);
+});
+
+test('reads the wind by the way the road runs, and snow from the hours before', async () => {
+  const answer = place(Array(20).fill(0));
+  Object.assign(answer.hourly, {
+    temperature_2m: Array(20).fill(-2), wind_gusts_10m: Array(20).fill(55), wind_direction_10m: Array(20).fill(270),
+    // The first hours are too long ago.
+    visibility: Array(20).fill(300), snowfall: [9, 9, 9, 9, 9, 9, 0, 0, 0, 0, 0, 0, 0, 1, 1.5, 0, 0, 0, 9, 9],
+  });
+  const at = (heading, departure = 17 * hour) => forecastsAt([{ time: 0, heading }], [answer], departure)[0];
+  assert.equal(Math.round(at(0).sideGusts), 55);
+  assert.equal(Math.round(at(90).sideGusts), 0);
+  assert.deepEqual([at(0).newSnow, at(0).visibility, at(0).level], [2.5, 300, 2]);
+  answer.hourly.temperature_2m.fill(4);
+  assert.equal(at(0).newSnow, 0);
+  const { sideGusts, visibility, newSnow, level } = forecastsAt([{ time: 0, heading: 0 }], [place([0])], 0)[0];
+  assert.deepEqual([sideGusts, visibility, newSnow, level], [0, Infinity, 0, 0]);
 });
 
 test('has words for unknown codes', () => {

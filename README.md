@@ -10,13 +10,16 @@ time you would reach each part of it: <https://kaiesalmahmud.github.io/test-rep-
 The drive is a road from start to finish, under the sky you would have there.
 Along it, in the order you meet them:
 
-- the forecast about every half hour, with a warning sign where the weather is rough
+- the forecast about every half hour, with a warning sign where
+  the weather is rough, you cannot see far, new snow may lie, or wind hits the side
 - official alerts, in the United States only
 - sunrise, sunset, dark stretches, and stretches with a low sun straight ahead
+- state lines, with the driving rules that change there, and time zone changes
 - Waffle Houses close to the road, if you switch them on, with the detour to each
 
 Above the road it says how rough the drive gets, and offers a better time to
-leave in the next 12 hours if there is one.
+leave in the next 12 hours if there is one. A table compares leaving every three
+hours over the next week.
 
 ## What you can do
 
@@ -27,7 +30,11 @@ leave in the next 12 hours if there is one.
   or highways are followed where possible.
 - Tick Waffle Houses to stop at, and open the trip with them in Google Maps. Tap
   one on the map to copy its address.
+- Say when you need to arrive, and get the time to leave.
+- Set how long you stay at each stop. Everything after it moves along.
 - Share the trip as a link. Anyone who has the link can see the places in it.
+- Save a trip on your device. It opens with one tap, also without a signal, with its
+  last forecast. On a phone, add the app to the Home Screen from the browser's menu.
 - Press Change for another link, start time or units.
 
 ## Colors of the route on the map

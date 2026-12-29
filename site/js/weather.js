@@ -1,15 +1,18 @@
 // Gets the forecast for each point at the time the driver reaches it, and looks
 // for a better time to leave.
 
+import { offsetAt } from './zones.js';
+
 const HOUR = 3600;
 const MAX_WAIT_HOURS = 12;
+const SNOW_HOURS = 12; // How long new snow is likely to matter.
 export const FORECAST_DAYS = 14;
 
 export async function getForecasts(samples, departure, fetchFn = fetch) {
   const query = new URLSearchParams({
     latitude: samples.map((sample) => sample.lat.toFixed(4)).join(),
     longitude: samples.map((sample) => sample.lon.toFixed(4)).join(),
-    hourly: 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,is_day',
+    hourly: 'temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,snowfall,is_day',
     timeformat: 'unixtime',
     timezone: 'auto',
     // Everything there is, since days are counted in each place's own time.
@@ -21,30 +24,30 @@ export async function getForecasts(samples, departure, fetchFn = fetch) {
   const places = [await response.json()].flat();
   const forecasts = forecastsAt(samples, places, departure);
   if (!forecasts) throw new Error('There is no forecast that far ahead. Pick an earlier departure.');
-  return { forecasts, ...compareLater(samples, places, departure, forecasts) };
+  return { forecasts, places, ...compareTimes(samples, places, departure) };
 }
 
 // The forecast along the way for one departure, or null where it runs out.
-function forecastsAt(samples, places, departure) {
+export function forecastsAt(samples, places, departure) {
   const forecasts = samples.map((sample, i) => {
     const arrival = departure + sample.time;
-    return { ...sample, arrival, ...pickHour(places[i], arrival) };
+    return { ...sample, arrival, ...pickHour(places[i], arrival, sample.heading) };
   });
   return forecasts.every((point) => point.known) ? forecasts : null;
 }
 
-// Finds the earliest later departure with the least risk. `better` is null if
-// none beats now, and `hoursCompared` is how far ahead the forecast allowed.
-function compareLater(samples, places, departure, forecasts) {
-  let best = { risk: totalRisk(forecasts) };
+// Finds the closest later departure with the least risk, or an earlier one that
+// is not before `notBefore`. `better` is null if none beats the given one, and
+// `hoursCompared` is how far the forecast or the clock allowed.
+export function compareTimes(samples, places, departure, { isEarlier = false, notBefore = -Infinity } = {}) {
+  let best = { risk: totalRisk(forecastsAt(samples, places, departure)) };
   let hoursCompared = 0;
   for (let hours = 1; hours <= MAX_WAIT_HOURS; hours++) {
-    const later = forecastsAt(samples, places, departure + hours * HOUR);
-    if (!later) break;
+    const other = departure + (isEarlier ? -hours : hours) * HOUR;
+    const forecasts = other < notBefore ? null : forecastsAt(samples, places, other);
+    if (!forecasts) break;
     hoursCompared = hours;
-    if (totalRisk(later) < best.risk) {
-      best = { hours, departure: departure + hours * HOUR, forecasts: later, risk: totalRisk(later) };
-    }
+    if (totalRisk(forecasts) < best.risk) best = { hours, isEarlier, departure: other, forecasts, risk: totalRisk(forecasts) };
   }
   return { better: best.hours ? best : null, hoursCompared };
 }
@@ -54,19 +57,24 @@ function totalRisk(forecasts) {
   return forecasts.reduce((total, { level }) => total + [0, 1, 1000][level], 0);
 }
 
-function pickHour({ hourly, utc_offset_seconds: offset }, arrival) {
+function pickHour({ hourly, timezone: zone, utc_offset_seconds: usual }, arrival, heading) {
   let best = 0;
   hourly.time.forEach((time, i) => {
     if (Math.abs(time - arrival) < Math.abs(hourly.time[best] - arrival)) best = i;
   });
   const weather = {
-    offset,
+    zone,
+    offset: offsetAt(zone, arrival, usual),
     known: hourly.weather_code[best] !== null && Math.abs(hourly.time[best] - arrival) <= HOUR / 2,
     code: hourly.weather_code[best],
     temperature: hourly.temperature_2m[best],
     rainChance: hourly.precipitation_probability[best],
     wind: hourly.wind_speed_10m[best],
     gusts: hourly.wind_gusts_10m[best],
+    // The part of the gusts that hits the side of the car.
+    sideGusts: Math.abs(hourly.wind_gusts_10m[best] * Math.sin(((hourly.wind_direction_10m?.[best] - heading) * Math.PI) / 180)) || 0,
+    visibility: hourly.visibility?.[best] ?? Infinity, // Metres.
+    newSnow: hourly.temperature_2m[best] <= 1 ? (hourly.snowfall ?? []).slice(Math.max(0, best - SNOW_HOURS + 1), best + 1).reduce((total, cm) => total + cm, 0) : 0,
   };
   return { ...weather, ...describe(weather.code, hourly.is_day[best] !== 0), level: riskLevel(weather) };
 }
@@ -86,9 +94,15 @@ export function describe(code, isDay = true) {
   return { icon: !isDay && [0, 1, 2].includes(code) ? '🌙' : icon, label };
 }
 
-// 0 is fine, 1 needs care, 2 is hazardous. Gusts are in km/h.
-export function riskLevel({ code, gusts }) {
-  if ([48, 56, 57, 65, 66, 67, 82].includes(code) || (code >= 71 && code <= 77) || code >= 85 || gusts >= 80) return 2;
-  if (code >= 45 || gusts >= 60) return 1;
+// From here on, each needs care.
+export const SIDE = 50;
+export const POOR_VIEW = 1600;
+export const SNOWY = 1;
+
+// 0 is fine, 1 needs care, 2 is hazardous. Gusts are in km/h, visibility in metres
+// and new snow in cm. The Weather Service calls fog dense under a quarter mile.
+export function riskLevel({ code, gusts, sideGusts = 0, visibility = Infinity, newSnow = 0 }) {
+  if ([48, 56, 57, 65, 66, 67, 82].includes(code) || (code >= 71 && code <= 77) || code >= 85 || gusts >= 80 || visibility < 400 || newSnow >= 5) return 2;
+  if (code >= 45 || gusts >= 60 || sideGusts >= SIDE || visibility < POOR_VIEW || newSnow >= SNOWY) return 1;
   return 0;
 }

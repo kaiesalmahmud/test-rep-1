@@ -12,6 +12,10 @@
 - **Quality bar:** correct times and places first, then clear messages when
   something cannot be done, then speed.
 
+Saved trips stay in the browser (`site/js/saved.js`). `site/sw.js` keeps the app's
+own files for use without a connection, and lists every script, which a test checks.
+It must never keep map pictures, which OpenStreetMap does not allow.
+
 ## Services
 
 All are free, need no key, and answer calls from a web page.
@@ -32,6 +36,11 @@ with `node tools/update-waffle-houses.mjs`.
 Towns of about 1,000 people or more are files in `site/data/towns/`, one for each
 square of 10 degrees, from [GeoNames](https://www.geonames.org/export/) under CC BY 4.0.
 The page must credit it. `tools/update-towns.mjs` says how to refresh them.
+
+State outlines are `site/data/states.json`, from the US Census Bureau by way of
+us-atlas. `tools/update-states.mjs` says how to make the file. The driving rules
+are in `site/js/states.js` with their sources. Check them again every few months,
+since laws change, and update the month there and on the page.
 
 Google does not let a web page follow a short `maps.app.goo.gl` link. The
 Cloudflare Worker in `worker/` does that one step and keeps nothing. The free plan

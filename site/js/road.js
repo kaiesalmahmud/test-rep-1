@@ -1,9 +1,10 @@
 // Puts everything met on a drive in order, on a road under a changing sky.
 
 import { sunAt } from './sun.js';
+import { SNOWY } from './weather.js';
 
 const MOST_WAFFLES = 3; // In a row, before they fold into one line.
-const ORDER = ['weather', 'turn', 'alert', 'dark', 'glare', 'waffle']; // For things at the same moment.
+const ORDER = ['weather', 'stop', 'state', 'zone', 'turn', 'alert', 'dark', 'glare', 'waffle']; // For things at the same moment.
 
 // Text is dark on every day color and white on every night one, so each keeps
 // enough contrast.
@@ -13,11 +14,14 @@ const NIGHT = [[-12, '#10142f'], [-6, '#232757'], [0, '#45407a']];
 
 // The rows from start to finish. Each has the time and distance of the moment,
 // `isDay`, the colors of the `sky` at its top and bottom, and the road's `surface`.
-export function roadRows({ forecasts, light, alerts, waffles }) {
+export function roadRows({ forecasts, light, alerts, waffles, stops = [], lines = [], zones = [] }) {
   const [first, last] = [forecasts[0], forecasts.at(-1)];
   const on = ({ time, distance, lat, lon }) => ({ time, distance, lat, lon });
   const events = [
     ...forecasts.slice(1, -1).map((forecast) => ({ kind: 'weather', forecast, ...on(forecast) })),
+    ...stops.map((stop) => ({ kind: 'stop', stop, ...on(stop) })),
+    ...lines.map((line) => ({ kind: 'state', line, ...on(line) })),
+    ...zones.map((zone) => ({ kind: 'zone', zone, ...on(zone) })),
     ...light.turns.map(({ name, at }) => ({ kind: 'turn', name, ...on(at) })),
     ...alerts.map((alert) => ({ kind: 'alert', alert, ...on(alert.stretches[0].from) })),
     ...['dark', 'glare'].flatMap((kind) => light[kind].map(({ from, to }) => ({ kind, to, ...on(from) }))),
@@ -32,7 +36,7 @@ export function roadRows({ forecasts, light, alerts, waffles }) {
     // The sun is up in both of these rows, and the horizon is their edge.
     if (row.kind === 'turn') isDay = true;
     const nearest = forecasts.reduce((a, b) => (Math.abs(b.time - row.time) < Math.abs(a.time - row.time) ? b : a));
-    Object.assign(row, { isDay, surface: surfaceFor(current.code), sky: skyAt(sunAt(row, first.arrival + row.time).height, nearest.code, isDay) });
+    Object.assign(row, { isDay, surface: current.newSnow >= SNOWY ? 'white' : surfaceFor(current.code), sky: skyAt(sunAt(row, first.arrival + row.time).height, nearest.code, isDay) });
     if (row.kind === 'turn') isDay = row.name === 'Sunrise';
   }
   rows.forEach((row, i) => {

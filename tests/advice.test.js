@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, advise } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameDetails, advise } from '../site/js/advice.js';
 
 const units = { speed: (k) => `${k} km/h` };
 const point = (level, label = 'Fog', gusts = 10) => ({ level, label, gusts });
@@ -32,6 +32,25 @@ test('says when waiting does not help', () => {
   assert.equal(advise(point(0), null, 12, units), 'The forecast gives no reason to wait.');
   assert.equal(advise(point(1), null, 5, units), 'Waiting up to 5 h would not improve the weather.');
   assert.equal(advise(point(1), null, 0, units), 'There is no forecast yet for leaving later.');
+});
+
+test('names what the weather’s name does not tell', () => {
+  const all = { ...units, view: (m) => `${m} m`, snow: (cm) => `${cm} cm` };
+  assert.equal(nameRisk({ ...point(1, 'Clear'), sideGusts: 52, visibility: 900, newSnow: 3 }, all), 'clear, strong wind from the side, visibility 900 m, about 3 cm of new snow');
+});
+
+test('tells the rain and the wind only where they matter', () => {
+  assert.equal(nameDetails({ rainChance: 10, wind: 20, gusts: 39 }, units), '');
+  assert.equal(nameDetails({ rainChance: null, wind: 20, gusts: null }, units), '');
+  assert.equal(nameDetails({ rainChance: 20, wind: 25, gusts: 40 }, units), '20% chance of rain or snow, wind 25 km/h, gusts 40 km/h');
+});
+
+test('looks at leaving earlier for a trip planned by its arrival', () => {
+  const say = (worst, better, hours) => advise(worst, better, hours, units, {}, true);
+  assert.equal(say(point(1), { ...later(point(0)), isEarlier: true }, 12), 'Leaving 4 h earlier looks better, with no rough weather.');
+  assert.equal(say(point(0), null, 12), 'The forecast gives no reason to leave earlier.');
+  assert.equal(say(point(1), null, 5), 'Leaving up to 5 h earlier would not improve the weather.');
+  assert.equal(say(point(1), null, 0), 'It is too late to leave earlier.');
 });
 
 test('keeps text readable in both themes', async () => {

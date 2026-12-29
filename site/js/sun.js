@@ -1,5 +1,7 @@
 // Works out where a drive is in the dark, and where a low sun is straight ahead.
 
+import { headingFrom } from './route.js';
+
 const STEP = 60; // Seconds between the places looked at.
 const SUNSET = -0.833; // Degrees, when the top of the sun meets the horizon.
 const DARK = -6; // Civil twilight ends, and unlit roads need headlights to be seen.
@@ -35,7 +37,8 @@ export function lightAlong(points, forecasts) {
     const { height, direction } = sunAt(place, forecasts[0].arrival + place.time);
     const { code } = nearest(forecasts, place.time);
     const turn = Math.abs(((direction - headingAt(places, i) + 540) % 360) - 180);
-    return { place, height, seconds: (places[i + 1] ?? place).time - place.time, isDark: height < DARK, isGlaring: height > SUNSET && height < LOW && turn <= AHEAD && code <= 2 };
+    const isMoving = places[i + 1]?.distance !== place.distance;
+    return { place, height, seconds: (places[i + 1] ?? place).time - place.time, isDark: height < DARK, isGlaring: isMoving && height > SUNSET && height < LOW && turn <= AHEAD && code <= 2 };
   });
   const turns = looks.slice(1).flatMap(({ place, height }, i) => {
     const wasUp = looks[i].height > SUNSET;
@@ -70,7 +73,7 @@ function everyMinute(points) {
 // The way the road goes over the next minute, or the last one at the end.
 function headingAt(places, i) {
   const [from, to] = i < places.length - 1 ? [places[i], places[i + 1]] : [places[i - 1] ?? places[i], places[i]];
-  return Math.atan2(sin(to.lon - from.lon) * cos(to.lat), cos(from.lat) * sin(to.lat) - sin(from.lat) * cos(to.lat) * cos(to.lon - from.lon)) / rad;
+  return headingFrom(from, to);
 }
 
 // Runs of places that pass the test, joined across gaps of up to `gap` seconds.

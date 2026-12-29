@@ -55,7 +55,7 @@ button { border: 0; background: var(--action); color: var(--on-action); font-wei
 .icon { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 [hidden] { display: none !important; }
-#status:empty, #progress:empty, #paste-status:empty { display: none; }
+#status:empty, #arrival-status:empty, #progress:empty, #paste-status:empty { display: none; }
 .error { color: var(--hazard); }
 :where(#result) :is(p, h2) { margin: 0; }
 summary { min-height: 2.75rem; padding-block: .625rem; cursor: pointer; }
@@ -78,7 +78,7 @@ body:has(#result:not([hidden])) #example { display: none; }
 
 /* A trip on show: the form and the title fold away. */
 .has-trip header { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.has-trip form { display: none; }
+.has-trip #trip { display: none; }
 #result { position: relative; transition: opacity .15s; }
 #result[inert] { opacity: .5; }
 /* Floats while a trip is updated, so the page does not move. */
@@ -100,7 +100,27 @@ body:has(#result:not([hidden])) #example { display: none; }
 #verdict, #advice { grid-column: 2; }
 #advice { padding-top: .25rem; }
 #leave-later { grid-column: 1 / -1; margin-top: .75rem; min-height: 3rem; font-size: 1.0625rem; }
+#show-worst { grid-column: 2; justify-self: start; width: auto; min-height: 2.75rem; padding: 0; font-weight: 600; text-decoration: underline; color: var(--text); background: none; }
+/* Clear of the tools, which stay on top. */
+#road > li { scroll-margin-top: 6rem; }
 #routes summary { font-weight: 700; }
+/* Times to leave, one row for each day. */
+#times-to-leave > summary { font-weight: 700; }
+#arrival { grid-template-columns: minmax(0, 1fr) 5rem; padding: .25rem 0 .5rem; }
+#arrival button { grid-column: auto; }
+#arrive-by { -webkit-appearance: none; appearance: none; min-width: 0; }
+#arrival-status { font-weight: 600; }
+#leave-table { width: 100%; margin-block: .5rem; border-collapse: separate; border-spacing: .125rem; table-layout: fixed; }
+#leave-table th { padding: 0; font-size: .8125rem; line-height: 1.15; font-weight: 600; }
+#leave-table [scope="row"] { text-align: left; }
+#leave-table td { padding: 0; }
+#leave-table button { min-height: 2.5rem; padding: 0; border-radius: .375rem; }
+#times-to-leave [data-level] { font-weight: 800; color: #fff; background: #14693f; }
+#times-to-leave [data-level="1"] { color: #0e1a22; background: #ffc21a; }
+#times-to-leave [data-level="2"] { background: #b3231a; }
+#leave-table [aria-pressed="true"] { box-shadow: inset 0 0 0 .1875rem var(--card), 0 0 0 .1875rem var(--text); }
+#leave-key span { display: inline-block; min-width: 1.375rem; padding-inline: .25rem; text-align: center; border-radius: .25rem; }
+#leave-key span + span { margin-left: .5rem; }
 #route-list { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: .5rem; }
 #route-list button { width: auto; text-align: left; font-size: .9375rem; font-weight: 400; color: var(--text); background: var(--card); border: 1px solid var(--quiet); }
 #route-list button[aria-pressed="true"] { border-color: var(--fine); box-shadow: inset 0 0 0 2px var(--fine); }
@@ -109,12 +129,23 @@ body:has(#result:not([hidden])) #example { display: none; }
 #paste { flex: none; }
 #use-position { width: auto; margin-inline: 1rem; padding-inline: 1.25rem; }
 #paste { color: var(--text); background: var(--card); border: 1px solid var(--quiet); }
+#saved { max-width: 36rem; padding: .5rem 1rem 0; }
+.has-trip #saved { display: none; }
+#saved-title { margin: 0 0 .25rem; font-size: 1rem; }
+#saved-list { margin: 0; padding: 0; list-style: none; }
+#saved-list li { display: flex; gap: .5rem; margin-bottom: .5rem; }
+#saved-list button { min-height: 3.25rem; color: var(--text); background: var(--card); border: 1px solid var(--quiet); }
+#saved-list .open { flex: 1; min-width: 0; text-align: left; }
+#saved-list .open strong { display: block; overflow-wrap: anywhere; line-height: 1.25; }
+#saved-list .open span { font-size: .9375rem; font-weight: 400; }
+#saved-list .remove { width: auto; font-weight: 600; }
 /* Holds what its buttons answer too, since the page may be scrolled far down. */
 #bar { position: sticky; top: .25rem; z-index: 2; background: var(--card); border-radius: .75rem; box-shadow: 0 .125rem .5rem rgb(14 26 34 / .25); }
 #bar p { padding: .25rem .75rem .625rem; }
 #tools { display: flex; gap: .25rem; padding: .25rem; }
-#tools > * { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; min-width: 0; min-height: 3.5rem; padding: .375rem .125rem; font-size: .875rem; font-weight: 600; white-space: nowrap; color: var(--text); background: none; border-radius: .5rem; cursor: pointer; }
-#tools #waffle-option { flex-grow: 1.5; position: relative; }
+#tools > * { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; min-width: max-content; min-height: 3.5rem; padding: .375rem .125rem; font-size: .875rem; font-weight: 600; white-space: nowrap; color: var(--text); background: none; border-radius: .5rem; cursor: pointer; }
+#tools #waffle-option { position: relative; }
+#save[aria-pressed="true"] .icon { fill: currentColor; }
 #waffle-option:has(:checked) { background: var(--service); color: #fff; }
 #waffle-option:has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
 #show-waffles { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
@@ -148,6 +179,9 @@ body:has(#map.full) { overflow: hidden; }
 .road > [data-tone="night"] { --text: #fff; color: #fff; }
 .road > .weather:first-child { padding-top: .75rem; }
 .road > .end { padding-bottom: 1rem; }
+/* A line across the road where the state changes. */
+.road > .state { border-top: 2px dashed currentColor; }
+.rules { margin: .125rem 0 0; padding-left: 1.125rem; font-size: .9375rem; line-height: 1.4; }
 /* The horizon, where day meets night. */
 .road > .turn[data-tone="day"]:has(+ [data-tone="night"]) { border-bottom: 3px solid #ffe9a8; }
 .road > [data-tone="night"] + .turn { border-top: 3px solid #ffe9a8; }
@@ -183,6 +217,7 @@ body:has(#map.full) { overflow: hidden; }
 .weather-line { display: flex; align-items: center; gap: .5rem; }
 .weather-line .label { flex: 1; min-width: 0; }
 .temperature { font-size: 1.1875rem; font-variant-numeric: tabular-nums; }
+.hazards { font-weight: 600; font-size: .9375rem; }
 .place { min-height: 1.45em; font-weight: 600; font-size: .9375rem; }
 .detail { font-size: .9375rem; line-height: 1.4; }
 .dark .what, .alert .what, .waffle .what { padding-block: .5rem; }
@@ -192,6 +227,8 @@ body:has(#map.full) { overflow: hidden; }
 .what label > span { flex: 1; min-width: 0; }
 .what label strong, .what label .detail { display: block; }
 .what input { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; accent-color: #0b4ea2; }
+.stay { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; font-size: .9375rem; }
+.stay select { width: auto; margin: 0; color: #0e1a22; background: #fff; }
 .group summary { font-weight: 700; }
 .group label + label { margin-top: .5rem; }
 .alert-box { color: #0e1a22; background: #fff; border: 2px solid #8f5300; border-radius: .375rem; }
@@ -208,6 +245,7 @@ body:has(#map.full) { overflow: hidden; }
 #notes { padding: 1.25rem 1rem .5rem; }
 #notes p { max-width: 45rem; margin-bottom: .5rem; }
 
+@media (max-width: 22rem) { #tools { gap: 0; } #tools > * { font-size: .75rem; } }
 @media (max-width: 22rem) { .road > li { grid-template-columns: 4.25rem 2.25rem minmax(0, 1fr); } }
 @media (min-width: 40rem) {
   #start { padding-inline: 1rem; }

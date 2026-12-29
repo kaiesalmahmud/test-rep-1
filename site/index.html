@@ -6,6 +6,9 @@
   <title>Weathermile</title>
   <meta name="description" content="Paste a Google Maps directions link and see the weather along the drive.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌦️</text></svg>">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0b5d3b">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
   <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -40,6 +43,10 @@
       <p id="status" role="status"></p>
       <p id="progress" role="status"></p>
       <button id="use-position" type="button" hidden>Use my current position</button>
+      <section id="saved" aria-labelledby="saved-title" hidden>
+        <h2 id="saved-title">Saved on this device</h2>
+        <ul id="saved-list"></ul>
+      </section>
     </div>
     <section id="example" aria-labelledby="example-title">
       <h2 id="example-title">An example drive</h2>
@@ -56,10 +63,26 @@
           <span id="verdict-sign" class="mark level" aria-hidden="true"></span>
           <p id="verdict"></p>
           <p id="advice"></p>
+          <button id="show-worst" type="button" hidden>Show it on the road</button>
           <button id="leave-later" type="button" hidden></button>
         </div>
         <p id="alerts-status"></p>
-        <p id="caution">Forecasts can be wrong, and can miss weather between the points shown. Check road conditions before you leave, and do not use this while driving.</p>
+        <p id="caution">Forecasts can be wrong, or miss weather between the points shown. Check road conditions before you leave. Do not use this while driving.</p>
+        <details id="times-to-leave">
+          <summary>Other times to leave, or when to arrive</summary>
+          <form id="arrival">
+            <label>Arrive by, in local time there
+              <input id="arrive-by" type="datetime-local" required>
+            </label>
+            <button>Set</button>
+          </form>
+          <p id="arrival-status" role="status"></p>
+          <div id="leave-choice">
+            <p class="note" id="leave-note">Or pick a time to leave. Each mark is the roughest weather or alert on that drive.</p>
+            <table id="leave-table" aria-describedby="leave-note"></table>
+            <p class="note" id="leave-key"><span data-level="0">✓</span> Fine <span data-level="1">!</span> Take care <span data-level="2">!!</span> Hazardous</p>
+          </div>
+        </details>
         <details id="routes" hidden>
           <summary id="routes-title"></summary>
           <p class="note">Choose the one that matches Google Maps.</p>
@@ -69,6 +92,7 @@
           <div id="tools">
             <button id="open-map" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/></svg>Map</button>
             <label id="waffle-option"><input id="show-waffles" type="checkbox"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v18M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M16.5 21v-7M16.5 14c-2 0-2.5-2-2.5-5s1-6 2.5-6z"/></svg>Waffle Houses</label>
+            <button id="save" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17L12 16l-5.5 4.5z"/></svg><span id="save-label">Save</span></button>
             <button id="share" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-3.5L16 7M6 11H4.5v9.5h15V11H18"/></svg>Share</button>
             <button id="change" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Change</button>
           </div>
@@ -84,7 +108,8 @@
         <p id="waffle-plan" hidden><span id="waffle-total"></span> <a id="waffle-link" target="_blank" rel="noopener">Open in Google Maps</a></p>
         <div id="notes">
           <p id="light"></p>
-          <p>The road turns white where the forecast has snow or ice. Times are local to each place and leave out stops and traffic. The road taken can differ from the one Google picked.</p>
+          <p id="rules-note" hidden>At a state line, only the rules that change are shown, as of December 2026. Signs and state law come first. From the <a href="https://www.ghsa.org/state-laws-issues/distracted-driving">Governors Highway Safety Association</a> (phones), the <a href="https://www.iihs.org/research-areas/speed/speed-limit-laws">Insurance Institute for Highway Safety</a> (speeds), and state laws (headlights).</p>
+          <p>The road turns white where the forecast has snow or ice, or where new snow may still lie. Times are local to each place. They leave out traffic, and count only the stops you give a time. The road taken can differ from the one Google picked.</p>
         </div>
       </div>
     </section>
@@ -93,7 +118,7 @@
     <p><a href="privacy.html">Privacy: where your trip is sent</a></p>
     <details>
       <summary>Our sources</summary>
-      <p>Routes come from <a href="https://valhalla.openstreetmap.de/">Valhalla</a> or <a href="https://project-osrm.org/">OSRM</a>, places without a position from <a href="https://photon.komoot.io/">Photon</a>, weather from <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), and official alerts from the <a href="https://www.weather.gov/">US National Weather Service</a>. Waffle House locations come from <a href="https://www.alltheplaces.xyz/">All the Places</a>, and Valhalla works out the detours. Town names come from a list by <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), shortened and cut up for this site. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. The letters are Overpass, the free version of the ones on American road signs.</p>
+      <p>Routes come from <a href="https://valhalla.openstreetmap.de/">Valhalla</a> or <a href="https://project-osrm.org/">OSRM</a>, places without a position from <a href="https://photon.komoot.io/">Photon</a>, weather from <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), and official alerts from the <a href="https://www.weather.gov/">US National Weather Service</a>. Waffle House locations come from <a href="https://www.alltheplaces.xyz/">All the Places</a>, and Valhalla works out the detours. Town names come from a list by <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), shortened and cut up for this site. State lines come from the US Census Bureau. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. The letters are Overpass, the free version of the ones on American road signs.</p>
       <p>Weathermile is not affiliated with Google or Waffle House.</p>
     </details>
   </footer>

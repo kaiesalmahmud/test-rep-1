@@ -1,10 +1,12 @@
 // Writes the trip on the page into a link, and reads it back. Everything sits
 // after the “#”, which browsers keep to themselves, so the host never sees it.
 
-export function makeShareLink(page, { link, leave, units, length, from, waffles, picks = [] }) {
+export function makeShareLink(page, { link, leave, units, length, from, stays = [], waffles, picks = [] }) {
   const parts = new URLSearchParams({ link: link.match(/https?:\/\/\S+/)?.[0] ?? link.trim(), leave, length: Math.round(length) });
   if (from) parts.set('from', writePlace(from));
-  if (waffles) parts.set('waffles', picks.map(writePlace).join('_'));
+  // Minutes at each stop of the link.
+  if (stays.some((stay) => stay > 0)) parts.set('stays', stays.join('_'));
+  if (waffles) parts.set('waffles', picks.map(writePick).join('_'));
   parts.set('units', units);
   return `${page.split('#')[0]}#${parts}`;
 }
@@ -22,8 +24,9 @@ export function readShareLink(hash) {
     length: number('length'),
     units: ['imperial', 'metric'].find((units) => units === parts.get('units')),
     from: readPlace(parts.get('from') ?? '') ?? undefined,
+    stays: parts.get('stays')?.split('_').map(readStay) ?? [],
     waffles: parts.has('waffles'),
-    picks: (parts.get('waffles') ?? '').split('_').map(readPlace).filter(Boolean),
+    picks: (parts.get('waffles') ?? '').split('_').map(readPick).filter(Boolean),
   };
 }
 
@@ -41,6 +44,22 @@ export function chooseDeparture(typed, shared, now) {
 
 function writePlace({ lat, lon }) {
   return `${Number(lat.toFixed(5))},${Number(lon.toFixed(5))}`;
+}
+
+// A place to stop at, with the minutes spent there unless they are the usual.
+function writePick({ stay, ...place }) {
+  return writePlace(place) + (stay === undefined ? '' : `,${stay}`);
+}
+
+function readPick(text) {
+  const [, position, , minutes] = text.match(/^([^,]*,[^,]*)(,(.*))?$/) ?? [];
+  const place = position && readPlace(position);
+  const stay = readStay(minutes);
+  return place && { ...place, ...(stay === undefined ? {} : { stay }) };
+}
+
+function readStay(text = '') {
+  return /^\d{1,3}$/.test(text) && Number(text) <= 720 ? Number(text) : undefined;
 }
 
 function readPlace(text) {

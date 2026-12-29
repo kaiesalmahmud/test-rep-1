@@ -81,7 +81,7 @@ test('offers each route with its roads, tolls and times', async () => {
   assert.deepEqual(question.locations, ends);
   assert.deepEqual(question.costing_options, { auto: { use_tolls: 0 } });
   assert.equal(question.alternates, 2);
-  assert.deepEqual(routes.map(({ points, ...route }) => route), [
+  assert.deepEqual(routes.map(({ points, via, ...route }) => route), [
     { name: 'I-16 and I-95', distance: 193000, duration: 400, tolls: false, unavoided: [] },
     { name: 'US 84', distance: 200000, duration: 500, tolls: true, unavoided: ['tolls'] },
   ]);
@@ -93,6 +93,7 @@ test('joins the parts of a trip with stops on the way', async () => {
   const routes = await getRoutes([...ends, { lat: 31, lon: -88 }], [], answer(tripOf([eastward, second], { length: 304, time: 600 })));
   assert.equal(routes.length, 1);
   assert.deepEqual(routes[0].points.map(({ lat, lon, time }) => [lat, lon, Math.round(time)]), [[30, -90, 0], [30, -89, 100], [30, -88, 400], [31, -88, 600]]);
+  assert.deepEqual(routes[0].via, [routes[0].points[2]]);
 });
 
 test('asks to avoid highways, and says when a route still uses them', async () => {
@@ -104,6 +105,13 @@ test('asks to avoid highways, and says when a route still uses them', async () =
   assert.deepEqual((await getRoutes(ends, ['highways', 'tolls'], fetchFn))[0].unavoided, ['highways']);
   assert.deepEqual(asked.costing_options, { auto: { use_highways: 0, use_tolls: 0 } });
   assert.deepEqual((await getRoutes(ends, [], fetchFn))[0].unavoided, []);
+});
+
+test('finds the stops on the way with the other service too', async () => {
+  const legs = [{ duration: 100, annotation: { duration: [100] } }, { duration: 300, annotation: { duration: [300] } }];
+  const osrm = { code: 'Ok', routes: [{ distance: 2000, duration: 400, geometry: { coordinates: line }, legs }] };
+  const { via, points } = await getRoute(ends, async () => ({ json: async () => osrm }));
+  assert.deepEqual(via, [points[1]]);
 });
 
 test('falls back to the other service, and says what was not avoided', async () => {

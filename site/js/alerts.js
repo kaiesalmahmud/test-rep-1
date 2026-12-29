@@ -94,7 +94,7 @@ function join(stretches, gap) {
   for (const { from, to, isSample } of [...stretches].sort((a, b) => a.from.time - b.from.time)) {
     const last = joined.at(-1);
     // Samples are not spaced exactly evenly.
-    if (last && from.time - last.to.time <= (isSample && last.isSample ? gap * 1.5 : SAME)) {
+    if (last && driven(from) - driven(last.to) <= (isSample && last.isSample ? gap * 1.5 : SAME)) {
       if (to.time > last.to.time) Object.assign(last, { to, isSample });
     } else {
       joined.push({ from, to, isSample });
@@ -103,17 +103,20 @@ function join(stretches, gap) {
   return joined;
 }
 
+// Seconds of driving, without the breaks that may be in `time`.
+const driven = ({ time, drive = time }) => drive;
+
 function pointAt(time, from, to) {
   return { ...pointBetween((time - from.time) / (to.time - from.time || 1), from, to), time };
 }
 
 function pointBetween(part, from, to) {
   const mix = (name) => from[name] + (to[name] - from[name]) * part;
-  return { lat: mix('lat'), lon: mix('lon'), time: mix('time'), distance: mix('distance') };
+  return { lat: mix('lat'), lon: mix('lon'), time: mix('time'), distance: mix('distance'), ...(from.drive === undefined ? {} : { drive: mix('drive') }) };
 }
 
 // Straight roads have few points, so adds some between those far apart.
-function fillIn(points) {
+export function fillIn(points) {
   return points.flatMap((to, i) => {
     if (i === 0) return [to];
     const from = points[i - 1];
@@ -143,7 +146,7 @@ function stretchesInside(points, geometry) {
 }
 
 // Counts how often a line due east from the point crosses the edge.
-function isWithin({ lat, lon }, ring) {
+export function isWithin({ lat, lon }, ring) {
   let inside = false;
   for (let i = 1; i < ring.length; i++) {
     const [[lon1, lat1], [lon2, lat2]] = [ring[i - 1], ring[i]];

@@ -108,7 +108,8 @@ async function askDetours(points, batch, avoid, fetchFn) {
 // Ticks the places that were chosen before, wherever the list now has them.
 export function choosePlaces(places, picks) {
   for (const place of places) {
-    if (picks.some((pick) => metresFrom(pick, place) < 50)) place.chosen = true;
+    const pick = picks.find((other) => metresFrom(other, place) < 50);
+    if (pick) Object.assign(place, { chosen: true, stay: pick.stay });
   }
 }
 

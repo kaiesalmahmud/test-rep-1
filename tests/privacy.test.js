@@ -5,11 +5,12 @@ import { readdir, readFile } from 'node:fs/promises';
 const site = new URL('../site/', import.meta.url);
 const read = (path) => readFile(new URL(path, site), 'utf8');
 // Only linked to, or named in a comment or an example.
-const NOT_CONTACTED = ['www.google.com', 'developers.google.com', 'maps.app.goo.gl', 'www.openstreetmap.org'];
+const NOT_CONTACTED = ['www.google.com', 'developers.google.com', 'maps.app.goo.gl', 'www.openstreetmap.org', 'www.ghsa.org', 'www.iihs.org'];
 
 test('the privacy page names every service that the app contacts', async () => {
   const privacy = await read('privacy.html');
   const code = await Promise.all((await readdir(new URL('js/', site))).map((file) => read(`js/${file}`)));
+  code.push(await read('sw.js'));
   const loaded = [...(await read('index.html')).matchAll(/<(?:script|link)[^>]*"(https:[^"]+)"/g)].map(([, address]) => address);
   const hosts = new Set([...code, ...loaded].flatMap((text) => [...text.matchAll(/https:\/\/([\w-]+(?:\.[\w-]+)+)/g)].map(([, host]) => host)));
   assert.ok(hosts.size > NOT_CONTACTED.length, 'the services are found');
