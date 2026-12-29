@@ -1,9 +1,9 @@
-# Milecast
+# Route Weather
 
 Paste a Google Maps directions link and see the weather along the drive, at the
 time you would reach each part of it: <https://kaiesalmahmud.github.io/test-rep-1/>
 
-<img src="docs/milecast.png" alt="A made-up trip on a phone: a green road sign with the trip, a warning about freezing rain, and a road with the weather at each time and mile" width="320">
+<img src="docs/route-weather.png" alt="A made-up trip on a phone: a green road sign with the trip, a warning about freezing rain, and a road with the weather at each time and mile" width="320">
 
 ## What it shows
 
