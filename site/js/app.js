@@ -9,12 +9,13 @@ import { lightAlong } from './sun.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
-import { visibleMarkers, MARKER_SIZE } from './markers.js';
+import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE } from './markers.js';
 import { roadRows } from './road.js';
 import { drawIcon, weatherIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const RISK = ['Fine', 'Take care', 'Hazardous'];
+const KEY = { fine: RISK[0], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahead', night: 'Dark' };
 const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km` };
 const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi` };
 
@@ -569,7 +570,6 @@ function show(shown) {
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
   const light = lightAlong(route.points, forecasts);
   $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;
-  $('light-key').hidden = !light.dark.length && !light.glare.length;
   draw(route.points, forecasts, light);
   showWaffles(shown);
 }
@@ -596,24 +596,26 @@ function draw(points, forecasts, light) {
     markerLayer = L.layerGroup().addTo(map);
     map.on('zoomend', updateMarkers);
     addSizeButton();
+    addKey();
     // The box around it gives way to the text above.
     new ResizeObserver(() => refitMap()).observe($('map'));
   }
   map.invalidateSize();
   layer.clearLayers();
-  const [night, glare, ...colors] = ['--night', '--glare', '--fine', '--care', '--hazard'].map((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+  const colors = Object.fromEntries(Object.keys(KEY).map((name) => [name, getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()]));
   // Drawn first, so they show as an edge around the line of the route.
-  for (const [stretches, color] of [[light.dark, night], [light.glare, glare]]) {
+  for (const [stretches, color] of [[light.dark, colors.night], [light.glare, colors.glare]]) {
     for (const { from, to } of stretches) {
       const between = points.filter(({ time }) => time > from.time && time < to.time);
       L.polyline([from, ...between, to].map(({ lat, lon }) => [lat, lon]), { color, weight: 14, lineCap: 'butt' }).addTo(layer);
     }
   }
-  for (let i = 0; i < forecasts.length - 1; i++) {
+  lineLevels(forecasts).forEach((level, i) => {
     const [from, to] = [forecasts[i], forecasts[i + 1]];
     const line = points.filter((point) => point.time >= from.time && point.time <= to.time).map((point) => [point.lat, point.lon]);
-    L.polyline(line, { color: colors[Math.max(from.level, to.level)], weight: 6 }).addTo(layer);
-  }
+    L.polyline(line, { color: [colors.fine, colors.care, colors.hazard][level], weight: 6 }).addTo(layer);
+  });
+  showKey(lineKey(forecasts, light), colors);
   const bounds = layer.getBounds();
   for (const point of forecasts) bounds.extend([point.lat, point.lon]);
   fitted = { bounds };
@@ -621,7 +623,9 @@ function draw(points, forecasts, light) {
 }
 
 function fitMap() {
-  map.fitBounds(fitted.bounds, { padding: [24, 24], animate: false });
+  // The buttons lie along the top and the key along the bottom, so the route is
+  // fitted between them.
+  map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + 48], animate: false });
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
 }
 
@@ -649,6 +653,28 @@ function addSizeButton() {
   control.addTo(map);
   document.addEventListener('keydown', ({ key }) => key === 'Escape' && resizeMap(false));
   resizeMap(false);
+}
+
+function addKey() {
+  const control = L.control({ position: 'bottomleft' });
+  control.onAdd = () => {
+    const list = document.createElement('ul');
+    list.id = 'map-key';
+    list.setAttribute('aria-label', 'Colors of the route');
+    return list;
+  };
+  control.addTo(map);
+}
+
+// Low sun and darkness are edges, so they are drawn around a piece of the line.
+function showKey(names, colors) {
+  $('map-key').replaceChildren(...names.map((name) => {
+    const item = add(null, 'li', '', KEY[name]);
+    const isEdge = name === 'glare' || name === 'night';
+    item.style.setProperty('--line-color', colors[isEdge ? names[0] : name]);
+    item.style.setProperty('--edge-color', isEdge ? colors[name] : 'transparent');
+    return item;
+  }));
 }
 
 function resizeMap(isFull) {

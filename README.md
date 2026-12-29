@@ -1,6 +1,47 @@
 # Route Weather
 
-Paste a Google Maps directions link and see the weather along the drive.
+Paste a Google Maps directions link and see the weather along the drive, at the
+time you would reach each part of it: <https://kaiesalmahmud.github.io/test-rep-1/>
+
+<img src="docs/route-weather.png" alt="A made-up trip on a phone: a green road sign with the trip, a warning about freezing rain, and a road with the weather at each time and mile" width="320">
+
+## What it shows
+
+The drive is a road from start to finish, under the sky you would have there.
+Along it, in the order you meet them:
+
+- the forecast about every half hour, with a warning sign where the weather is rough
+- official alerts, in the United States only
+- sunrise, sunset, dark stretches, and stretches with a low sun straight ahead
+- Waffle Houses close to the road, if you switch them on, with the detour to each
+
+Above the road it says how rough the drive gets, and offers a better time to
+leave in the next 12 hours if there is one.
+
+## What you can do
+
+- Paste a full or a short link, on a phone or a computer. A link that starts from
+  “Your location” can use your current position.
+- Pick another route if Google Maps shows a different one. Links that avoid tolls
+  or highways are followed where possible.
+- Tick Waffle Houses to stop at, and open the trip with them in Google Maps. Tap
+  one on the map to copy its address.
+- Share the trip as a link. Anyone who has the link can see the places in it.
+- Press Change for another link, start time or units.
+
+## Colors of the route on the map
+
+The map has a key with the ones your trip needs.
+
+| On the line | Meaning |
+| --- | --- |
+| Green | Fine |
+| Brown, or orange in dark mode | Take care, such as rain, fog or strong gusts |
+| Red | Hazardous, such as snow, ice or heavy rain |
+| Yellow edge | The low sun is straight ahead |
+| Dark blue edge | It is dark |
+
+## How it is made
 
 - **What it is and is not:** [docs/PROJECT.md](docs/PROJECT.md)
 - **How Claude Code and Antigravity build it:** [docs/PIPELINE.md](docs/PIPELINE.md)
