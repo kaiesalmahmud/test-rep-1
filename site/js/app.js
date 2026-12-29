@@ -296,12 +296,11 @@ function explainRoute(mode, { unavoided }) {
   return notes.join(' ');
 }
 
-// Fills in town names as they arrive, first for the point the summary is about.
+// Fills in town names once the list around each point has loaded.
 function addTowns(shown, isShown) {
   const { forecasts } = shown;
   const worst = worstOf(forecasts);
-  const order = [worst, ...forecasts.filter((point) => point !== worst)];
-  nameTowns(order, (point, town) => {
+  nameTowns(forecasts, (point, town) => {
     point.town = town;
     const units = chosenUnits();
     placeLines.get(point).textContent = placeName(point);

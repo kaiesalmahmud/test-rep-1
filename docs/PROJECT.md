@@ -22,12 +22,16 @@ All are free, need no key, and answer calls from a web page.
 | [US National Weather Service](https://www.weather.gov/documentation/services-web-api) | Official alerts, in the United States | Reasonable use, one question per forecast point and one for storms |
 | [Valhalla at FOSSGIS](https://valhalla.openstreetmap.de/) | Driving routes, avoiding tolls or highways, and detours to a stop | Fair use, one call a second, trips up to 1,500 km |
 | [OSRM demo server](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) | Driving route when Valhalla cannot | Light use, credit shown |
-| [Photon](https://photon.komoot.io/) | Finding places without coordinates, and naming towns on the way | Fair use |
+| [Photon](https://photon.komoot.io/) | Finding places without coordinates | [Very occasional searches](https://github.com/komoot/photon#demo-server) |
 | [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) | Map picture | Credit shown |
 
 Waffle House locations are a file in `site/data/`, collected by
 [All the Places](https://www.alltheplaces.xyz/) under CC0. Refresh it now and then
 with `node tools/update-waffle-houses.mjs`.
+
+Towns of about 1,000 people or more are files in `site/data/towns/`, one for each
+square of 10 degrees, from [GeoNames](https://www.geonames.org/export/) under CC BY 4.0.
+The page must credit it. `tools/update-towns.mjs` says how to refresh them.
 
 Google does not let a web page follow a short `maps.app.goo.gl` link. The
 Cloudflare Worker in `worker/` does that one step and keeps nothing. The free plan

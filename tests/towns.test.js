@@ -1,89 +1,69 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nameTowns } from '../site/js/towns.js';
+import { readdir, readFile } from 'node:fs/promises';
+import { nameTowns, squareOf } from '../site/js/towns.js';
 
-// Answers are remembered, so every test uses its own places.
-const town = (name, size, lon, lat) => ({ properties: { name, osm_value: size }, geometry: { coordinates: [lon, lat] } });
-const answer = (...features) => ({ ok: true, json: async () => ({ features }) });
+// Squares are remembered, so every test uses its own part of the world.
+const answer = (...towns) => ({ ok: true, status: 200, json: async () => towns });
+const missing = { ok: false, status: 404 };
 const collect = async (points, fetchFn, isWanted) => {
   const names = [];
   await nameTowns(points, (point, name) => names.push([point.lat, name]), isWanted, fetchFn);
   return names;
 };
+const fromDisk = async (path) => {
+  const text = await readFile(new URL(`../site/${path}`, import.meta.url), 'utf8').catch(() => null);
+  return text ? { ok: true, status: 200, json: async () => JSON.parse(text) } : missing;
+};
 
 test('prefers a bigger town when it is close enough', async () => {
-  const near = town('Smallville', 'village', 0.02, 1);
-  const fetchFn = async () => answer(near, town('Bigtown', 'city', 0.08, 1), town('Some District', 'suburb', 0, 1));
-  assert.deepEqual(await collect([{ lat: 1, lon: 0 }], fetchFn), [[1, 'Bigtown']]);
-  assert.deepEqual(await collect([{ lat: 1, lon: 0.001 }], async () => answer(near, town('Faraway', 'city', 0.25, 1))), [[1, 'Smallville']]);
+  const fetchFn = async () => answer([5, 5.02, 'Smallville', 5], [5, 5.04, 'Bigtown', 100], [6, 5.02, 'Hamlet', 5], [6, 5.4, 'Faraway', 100]);
+  assert.deepEqual(await collect([{ lat: 5, lon: 5 }, { lat: 6, lon: 5 }], fetchFn), [[5, 'Bigtown'], [6, 'Hamlet']]);
 });
 
-test('looks up one at a time, and never the same place twice', async () => {
-  let open = 0;
-  let asked = 0;
-  const fetchFn = async () => {
-    open += 1;
-    asked += 1;
-    assert.equal(open, 1);
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    open -= 1;
-    return answer(town('Waco', 'city', 0, 10));
-  };
-  const points = [{ lat: 10, lon: 0 }, { lat: 11, lon: 0 }, { lat: 10, lon: 0 }];
-  assert.deepEqual(await collect(points, fetchFn), [[10, 'Waco'], [11, 'Waco'], [10, 'Waco']]);
-  assert.equal(asked, 2);
+test('names the city rather than the district in it', async () => {
+  const fetchFn = async () => answer([35, 35, 'Old Quarter', 50], [35.03, 35.05, 'The City', 900]);
+  assert.deepEqual(await collect([{ lat: 35, lon: 35 }], fetchFn), [[35, 'The City']]);
 });
 
-test('asks Photon for towns around the point', async () => {
-  let asked;
-  await collect([{ lat: 31.54932, lon: -97.14667 }], async (url) => {
-    asked = new URL(url);
-    return answer();
-  });
-  assert.equal(asked.origin + asked.pathname, 'https://photon.komoot.io/reverse');
-  assert.deepEqual(Object.fromEntries(asked.searchParams), { lat: '31.549', lon: '-97.147', layer: 'city', radius: '50', limit: '10', lang: 'en' });
+test('leaves out towns more than 50 km away', async () => {
+  const fetchFn = async () => answer([15, 15.5, 'Too Far', 9000], [16, 15.4, 'Near Enough', 1]);
+  assert.deepEqual(await collect([{ lat: 15, lon: 15 }, { lat: 16, lon: 15 }], fetchFn), [[16, 'Near Enough']]);
 });
 
-test('waits for the lookup of an earlier trip before starting the next', async () => {
-  let open = 0;
-  let wanted = true;
-  const fetchFn = async () => {
-    open += 1;
-    assert.equal(open, 1);
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    open -= 1;
-    return answer(town('Waco', 'city', 0, 61));
-  };
-  const first = collect([{ lat: 60, lon: 0 }, { lat: 61, lon: 0 }], fetchFn, () => wanted);
-  const second = collect([{ lat: 62, lon: 0 }], fetchFn);
-  await new Promise((resolve) => setTimeout(resolve, 1));
-  wanted = false;
-  assert.deepEqual([await first, await second], [[], [[62, 'Waco']]]);
+test('loads only the squares around the points, and each one once', async () => {
+  const asked = [];
+  const fetchFn = async (path) => { asked.push(path); return answer(); };
+  await collect([{ lat: 25, lon: 25 }, { lat: 26, lon: 26 }, { lat: 25, lon: 29.9 }], fetchFn);
+  await collect([{ lat: 25, lon: 25 }], fetchFn);
+  assert.deepEqual(asked, ['data/towns/20_20.json', 'data/towns/20_30.json']);
 });
 
-test('skips failed lookups and empty areas, and carries on', async () => {
-  const offline = async () => { throw new TypeError('offline'); };
-  const refused = async () => ({ ok: false });
-  const answers = [offline, refused, async () => answer(), refused, offline, async () => answer(town('Waco', 'city', 0, 25))];
-  const points = [20, 21, 22, 23, 24, 25].map((lat) => ({ lat, lon: 0 }));
-  assert.deepEqual(await collect(points, () => answers.shift()()), [[25, 'Waco']]);
+test('finds a town across the edge of a square and across the date line', async () => {
+  const lists = { 'data/towns/40_50.json': answer([45, 50.1, 'Next Door', 5]), 'data/towns/-20_-180.json': answer([-15, -179.9, 'Yesterday', 5]) };
+  const fetchFn = async (path) => lists[path] ?? missing;
+  assert.deepEqual(await collect([{ lat: 45, lon: 49.95 }], fetchFn), [[45, 'Next Door']]);
+  assert.deepEqual(await collect([{ lat: -15, lon: 179.95 }], fetchFn), [[-15, 'Yesterday']]);
 });
 
-test('gives up when the service is down', async () => {
-  let asked = 0;
-  const points = Array.from({ length: 10 }, (_, i) => ({ lat: 30 + i, lon: 0 }));
-  assert.deepEqual(await collect(points, async () => { asked += 1; return { ok: false }; }), []);
-  assert.equal(asked, 3);
+test('tries a square again on the next trip if it did not load', async () => {
+  const point = [{ lat: 55, lon: 55 }];
+  assert.deepEqual(await collect(point, async () => { throw new TypeError('offline'); }), []);
+  assert.deepEqual(await collect(point, async () => ({ ok: false, status: 500 })), []);
+  assert.deepEqual(await collect(point, async () => answer([55, 55, 'Found', 5])), [[55, 'Found']]);
 });
 
-test('stops when the trip is no longer shown', async () => {
-  let wanted = true;
-  let asked = 0;
-  const fetchFn = async () => {
-    asked += 1;
-    wanted = false;
-    return answer(town('Waco', 'city', 0, 50));
-  };
-  assert.deepEqual(await collect([{ lat: 50, lon: 0 }, { lat: 51, lon: 0 }], fetchFn, () => wanted), []);
-  assert.equal(asked, 1);
+test('stays silent when the trip is no longer shown', async () => {
+  assert.deepEqual(await collect([{ lat: 65, lon: 65 }], async () => answer([65, 65, 'Late', 5]), () => false), []);
+});
+
+test('the list has well-known towns around the world, each in its own square', async () => {
+  const points = [[31.549, -97.147], [48.857, 2.352], [-33.87, 151.21], [0, -30]].map(([lat, lon]) => ({ lat, lon }));
+  assert.deepEqual((await collect(points, fromDisk)).map(([, name]) => name).sort(), ['Paris', 'Sydney', 'Waco']);
+  const folder = new URL('../site/data/towns/', import.meta.url);
+  for (const file of await readdir(folder)) {
+    for (const [lat, lon, name, thousands] of JSON.parse(await readFile(new URL(file, folder), 'utf8'))) {
+      assert.ok(`${squareOf(lat, lon)}.json` === file && name && thousands >= 1, `${name} in ${file}`);
+    }
+  }
 });
