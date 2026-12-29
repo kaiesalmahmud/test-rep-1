@@ -1,9 +1,9 @@
-# Route Weather
+# Weathermile
 
 Paste a Google Maps directions link and see the weather along the drive, at the
 time you would reach each part of it: <https://kaiesalmahmud.github.io/test-rep-1/>
 
-<img src="docs/route-weather.png" alt="A made-up trip on a phone: a green road sign with the trip, a warning about freezing rain, and a road with the weather at each time and mile" width="320">
+<img src="docs/weathermile.png" alt="A made-up trip on a phone: a green road sign with the trip, a warning about freezing rain, and a road with the weather at each time and mile" width="320">
 
 ## What it shows
 
@@ -20,8 +20,9 @@ leave in the next 12 hours if there is one.
 
 ## What you can do
 
-- Paste a full or a short link, on a phone or a computer. A link that starts from
-  “Your location” can use your current position.
+- Paste a full or a short link with one button, on a phone or a computer. Until
+  then the page shows an example drive. A link that starts from “Your location”
+  can use your current position.
 - Pick another route if Google Maps shows a different one. Links that avoid tolls
   or highways are followed where possible.
 - Tick Waffle Houses to stop at, and open the trip with them in Google Maps. Tap

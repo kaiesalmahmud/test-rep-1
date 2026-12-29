@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Route Weather</title>
+  <title>Weathermile</title>
   <meta name="description" content="Paste a Google Maps directions link and see the weather along the drive.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌦️</text></svg>">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
@@ -13,32 +13,38 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Route Weather</h1>
-    <p>The forecast for each stretch of the drive, at the time you get there.</p>
-  </header>
   <main>
-    <form id="trip" tabindex="-1">
-      <div class="wide">
-        <label for="link">Google Maps directions link</label>
-        <div id="link-row">
-          <input id="link" type="text" inputmode="url" autocomplete="off" required placeholder="https://maps.app.goo.gl/…" aria-describedby="link-help">
-          <button id="paste" type="button" hidden>Paste</button>
+    <div id="start">
+      <header>
+        <h1>Weathermile</h1>
+        <p>Drive it here first. See the weather at each mile, at the time you would reach it.</p>
+      </header>
+      <form id="trip" tabindex="-1">
+        <div class="wide">
+          <label for="link">Google Maps directions link</label>
+          <div id="link-row">
+            <input id="link" type="text" inputmode="url" autocomplete="off" required placeholder="https://maps.app.goo.gl/…" aria-describedby="link-help">
+            <button id="paste" type="button" hidden>Paste new</button>
+          </div>
+          <p id="paste-status" class="error" role="status"></p>
         </div>
-        <p id="link-help" class="note">In Google Maps, get directions, then use Share to copy the link.</p>
-        <p id="paste-status" class="error" role="status"></p>
-      </div>
-      <label>Leaving
-        <input id="departure" type="datetime-local" required>
-      </label>
-      <label>Units
-        <select id="units"><option value="imperial">°F, miles</option><option value="metric">°C, km</option></select>
-      </label>
-      <button id="check">Show weather</button>
-    </form>
-    <p id="status" role="status"></p>
-    <p id="progress" role="status"></p>
-    <button id="use-position" type="button" hidden>Use my current position</button>
+        <button id="check">Show weather</button>
+        <label>Leaving
+          <input id="departure" type="datetime-local" required>
+        </label>
+        <label>Units
+          <select id="units"><option value="imperial">°F, miles</option><option value="metric">°C, km</option></select>
+        </label>
+        <p id="link-help" class="wide note">Get the link in Google Maps with Share, then Copy.</p>
+      </form>
+      <p id="status" role="status"></p>
+      <p id="progress" role="status"></p>
+      <button id="use-position" type="button" hidden>Use my current position</button>
+    </div>
+    <section id="example" aria-labelledby="example-title">
+      <h2 id="example-title">An example drive</h2>
+      <ol id="example-road" class="road"></ol>
+    </section>
     <section id="result" aria-labelledby="places" hidden>
       <div id="panel">
         <div id="sign">
@@ -73,7 +79,7 @@
       </div>
       <div id="drive">
         <h3 id="road-title">The drive, from start to finish</h3>
-        <ol id="road" aria-labelledby="road-title"></ol>
+        <ol id="road" class="road" aria-labelledby="road-title"></ol>
         <p id="waffle-plan" hidden><span id="waffle-total"></span> <a id="waffle-link" target="_blank" rel="noopener">Open in Google Maps</a></p>
         <div id="notes">
           <p id="light"></p>

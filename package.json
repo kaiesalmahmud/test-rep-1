@@ -1,5 +1,5 @@
 {
-  "name": "route-weather",
+  "name": "weathermile",
   "private": true,
   "type": "module",
   "scripts": { "test": "node --test" }

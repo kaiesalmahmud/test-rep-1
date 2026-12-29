@@ -4,13 +4,14 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, FORECAST_DAYS } from './weather.js';
 import { getAlerts, alertsAt } from './alerts.js';
 import { worstOf, nameRisk, advise } from './advice.js';
-import { readClipboard } from './paste.js';
+import { readClipboard, mainAction } from './paste.js';
 import { lightAlong } from './sun.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE } from './markers.js';
 import { roadRows } from './road.js';
+import { example } from './example.js';
 import { drawIcon, weatherIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,7 +35,10 @@ let request = 0;
 let waffleRequest = 0;
 
 $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
-$('units').addEventListener('change', () => trip && show(trip));
+$('units').addEventListener('change', () => {
+  drawExample();
+  if (trip) show(trip);
+});
 $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
   // The same link keeps its route for a new start time, while stops are chosen
@@ -64,15 +68,35 @@ $('change').addEventListener('click', () => {
 });
 
 // Some browsers let a page read the clipboard, after asking.
-$('paste').hidden = !(navigator.clipboard?.read || navigator.clipboard?.readText);
-$('paste').addEventListener('click', async () => {
+const canPaste = Boolean(navigator.clipboard?.read || navigator.clipboard?.readText);
+$('check').addEventListener('click', (event) => {
+  if (!mainAction($('link').value, canPaste).pastes) return;
+  event.preventDefault();
+  pasteLink();
+});
+$('paste').addEventListener('click', pasteLink);
+$('link').addEventListener('input', showLink);
+
+async function pasteLink() {
   // An empty answer and a refusal both leave pasting by hand.
   const text = await readClipboard(navigator.clipboard).catch(() => '');
-  if (text) $('link').value = text;
-  else $('link').focus();
-  $('paste-status').textContent = text ? '' : 'Nothing was pasted. Touch and hold the link field, or right-click it, then choose Paste.';
-});
-$('link').addEventListener('input', () => { $('paste-status').textContent = ''; });
+  if (text) {
+    $('link').value = text;
+    showLink();
+    $('trip').requestSubmit();
+    return;
+  }
+  $('link').focus();
+  $('paste-status').textContent = 'Nothing was pasted. Touch and hold the link field, or right-click it, then choose Paste.';
+}
+
+// Fits the form to the link in it, or to none.
+function showLink() {
+  $('paste-status').textContent = '';
+  $('check').textContent = mainAction($('link').value, canPaste).label;
+  $('paste').hidden = !canPaste || !$('link').value;
+}
+showLink();
 $('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
 
 // The departure field holds the viewer's own clock time.
@@ -96,6 +120,7 @@ function openShared() {
   const shared = readShareLink(location.hash);
   if (!shared) return;
   $('link').value = shared.link;
+  showLink();
   if (shared.units) $('units').value = shared.units;
   setDeparture(shared.leave ?? Date.now() / 1000);
   $('show-waffles').checked = shared.waffles;
@@ -409,33 +434,67 @@ function drawRoad(shown, waffles, units) {
   detourLines = new Map();
   let day;
   const items = rows.map((row, i) => {
-    const moment = localTime(row, forecasts);
-    const item = add(null, 'li', row.kind);
-    item.dataset.tone = row.isDay ? 'day' : 'night';
-    item.dataset.surface = row.surface;
-    item.style.setProperty('--sky', row.sky);
-    item.style.setProperty('--sky-after', row.skyAfter);
-    const when = add(item, 'div', 'when');
+    const item = roadItem(row, forecasts, units);
     // The day is said once, and again after midnight.
-    if (formatDay(moment) !== day) {
-      day = formatDay(moment);
-      add(when, 'span', 'day', day);
+    const rowDay = formatDay(localTime(row, forecasts));
+    if (rowDay !== day) {
+      day = rowDay;
+      item.querySelector('.when').prepend(add(null, 'span', 'day', day));
     }
-    add(when, 'span', 'time', formatClock(moment));
-    add(when, 'span', 'distance', units.distance(row.distance));
-    const lane = add(item, 'div', 'lane');
-    lane.setAttribute('aria-hidden', 'true');
-    const mark = row.forecast?.level ? 'level' : { glare: 'sun', waffle: 'food', waffles: 'food' }[row.kind];
-    if (mark) {
-      const sign = add(lane, 'span', `mark ${mark}`);
-      if (mark === 'level') sign.dataset.level = row.forecast.level;
-      else sign.innerHTML = drawIcon(mark);
-    }
-    fillRow(add(item, 'div', 'what'), row, forecasts, units, shown);
+    fillRow(item.querySelector('.what'), row, forecasts, units, shown);
     if (i === rows.length - 1) item.classList.add('end');
     return item;
   });
   keepScroll(() => keepOpen(() => $('road').replaceChildren(...items)));
+}
+
+// One row of the road, with nothing said yet about what is there.
+function roadItem(row, forecasts, units) {
+  const item = add(null, 'li', row.kind);
+  item.dataset.tone = row.isDay ? 'day' : 'night';
+  item.dataset.surface = row.surface;
+  item.style.setProperty('--sky', row.sky);
+  item.style.setProperty('--sky-after', row.skyAfter);
+  const when = add(item, 'div', 'when');
+  add(when, 'span', 'time', formatClock(localTime(row, forecasts)));
+  add(when, 'span', 'distance', units.distance(row.distance));
+  const lane = add(item, 'div', 'lane');
+  lane.setAttribute('aria-hidden', 'true');
+  const mark = row.forecast?.level ? 'level' : { glare: 'sun', waffle: 'food', waffles: 'food' }[row.kind];
+  if (mark) {
+    const sign = add(lane, 'span', `mark ${mark}`);
+    if (mark === 'level') sign.dataset.level = row.forecast.level;
+    else sign.innerHTML = drawIcon(mark);
+  }
+  add(item, 'div', 'what');
+  return item;
+}
+
+// The made-up drive, with less to read than a real one.
+function drawExample() {
+  const { forecasts, rows } = example;
+  const units = chosenUnits();
+  const items = rows.map((row) => {
+    const item = roadItem(row, forecasts, units);
+    const what = item.querySelector('.what');
+    if (row.kind === 'weather') {
+      addWeather(what, row.forecast, units);
+      add(what, 'p', 'detail', row.forecast.note);
+    } else if (row.kind === 'waffle') {
+      add(what, 'strong', 'label', 'Waffle House');
+      add(what, 'p', 'detail', nameDetour(row.waffle));
+    } else fillRow(what, row, forecasts, units);
+    return item;
+  });
+  items.at(-1).classList.add('end');
+  $('example-road').replaceChildren(...items);
+}
+
+function addWeather(what, forecast, units) {
+  const line = add(what, 'p', 'weather-line');
+  line.innerHTML = weatherIcon(forecast.icon);
+  add(line, 'strong', 'label', forecast.label);
+  add(line, 'strong', 'temperature', units.temperature(forecast.temperature));
 }
 
 function fillRow(what, row, forecasts, units, shown) {
@@ -443,10 +502,7 @@ function fillRow(what, row, forecasts, units, shown) {
   const last = forecasts.at(-1);
   if (row.kind === 'weather') {
     const { forecast } = row;
-    const line = add(what, 'p', 'weather-line');
-    line.innerHTML = weatherIcon(forecast.icon);
-    add(line, 'strong', 'label', forecast.label);
-    add(line, 'strong', 'temperature', units.temperature(forecast.temperature));
+    addWeather(what, forecast, units);
     placeLines.set(forecast, add(what, 'p', 'place', placeName(forecast)));
     add(what, 'p', 'detail', `${forecast.rainChance ?? 0}% rain or snow, wind ${units.speed(forecast.wind)}, gusts ${units.speed(forecast.gusts)}`);
   } else if (row.kind === 'turn') {
@@ -757,3 +813,6 @@ function formatDuration(seconds) {
   const minutes = Math.round(seconds / 60);
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
+
+// Last, once everything it is written with is there.
+drawExample();
