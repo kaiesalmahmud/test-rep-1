@@ -12,6 +12,7 @@ import { loadStates, stateLines, rulesChanged } from './states.js';
 import { markZones, nameZone } from './zones.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
+import { listTrips, saveTrip, updateTrip, removeTrip, snapshotOf } from './saved.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE } from './markers.js';
 import { roadRows } from './road.js';
@@ -67,11 +68,13 @@ $('arrival').addEventListener('submit', (event) => {
 
 $('use-position').addEventListener('click', usePosition);
 $('share').addEventListener('click', share);
+$('save').addEventListener('click', toggleSaved);
 $('open-map').addEventListener('click', () => {
   resizeMap(true);
   $('map-size').focus();
 });
 $('change').addEventListener('click', () => {
+  showSaved();
   document.body.classList.remove('has-trip');
   $('trip').focus();
 });
@@ -127,32 +130,133 @@ function setDeparture(seconds) {
 // Shows the trip in the page's own address, if it holds a shared one.
 function openShared() {
   const shared = readShareLink(location.hash);
-  if (!shared) return;
+  if (shared) open(shared);
+}
+
+function open(shared, saved) {
   $('link').value = shared.link;
   showLink();
   if (shared.units) $('units').value = shared.units;
   setDeparture(shared.leave ?? Date.now() / 1000);
   $('show-waffles').checked = shared.waffles;
   opened = { ...shared, departure: $('departure').value };
-  check(null, shared.from, shared);
+  check(null, shared.from, shared, saved);
 }
-openShared();
 window.addEventListener('hashchange', openShared);
 
-async function share() {
-  const { link, stops: [start], route, forecasts } = trip;
-  const waffles = $('show-waffles').checked;
-  const url = makeShareLink(location.href, {
+// Storage is not there at all in some private windows.
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+
+// The link and its start are what makes it the same trip.
+const idOf = ({ link, stops: [start] }) => [link, ...(start.name === 'Your location' ? [start.lat, start.lon] : [])].join(' ');
+const isSaved = (shown) => listTrips(storage).some(({ id }) => id === idOf(shown));
+
+function entryOf(shown) {
+  return {
+    id: idOf(shown),
+    name: shown.stops.map((stop) => stop.name).join(' to '),
+    hash: new URL(linkTo(shown)).hash,
+    when: formatTime(shown.forecasts[0]),
+    checked: Date.now() / 1000,
+    snapshot: snapshotOf(shown),
+  };
+}
+
+function toggleSaved() {
+  try {
+    if (isSaved(trip)) {
+      removeTrip(storage, idOf(trip));
+      noteShare('Removed from this device.');
+    } else {
+      saveTrip(storage, entryOf(trip));
+      noteShare('Saved on this device. It opens from the first page, also without a signal.');
+    }
+  } catch {
+    noteShare('This browser does not let the app save trips.');
+  }
+  showSaveButton();
+}
+
+function showSaveButton() {
+  const isOn = isSaved(trip);
+  $('save').setAttribute('aria-pressed', isOn);
+  $('save-label').textContent = isOn ? 'Saved' : 'Save';
+}
+
+// What changed since is kept too. Nothing is said if there is no more room.
+function keepSaved(shown) {
+  if (shown.isOffline || !isSaved(shown)) return;
+  try {
+    updateTrip(storage, entryOf(shown));
+  } catch {
+    // The older copy stays.
+  }
+}
+
+function showSaved() {
+  const trips = listTrips(storage);
+  $('saved').hidden = trips.length === 0;
+  $('saved-list').replaceChildren(...trips.map((entry) => {
+    const item = add(null, 'li');
+    const button = add(item, 'button', 'open');
+    button.type = 'button';
+    add(button, 'strong', '', entry.name);
+    add(button, 'span', '', `Leave ${entry.when}`);
+    button.addEventListener('click', () => open(readShareLink(entry.hash), entry));
+    const remove = add(item, 'button', 'remove', 'Remove');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Remove ${entry.name}`);
+    remove.addEventListener('click', () => {
+      removeTrip(storage, entry.id);
+      showSaved();
+      ($('saved-list').querySelector('.remove') ?? $('link')).focus();
+    });
+    return item;
+  }));
+}
+
+// Shows a saved trip as it was, when there is no way to get a new forecast.
+function showOffline({ snapshot, checked }) {
+  const { stops, route, pauses } = snapshot;
+  // The road shows what the places and pauses hold, so they must be the same ones.
+  const own = [...stops, ...route.waffles];
+  const same = ({ name, address, lat, lon }) => own.find((place) => place.name === name && place.address === address && place.lat === lat && place.lon === lon);
+  for (const pause of pauses) pause.place = same(pause.place);
+  trip = { ...snapshot, routes: [route], road: withPauses(route.points, pauses), better: null, hoursCompared: 0, isOffline: true };
+  $('show-waffles').checked = route.waffles.length > 0;
+  $('status').classList.remove('error');
+  $('status').textContent = `No new forecast could be loaded. This one is from ${new Date(checked * 1000).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`;
+  $('result').hidden = false;
+  document.body.classList.add('has-trip');
+  show(trip);
+  $('places').focus();
+}
+
+// A link that opens the trip just as it is shown.
+function linkTo({ link, stops, route, forecasts }) {
+  const [start] = stops;
+  return makeShareLink(location.href, {
     link,
     leave: forecasts[0].arrival,
     units: $('units').value,
     length: route.distance,
     from: start.name === 'Your location' ? start : undefined,
-    stays: trip.stops.slice(1, -1).map(({ stay = 0 }) => stay),
-    waffles,
+    stays: stops.slice(1, -1).map(({ stay = 0 }) => stay),
+    waffles: $('show-waffles').checked,
     // Before the list has loaded, the stops are still those of the shared link.
     picks: route.waffles?.filter((place) => place.chosen) ?? route.picks,
   });
+}
+
+async function share() {
+  const { stops: [start] } = trip;
+  const url = linkTo(trip);
   const warning = 'Anyone who has it can see the places in your trip.';
   // Phones have a share menu worth using. Elsewhere, copying is quicker.
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -284,8 +388,8 @@ function showLeaveTable(shown) {
 
 // Checks the link in the form, or a route that was already found. `position` is
 // the viewer's own, for a link that starts from “Your location”. `shared` is
-// what a shared link says about the trip.
-async function check(found, position, shared) {
+// what a shared link says about the trip, and `saved` the copy on this device.
+async function check(found, position, shared, saved) {
   const id = ++request;
   waffleRequest += 1;
   const say = (text, isError = false) => {
@@ -318,7 +422,7 @@ async function check(found, position, shared) {
     // Alerts keep to the driving times, since the stops can change.
     const [{ forecasts, places, better, hoursCompared }, official] = await Promise.all([getForecasts(timed.samples, departure), getAlerts(route.points, samplePoints(route.points, route.duration))]);
     if (id !== request) return;
-    say([isOld ? 'The shared trip started more than a day ago, so this shows leaving now.' : '', explainRoute(mode, route)].join(' ').trim());
+    say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', explainRoute(mode, route)].join(' ').trim());
     trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
     $('arrival-status').textContent = '';
     $('result').hidden = false;
@@ -327,11 +431,16 @@ async function check(found, position, shared) {
     document.body.classList.add('has-trip');
     show(trip);
     keepFocus(used, isUpdate, wasFormOpen);
-    addTowns(trip, () => id === request);
+    const shown = trip;
+    addTowns(shown, () => id === request).then(() => trip === shown && keepSaved(shown));
     addStates(trip);
     addWaffles(trip);
   } catch (error) {
     if (id === request) hideResult();
+    if (id === request && saved) {
+      showOffline(saved);
+      return;
+    }
     if (error instanceof MissingStartError) {
       say(error.message);
       $('use-position').hidden = false;
@@ -410,7 +519,7 @@ function explainRoute(mode, { unavoided }) {
 function addTowns(shown, isShown) {
   const { forecasts } = shown;
   const worst = worstOf(forecasts);
-  nameTowns(forecasts, (point, town) => {
+  return nameTowns(forecasts, (point, town) => {
     point.town = town;
     const units = chosenUnits();
     placeLines.get(point).textContent = placeName(point);
@@ -519,6 +628,7 @@ function chosenUnits() {
 // Lists the Waffle Houses if the option is on. They are kept with the route, so
 // the chosen stops survive a new departure time.
 async function addWaffles(shown) {
+  if (shown.isOffline) return;
   const id = ++waffleRequest;
   const { route, avoid } = shown;
   const isShown = () => id === waffleRequest;
@@ -798,7 +908,7 @@ function showPlan({ stops, route, avoid }) {
 }
 
 function show(shown) {
-  const { stops, routes, route, forecasts, road, pauses, better, hoursCompared, isUnderWay, isByArrival } = shown;
+  const { stops, routes, route, forecasts, road, pauses, better, hoursCompared, isUnderWay, isByArrival, isOffline } = shown;
   const units = chosenUnits();
   const { lines } = linesOf(shown);
   const [start, end] = [forecasts[0], forecasts.at(-1)];
@@ -818,16 +928,22 @@ function show(shown) {
   const alerts = alertsFor(shown, forecasts);
   showAlerts(shown, alerts);
   const covered = { now: alerts.length > 0, later: Boolean(better) && alertsFor(shown, better.forecasts).length > 0 };
-  $('advice').textContent = isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units, covered, isByArrival);
+  $('advice').textContent = isOffline ? '' : isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units, covered, isByArrival);
   $('leave-later').hidden = !better;
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
   // What was asked for stays, though the drive can end a minute before it.
   if (!isByArrival) $('arrive-by').value = toField(forecasts.at(-1));
-  showLeaveTable(shown);
+  $('times-to-leave').hidden = isOffline;
+  $('waffle-option').hidden = isOffline;
+  if (!isOffline) showLeaveTable(shown);
   const light = lightAlong(road, forecasts);
   $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;
   draw(road, forecasts, light, route);
   showWaffles(shown);
+  // Changing a stop takes the forecast of other hours.
+  if (isOffline) $('road').querySelectorAll('select, input').forEach((control) => { control.disabled = true; });
+  showSaveButton();
+  keepSaved(shown);
 }
 
 function routeButton(option, chosen, units) {
@@ -842,6 +958,9 @@ function routeButton(option, chosen, units) {
 }
 
 function draw(points, forecasts, light, route) {
+  // The library may not have loaded. The road says it all without the map.
+  $('open-map').hidden = !window.L;
+  if (!window.L) return;
   if (!map) {
     map = L.map('map', { scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -947,6 +1066,7 @@ function resizeMap(isFull) {
 }
 
 function drawMarkers(forecasts, waffles, units) {
+  if (!map) return;
   markerLayer.clearLayers();
   const weather = forecasts.map((point) => {
     const name = `${formatTime(point)}: ${point.label}, ${units.temperature(point.temperature)}`;
@@ -1023,3 +1143,6 @@ function formatDuration(seconds) {
 
 // Last, once everything it is written with is there.
 drawExample();
+showSaved();
+openShared();
+navigator.serviceWorker?.register('sw.js').catch(() => {});

@@ -12,6 +12,10 @@
 - **Quality bar:** correct times and places first, then clear messages when
   something cannot be done, then speed.
 
+Saved trips stay in the browser (`site/js/saved.js`). `site/sw.js` keeps the app's
+own files for use without a connection, and lists every script, which a test checks.
+It must never keep map pictures, which OpenStreetMap does not allow.
+
 ## Services
 
 All are free, need no key, and answer calls from a web page.

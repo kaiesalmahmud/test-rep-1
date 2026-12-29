@@ -10,6 +10,7 @@ const NOT_CONTACTED = ['www.google.com', 'developers.google.com', 'maps.app.goo.
 test('the privacy page names every service that the app contacts', async () => {
   const privacy = await read('privacy.html');
   const code = await Promise.all((await readdir(new URL('js/', site))).map((file) => read(`js/${file}`)));
+  code.push(await read('sw.js'));
   const loaded = [...(await read('index.html')).matchAll(/<(?:script|link)[^>]*"(https:[^"]+)"/g)].map(([, address]) => address);
   const hosts = new Set([...code, ...loaded].flatMap((text) => [...text.matchAll(/https:\/\/([\w-]+(?:\.[\w-]+)+)/g)].map(([, host]) => host)));
   assert.ok(hosts.size > NOT_CONTACTED.length, 'the services are found');

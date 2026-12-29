@@ -6,6 +6,9 @@
   <title>Weathermile</title>
   <meta name="description" content="Paste a Google Maps directions link and see the weather along the drive.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌦️</text></svg>">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0b5d3b">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
   <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -40,6 +43,10 @@
       <p id="status" role="status"></p>
       <p id="progress" role="status"></p>
       <button id="use-position" type="button" hidden>Use my current position</button>
+      <section id="saved" aria-labelledby="saved-title" hidden>
+        <h2 id="saved-title">Saved on this device</h2>
+        <ul id="saved-list"></ul>
+      </section>
     </div>
     <section id="example" aria-labelledby="example-title">
       <h2 id="example-title">An example drive</h2>
@@ -84,6 +91,7 @@
           <div id="tools">
             <button id="open-map" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/></svg>Map</button>
             <label id="waffle-option"><input id="show-waffles" type="checkbox"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v18M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M16.5 21v-7M16.5 14c-2 0-2.5-2-2.5-5s1-6 2.5-6z"/></svg>Waffle Houses</label>
+            <button id="save" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17L12 16l-5.5 4.5z"/></svg><span id="save-label">Save</span></button>
             <button id="share" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-3.5L16 7M6 11H4.5v9.5h15V11H18"/></svg>Share</button>
             <button id="change" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Change</button>
           </div>

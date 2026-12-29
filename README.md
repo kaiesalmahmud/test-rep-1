@@ -33,6 +33,8 @@ hours over the next week.
 - Say when you need to arrive, and get the time to leave.
 - Set how long you stay at each stop. Everything after it moves along.
 - Share the trip as a link. Anyone who has the link can see the places in it.
+- Save a trip on your device. It opens with one tap, also without a signal, with its
+  last forecast. On a phone, add the app to the Home Screen from the browser's menu.
 - Press Change for another link, start time or units.
 
 ## Colors of the route on the map
