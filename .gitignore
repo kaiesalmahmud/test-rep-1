@@ -12,6 +12,7 @@ CLAUDE.local.md
 
 # Common build output
 node_modules/
+test-results/
 dist/
 build/
 .venv/
