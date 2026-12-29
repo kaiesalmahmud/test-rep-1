@@ -58,14 +58,17 @@
           <p class="note">Choose the one that matches Google Maps.</p>
           <div id="route-list" role="group" aria-labelledby="routes-title"></div>
         </details>
-        <div id="tools">
-          <button id="open-map" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/></svg>Map</button>
-          <label id="waffle-option"><input id="show-waffles" type="checkbox"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v18M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M16.5 21v-7M16.5 14c-2 0-2.5-2-2.5-5s1-6 2.5-6z"/></svg>Waffle Houses</label>
-          <button id="share" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-3.5L16 7M6 11H4.5v9.5h15V11H18"/></svg>Share</button>
-          <button id="change" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Change</button>
+        <div id="bar">
+          <div id="tools">
+            <button id="open-map" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/></svg>Map</button>
+            <label id="waffle-option"><input id="show-waffles" type="checkbox"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v18M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M16.5 21v-7M16.5 14c-2 0-2.5-2-2.5-5s1-6 2.5-6z"/></svg>Waffle Houses</label>
+            <button id="share" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-3.5L16 7M6 11H4.5v9.5h15V11H18"/></svg>Share</button>
+            <button id="change" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Change</button>
+          </div>
+          <p id="share-status" role="status"></p>
+          <p id="waffle-status" role="status"></p>
         </div>
-        <p id="share-status" role="status"></p>
-        <p id="waffle-status" role="status" hidden></p>
+        <p id="waffle-note" role="status"></p>
         <div id="map-space"><div id="map"></div></div>
       </div>
       <div id="drive">

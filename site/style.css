@@ -52,12 +52,13 @@ input, select { display: block; margin-top: .25rem; font-weight: 400; color: inh
 button { border: 0; background: var(--action); color: var(--on-action); font-weight: 700; cursor: pointer; }
 .icon { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+[hidden] { display: none !important; }
 #status:empty, #progress:empty, #paste-status:empty { display: none; }
 .error { color: var(--hazard); }
 :where(#result) :is(p, h2) { margin: 0; }
 summary { min-height: 2.75rem; padding-block: .625rem; cursor: pointer; }
 a { color: inherit; }
-.note, #notes, #alerts-status, #share-status, #waffle-status, footer { font-size: .9375rem; color: var(--quiet); }
+.note, #notes, #alerts-status, #share-status, #waffle-status, #waffle-note, footer { font-size: .9375rem; color: var(--quiet); }
 footer { padding-bottom: 2rem; background: var(--page); }
 footer p { max-width: 45rem; margin-top: 0; }
 
@@ -93,14 +94,17 @@ footer p { max-width: 45rem; margin-top: 0; }
 #paste { width: auto; }
 #use-position { width: auto; margin-inline: max(1rem, (100% - 70rem) / 2); padding-inline: 1.25rem; }
 #paste { color: var(--text); background: var(--card); border: 1px solid var(--quiet); }
-#tools { position: sticky; top: .25rem; z-index: 2; display: flex; gap: .25rem; padding: .25rem; background: var(--card); border-radius: .75rem; box-shadow: 0 .125rem .5rem rgb(14 26 34 / .25); }
+/* Holds what its buttons answer too, since the page may be scrolled far down. */
+#bar { position: sticky; top: .25rem; z-index: 2; background: var(--card); border-radius: .75rem; box-shadow: 0 .125rem .5rem rgb(14 26 34 / .25); }
+#bar p { padding: .25rem .75rem .625rem; }
+#tools { display: flex; gap: .25rem; padding: .25rem; }
 #tools > * { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; min-width: 0; min-height: 3.5rem; padding: .375rem .125rem; font-size: .875rem; font-weight: 600; white-space: nowrap; color: var(--text); background: none; border-radius: .5rem; cursor: pointer; }
 #tools #waffle-option { flex-grow: 1.5; position: relative; }
 #waffle-option:has(:checked) { background: var(--service); color: #fff; }
 #waffle-option:has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
 #show-waffles { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 #share-status { overflow-wrap: anywhere; }
-#alerts-status:empty, #share-status:empty, #advice:empty, #light:empty { display: none; }
+#alerts-status:empty, #share-status:empty, #waffle-status:empty, #waffle-note:empty, #advice:empty, #light:empty { display: none; }
 
 /* Out of sight, but laid out, so the map knows its size before it opens. */
 #map-space { position: absolute; top: 0; left: 0; right: 0; height: 22rem; visibility: hidden; }
@@ -194,12 +198,14 @@ body:has(#map.full) { overflow: hidden; }
   #result { display: grid; grid-template-columns: 27rem minmax(0, 1fr); align-items: start; }
   /* Its own scrolling, for a window too low to hold it. */
   #panel { position: sticky; top: 0; display: flex; flex-direction: column; gap: 1rem; max-height: 100vh; padding: 1.5rem; overflow-y: auto; }
+  /* The panel is a layer of its own, so the open map needs it above the road. */
+  #panel:has(#map.full) { z-index: 10; }
   #panel > * { flex: none; margin: 0; }
   .has-trip footer > * { max-width: none; padding-inline: 1.5rem; }
   #notes { padding-inline: 2rem; }
   #sign { padding: 1.375rem 1.5rem 1.125rem; }
   #places { font-size: 1.875rem; }
-  #tools { position: static; box-shadow: none; }
+  #bar { position: static; box-shadow: none; }
   #open-map { display: none; }
   #map-space { position: static; flex: 1 1 18rem; min-height: 12rem; visibility: visible; }
 }

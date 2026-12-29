@@ -36,10 +36,12 @@ $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => trip && show(trip));
 $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
-  // The same link keeps its route for a new start time, or while stops are
-  // chosen on it. Otherwise asking again looks everything up again.
+  // The same link keeps its route for a new start time, while stops are chosen
+  // on it, or while it is on show, unless it starts from where the viewer is.
+  // Otherwise asking again looks everything up again.
   const isPlanned = lastFound?.link === $('link').value
-    && (lastFound.departure !== $('departure').value || lastFound.route.waffles?.some((place) => place.chosen));
+    && (lastFound.departure !== $('departure').value || lastFound.route.waffles?.some((place) => place.chosen)
+      || (trip && trip.stops[0].name !== 'Your location'));
   // The page now shows more than the shared link it was opened with.
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
@@ -118,7 +120,7 @@ async function share() {
   const warning = 'Anyone who has it can see the places in your trip.';
   // Phones have a share menu worth using. Elsewhere, copying is quicker.
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    $('share-status').textContent = warning.replace('it', 'the link');
+    noteShare(warning.replace('it', 'the link'));
     try {
       await navigator.share({ title: `Weather from ${start.name} to ${trip.stops.at(-1).name}`, url });
       return;
@@ -127,7 +129,16 @@ async function share() {
       if (error.name === 'AbortError') return;
     }
   }
-  $('share-status').textContent = await copy(url) ? `Link copied. ${warning}` : `Copy this link to share the trip. ${warning} ${url}`;
+  if (await copy(url)) noteShare(`Link copied. ${warning}`);
+  else $('share-status').textContent = `Copy this link to share the trip. ${warning} ${url}`;
+}
+
+// The bar it stands in covers the road, so it leaves once it has been read.
+function noteShare(text) {
+  $('share-status').textContent = text;
+  setTimeout(() => {
+    if ($('share-status').textContent === text) $('share-status').textContent = '';
+  }, 10000);
 }
 
 async function copy(text) {
@@ -311,6 +322,7 @@ function alertItem({ event, level, stretches, notices }, forecasts, units) {
   item.className = 'alert-box';
   item.dataset.level = level;
   const summary = add(item, 'summary');
+  summary.dataset.key = `alert ${event}`;
   add(summary, 'strong', '', event);
   add(summary, 'span', '', stretches.map((stretch) => nameStretch(stretch, forecasts, units)).join('; '));
   for (const { sender, start, end, text, at } of notices) {
@@ -348,7 +360,7 @@ async function addWaffles(shown) {
   const { route, avoid } = shown;
   const isShown = () => id === waffleRequest;
   if ($('show-waffles').checked && !route.waffles) {
-    $('waffle-status').hidden = false;
+    $('waffle-note').textContent = '';
     $('waffle-status').textContent = 'Looking for Waffle Houses…';
     try {
       const places = await loadWaffleHouses();
@@ -378,12 +390,10 @@ function showWaffles(shown) {
   const { route: { waffles }, forecasts } = shown;
   const isOn = $('show-waffles').checked && Boolean(waffles);
   const units = chosenUnits();
-  $('waffle-status').hidden = !$('show-waffles').checked;
-  if (isOn) {
-    $('waffle-status').textContent = waffles.length
-      ? `${waffles.length} Waffle ${waffles.length === 1 ? 'House' : 'Houses'} within ${units === imperial ? '3 miles' : '5 km'} of the road, open 24 hours unless noted. Tick the ones to stop at.`
-      : 'There are no Waffle Houses close to this route.';
-  }
+  $('waffle-status').textContent = isOn && !waffles.length ? 'There are no Waffle Houses close to this route.' : '';
+  $('waffle-note').textContent = isOn && waffles.length
+    ? `${waffles.length} Waffle ${waffles.length === 1 ? 'House' : 'Houses'} within ${units === imperial ? '3 miles' : '5 km'} of the road, open 24 hours unless noted. Tick the ones to stop at.`
+    : '';
   drawRoad(shown, isOn ? waffles : [], units);
   if (isOn) showPlan(shown);
   else $('waffle-plan').hidden = true;
@@ -424,7 +434,7 @@ function drawRoad(shown, waffles, units) {
     if (i === rows.length - 1) item.classList.add('end');
     return item;
   });
-  keepScroll(() => $('road').replaceChildren(...items));
+  keepScroll(() => keepOpen(() => $('road').replaceChildren(...items)));
 }
 
 function fillRow(what, row, forecasts, units, shown) {
@@ -452,7 +462,8 @@ function fillRow(what, row, forecasts, units, shown) {
   } else {
     const group = add(what, 'details', 'group');
     group.open = row.waffles.some((place) => place.chosen);
-    add(group, 'summary', '', `${row.waffles.length} Waffle Houses until ${units.distance(row.to.distance).replace(' ', '\u00a0')}`);
+    const summary = add(group, 'summary', '', `${row.waffles.length} Waffle Houses until ${units.distance(row.to.distance).replace(' ', '\u00a0')}`);
+    summary.dataset.key = `group ${row.waffles[0].address}`;
     for (const place of row.waffles) group.append(waffleRow(place, shown, `${units.distance(place.distance)}, ${formatClock(localTime(place, forecasts))}. `));
   }
 }
@@ -463,6 +474,18 @@ function add(parent, tag, className = '', text = '') {
   element.textContent = text;
   parent?.append(element);
   return element;
+}
+
+// What was unfolded stays so, and the control in use keeps the focus.
+function keepOpen(change) {
+  const keyed = () => [...$('road').querySelectorAll('[data-key]')];
+  const open = new Set(keyed().filter((item) => item.parentElement.open).map((item) => item.dataset.key));
+  const used = $('road').contains(document.activeElement) ? document.activeElement.dataset.key : undefined;
+  change();
+  for (const item of keyed()) {
+    if (open.has(item.dataset.key)) item.parentElement.open = true;
+    if (used === item.dataset.key) item.focus({ preventScroll: true });
+  }
 }
 
 // Rows come and go above the one being read, so the page moves along with it.
@@ -484,6 +507,7 @@ function waffleRow(place, shown, prefix = '') {
   detourLines.set(place, add(line, 'span', '', nameDetour(place)));
   const box = document.createElement('input');
   box.type = 'checkbox';
+  box.dataset.key = `stop ${place.address}, ${place.city}`;
   box.checked = Boolean(place.chosen);
   box.addEventListener('change', () => {
     place.chosen = box.checked;
@@ -572,6 +596,8 @@ function draw(points, forecasts, light) {
     markerLayer = L.layerGroup().addTo(map);
     map.on('zoomend', updateMarkers);
     addSizeButton();
+    // The box around it gives way to the text above.
+    new ResizeObserver(() => refitMap()).observe($('map'));
   }
   map.invalidateSize();
   layer.clearLayers();
@@ -599,6 +625,16 @@ function fitMap() {
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
 }
 
+function isRouteFitted() {
+  return map.getZoom() === fitted.zoom && map.getCenter().equals(fitted.center);
+}
+
+// A view the viewer chose stays. The whole route is fitted to the new size.
+function refitMap(isWhole = isRouteFitted()) {
+  map.invalidateSize({ animate: false });
+  if (isWhole) fitMap();
+}
+
 // iPhones have no full screen for a part of a page, so the map covers the page.
 function addSizeButton() {
   const control = L.control({ position: 'topright' });
@@ -618,14 +654,12 @@ function addSizeButton() {
 function resizeMap(isFull) {
   $('map-size').textContent = isFull ? 'Close map' : 'Full screen';
   if ($('map').classList.contains('full') === isFull) return;
-  // A view the viewer chose stays. The whole route is fitted to the new size.
-  const isWhole = map.getZoom() === fitted.zoom && map.getCenter().equals(fitted.center);
+  const isWhole = isRouteFitted();
   $('map').classList.toggle('full', isFull);
-  map.invalidateSize({ animate: false });
+  refitMap(isWhole);
   // On a phone, the map is only there while it is open.
   if (!isFull && $('open-map').offsetParent && $('map').contains(document.activeElement)) $('open-map').focus();
   map.scrollWheelZoom[isFull ? 'enable' : 'disable']();
-  if (isWhole) fitMap();
 }
 
 function drawMarkers(forecasts, waffles, units) {
