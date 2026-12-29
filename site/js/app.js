@@ -10,6 +10,8 @@ import { nameTowns } from './towns.js';
 import { makeShareLink, readShareLink, chooseDeparture } from './share.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { visibleMarkers, MARKER_SIZE } from './markers.js';
+import { roadRows } from './road.js';
+import { drawIcon, weatherIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const RISK = ['Fine', 'Take care', 'Hazardous'];
@@ -24,6 +26,9 @@ let trip;
 let lastFound;
 let opened;
 let fitted;
+// The lines on the road that are filled in later, by forecast point or Waffle House.
+let placeLines = new Map();
+let detourLines = new Map();
 let request = 0;
 let waffleRequest = 0;
 
@@ -46,6 +51,10 @@ $('leave-later').addEventListener('click', () => {
 
 $('use-position').addEventListener('click', usePosition);
 $('share').addEventListener('click', share);
+$('open-map').addEventListener('click', () => {
+  resizeMap(true);
+  $('map-size').focus();
+});
 $('change').addEventListener('click', () => {
   document.body.classList.remove('has-trip');
   $('trip').focus();
@@ -258,7 +267,7 @@ function addTowns(shown, isShown) {
   nameTowns(order, (point, town) => {
     point.town = town;
     const units = chosenUnits();
-    $('timeline').children[forecasts.indexOf(point)].querySelector('.distance').textContent = place(point, units);
+    placeLines.get(point).textContent = placeName(point);
     if (point === worst) showVerdict(shown, units);
   }, isShown);
 }
@@ -272,7 +281,7 @@ function showVerdict(shown, units) {
   if (level === 0) $('verdict').textContent = 'No rough weather expected along the way.';
   else if (level > worst.level) $('verdict').textContent = `${RISK[level]}: ${alert.event} ${start.time === 0 ? 'where you start' : `from about ${formatTime(localTime(start, shown.forecasts))}, ${units.distance(start.distance)} in`}.`;
   else $('verdict').textContent = `${RISK[level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
-  $('verdict').dataset.level = level;
+  $('verdict-sign').dataset.level = level;
 }
 
 // The alerts met on the trip, for this or a later departure.
@@ -286,57 +295,31 @@ function localTime({ time }, forecasts) {
   return { arrival: forecasts[0].arrival + time, offset };
 }
 
-function showAlerts(shown, units) {
-  const { official: { missing, outside }, forecasts } = shown;
-  const alerts = alertsFor(shown, forecasts);
+function showAlerts({ official: { missing, outside }, forecasts }, alerts) {
   const isAbroad = outside === forecasts.length;
   const notes = [];
-  if (isAbroad) notes.push('These cover the United States only.');
+  if (alerts.length) notes.push(`On the road, look for the official ${alerts.length === 1 ? 'alert' : 'alerts'}: ${alerts.map(({ event }) => event).join(', ')}.`);
+  if (isAbroad) notes.push('Official alerts cover the United States only.');
   else if (missing) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
-  else if (!alerts.length) notes.push('None are out for the times you pass. New ones can come at any time.');
-  if (outside && !isAbroad) notes.push('Only the part in the United States is covered.');
+  else if (!alerts.length) notes.push('No official alerts are out for the times you pass. New ones can come at any time.');
+  if (outside && !isAbroad) notes.push('Alerts cover only the part in the United States.');
   $('alerts-status').textContent = notes.join(' ');
-  $('alert-list').replaceChildren(...alerts.map((alert) => alertItem(alert, forecasts, units)));
 }
 
 function alertItem({ event, level, stretches, notices }, forecasts, units) {
   const item = document.createElement('details');
+  item.className = 'alert-box';
   item.dataset.level = level;
-  const add = (parent, tag, text) => {
-    const element = document.createElement(tag);
-    element.textContent = text;
-    parent.append(element);
-    return element;
-  };
-  const summary = add(item, 'summary', '');
-  add(summary, 'strong', event);
-  add(summary, 'span', stretches.map((stretch) => nameStretch(stretch, forecasts, units)).join('; '));
+  const summary = add(item, 'summary');
+  add(summary, 'strong', '', event);
+  add(summary, 'span', '', stretches.map((stretch) => nameStretch(stretch, forecasts, units)).join('; '));
   for (const { sender, start, end, text, at } of notices) {
     const { offset } = localTime(at, forecasts);
-    const notice = add(item, 'div', '');
-    add(notice, 'h4', `${sender}, ${formatTime({ arrival: start, offset })} ${end === Infinity ? 'until further notice' : `to ${formatTime({ arrival: end, offset })}`}`);
-    add(notice, 'p', text);
+    const notice = add(item, 'div');
+    add(notice, 'h4', '', `${sender}, ${formatTime({ arrival: start, offset })} ${end === Infinity ? 'until further notice' : `to ${formatTime({ arrival: end, offset })}`}`);
+    add(notice, 'p', '', text);
   }
   return item;
-}
-
-function showLight({ dark, glare, turns, startsLight }, forecasts, units) {
-  const end = forecasts.at(-1).time;
-  const name = (stretch) => nameStretch(stretch, forecasts, units);
-  const isAllDark = dark.length === 1 && dark[0].from.time === 0 && dark[0].to.time === end;
-  const lines = [
-    ...turns.map(({ name: turn, at }) => ({ text: `${turn}: ${name({ from: at, to: at })}`, time: at.time })),
-    ...dark.map((stretch) => ({ text: isAllDark ? 'Dark all the way' : `Dark: ${name(stretch)}`, time: stretch.from.time, kind: 'dark' })),
-    ...glare.map((stretch) => ({ text: `Low sun ahead: ${name(stretch)}`, time: stretch.from.time, kind: 'glare' })),
-  ].sort((a, b) => a.time - b.time);
-  if (!turns.length && !dark.length) lines.unshift({ text: startsLight ? 'Daylight all the way' : 'Twilight all the way' });
-  $('light-key').hidden = !dark.length && !glare.length;
-  $('light').replaceChildren(...lines.map(({ text, kind }) => {
-    const item = document.createElement('li');
-    item.textContent = text;
-    if (kind) item.dataset.kind = kind;
-    return item;
-  }));
 }
 
 function nameStretch({ from, to }, forecasts, units) {
@@ -344,8 +327,10 @@ function nameStretch({ from, to }, forecasts, units) {
   return `${range((point) => units.distance(point.distance))}, ${range((point) => formatTime(localTime(point, forecasts)))}`;
 }
 
-function place(point, units) {
-  return units.distance(point.distance) + nearTown(point);
+// Says how serious the weather is, and where it is once the town is known.
+function placeName({ level, town }) {
+  const words = [level ? RISK[level] : '', town ? `near ${town}` : ''].filter(Boolean).join(', ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function nearTown({ town }) {
@@ -363,9 +348,7 @@ async function addWaffles(shown) {
   const { route, avoid } = shown;
   const isShown = () => id === waffleRequest;
   if ($('show-waffles').checked && !route.waffles) {
-    $('waffles').hidden = false;
-    $('waffle-list').replaceChildren();
-    $('waffle-plan').hidden = true;
+    $('waffle-status').hidden = false;
     $('waffle-status').textContent = 'Looking for Waffle Houses…';
     try {
       const places = await loadWaffleHouses();
@@ -385,30 +368,120 @@ async function addWaffles(shown) {
   const unknown = route.waffles.filter((place) => place.detour === undefined);
   await measureDetours(route.points, unknown, avoid, (place, seconds) => {
     place.detour = seconds;
-    $('waffle-list').children[route.waffles.indexOf(place)].querySelector('.detour').textContent = nameDetour(place);
+    detourLines.get(place).textContent = nameDetour(place);
     showPlan(shown);
   }, isShown);
 }
 
+// Draws the road again, with or without the Waffle Houses.
 function showWaffles(shown) {
   const { route: { waffles }, forecasts } = shown;
   const isOn = $('show-waffles').checked && Boolean(waffles);
-  // While on, the section stays, since it may hold a message instead of a list.
-  $('waffles').hidden = !$('show-waffles').checked;
+  const units = chosenUnits();
+  $('waffle-status').hidden = !$('show-waffles').checked;
   if (isOn) {
-    const units = chosenUnits();
     $('waffle-status').textContent = waffles.length
-      ? `${waffles.length} within ${units === imperial ? '3 miles' : '5 km'} of the road, open 24 hours unless noted. Tick the ones to stop at.`
-      : 'There are none close to this route.';
-    $('waffle-list').replaceChildren(...waffles.map((place) => waffleRow(place, shown, units)));
-    showPlan(shown);
+      ? `${waffles.length} Waffle ${waffles.length === 1 ? 'House' : 'Houses'} within ${units === imperial ? '3 miles' : '5 km'} of the road, open 24 hours unless noted. Tick the ones to stop at.`
+      : 'There are no Waffle Houses close to this route.';
   }
-  drawMarkers(forecasts, isOn ? waffles : [], chosenUnits());
+  drawRoad(shown, isOn ? waffles : [], units);
+  if (isOn) showPlan(shown);
+  else $('waffle-plan').hidden = true;
+  drawMarkers(forecasts, isOn ? waffles : [], units);
 }
 
-function waffleRow(place, shown, units) {
-  const item = document.createElement('li');
+function drawRoad(shown, waffles, units) {
+  const { route, forecasts } = shown;
+  const alerts = alertsFor(shown, forecasts);
+  const rows = roadRows({ forecasts, light: lightAlong(route.points, forecasts), alerts, waffles });
+  placeLines = new Map();
+  detourLines = new Map();
+  let day;
+  const items = rows.map((row, i) => {
+    const moment = localTime(row, forecasts);
+    const item = add(null, 'li', row.kind);
+    item.dataset.tone = row.isDay ? 'day' : 'night';
+    item.dataset.surface = row.surface;
+    item.style.setProperty('--sky', row.sky);
+    item.style.setProperty('--sky-after', row.skyAfter);
+    const when = add(item, 'div', 'when');
+    // The day is said once, and again after midnight.
+    if (formatDay(moment) !== day) {
+      day = formatDay(moment);
+      add(when, 'span', 'day', day);
+    }
+    add(when, 'span', 'time', formatClock(moment));
+    add(when, 'span', 'distance', units.distance(row.distance));
+    const lane = add(item, 'div', 'lane');
+    lane.setAttribute('aria-hidden', 'true');
+    const mark = row.forecast?.level ? 'level' : { glare: 'sun', waffle: 'food', waffles: 'food' }[row.kind];
+    if (mark) {
+      const sign = add(lane, 'span', `mark ${mark}`);
+      if (mark === 'level') sign.dataset.level = row.forecast.level;
+      else sign.innerHTML = drawIcon(mark);
+    }
+    fillRow(add(item, 'div', 'what'), row, forecasts, units, shown);
+    if (i === rows.length - 1) item.classList.add('end');
+    return item;
+  });
+  keepScroll(() => $('road').replaceChildren(...items));
+}
+
+function fillRow(what, row, forecasts, units, shown) {
+  const until = (point) => `${units.distance(point.distance)}, ${formatClock(localTime(point, forecasts))}`;
+  const last = forecasts.at(-1);
+  if (row.kind === 'weather') {
+    const { forecast } = row;
+    const line = add(what, 'p', 'weather-line');
+    line.innerHTML = weatherIcon(forecast.icon);
+    add(line, 'strong', 'label', forecast.label);
+    add(line, 'strong', 'temperature', units.temperature(forecast.temperature));
+    placeLines.set(forecast, add(what, 'p', 'place', placeName(forecast)));
+    add(what, 'p', 'detail', `${forecast.rainChance ?? 0}% rain or snow, wind ${units.speed(forecast.wind)}, gusts ${units.speed(forecast.gusts)}`);
+  } else if (row.kind === 'turn') {
+    add(what, 'strong', 'label', row.name);
+  } else if (row.kind === 'dark') {
+    add(what, 'strong', '', row.to.time === last.time ? 'Dark until you arrive' : `Dark until ${until(row.to)}`);
+  } else if (row.kind === 'glare') {
+    add(what, 'strong', 'label', 'Low sun ahead');
+    add(what, 'p', 'detail', `In your eyes until ${until(row.to)}`);
+  } else if (row.kind === 'alert') {
+    what.append(alertItem(row.alert, forecasts, units));
+  } else if (row.kind === 'waffle') {
+    what.append(waffleRow(row.waffle, shown));
+  } else {
+    const group = add(what, 'details', 'group');
+    group.open = row.waffles.some((place) => place.chosen);
+    add(group, 'summary', '', `${row.waffles.length} Waffle Houses until ${units.distance(row.to.distance).replace(' ', '\u00a0')}`);
+    for (const place of row.waffles) group.append(waffleRow(place, shown, `${units.distance(place.distance)}, ${formatClock(localTime(place, forecasts))}. `));
+  }
+}
+
+function add(parent, tag, className = '', text = '') {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.textContent = text;
+  parent?.append(element);
+  return element;
+}
+
+// Rows come and go above the one being read, so the page moves along with it.
+function keepScroll(change) {
+  const placeOf = (i) => $('road').querySelectorAll('.weather')[i]?.getBoundingClientRect().top;
+  const all = [...$('road').querySelectorAll('.weather')];
+  const read = $('road').getBoundingClientRect().top < 0 ? all.findIndex((item) => item.getBoundingClientRect().bottom > $('tools').offsetHeight) : -1;
+  const before = placeOf(read);
+  change();
+  const after = placeOf(read);
+  if (before !== undefined && after !== undefined) window.scrollBy({ top: after - before, behavior: 'instant' });
+}
+
+function waffleRow(place, shown, prefix = '') {
   const label = document.createElement('label');
+  const text = add(label, 'span');
+  add(text, 'strong', '', `Waffle House, ${place.city}`);
+  const line = add(text, 'span', 'detail', `${prefix}${place.address}${nameHours(place)}, `);
+  detourLines.set(place, add(line, 'span', '', nameDetour(place)));
   const box = document.createElement('input');
   box.type = 'checkbox';
   box.checked = Boolean(place.chosen);
@@ -417,30 +490,19 @@ function waffleRow(place, shown, units) {
     showPlan(shown);
     updateMarkers();
   });
-  const add = (className, text) => {
-    const span = document.createElement('span');
-    span.className = className;
-    span.textContent = text;
-    label.append(span);
-  };
   label.append(box);
-  add('town', `${place.city}, ${place.state}`);
-  add('detour', nameDetour(place));
-  const { forecasts } = shown;
-  add('stop', `${units.distance(place.distance)}, ${formatTime(localTime(place, forecasts))} · ${place.address}${nameHours(place)}`);
-  item.append(label);
-  return item;
+  return label;
 }
 
 // The usual 24 hours are said once, above the list.
 function nameHours({ hours }) {
   if (hours === '24 hours') return '';
-  return hours ? ` · open ${hours}` : ' · hours not known';
+  return hours ? `, open ${hours}` : ', hours not known';
 }
 
 function nameDetour({ detour }) {
-  if (detour === undefined) return '…';
-  return detour === null ? 'detour not known' : formatExtra(detour, '+');
+  if (detour === undefined) return 'measuring the detour…';
+  return detour === null ? 'detour not known' : `${formatExtra(detour, '+')} detour`.replaceAll(' ', '\u00a0');
 }
 
 function formatExtra(seconds, sign = '') {
@@ -466,21 +528,24 @@ function show(shown) {
   const { stops, routes, route, forecasts, better, hoursCompared, isUnderWay } = shown;
   const units = chosenUnits();
   $('share-status').textContent = '';
-  $('places').textContent = stops.map((stop) => stop.name).join(' → ');
-  $('times').textContent = `Leave ${formatTime(forecasts[0])}, arrive ${formatTime(forecasts.at(-1))}`;
+  $('places').textContent = stops.map((stop) => stop.name).join(' to ');
+  $('leave').textContent = `Leave ${formatTime(forecasts[0])}`;
+  $('arrive').textContent = `Arrive ${formatTime(forecasts.at(-1))}`;
   $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}`;
   $('routes').hidden = routes.length < 2;
+  $('routes-title').textContent = `${route.name ? `Via ${route.name}` : 'This route'}, or ${routes.length === 2 ? 'another route' : `${routes.length - 1} other routes`}`;
   $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
   const worst = worstOf(forecasts);
   showVerdict(shown, units);
-  showAlerts(shown, units);
-  const covered = { now: alertsFor(shown, forecasts).length > 0, later: Boolean(better) && alertsFor(shown, better.forecasts).length > 0 };
+  const alerts = alertsFor(shown, forecasts);
+  showAlerts(shown, alerts);
+  const covered = { now: alerts.length > 0, later: Boolean(better) && alertsFor(shown, better.forecasts).length > 0 };
   $('advice').textContent = isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units, covered);
   $('leave-later').hidden = !better;
   if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
-  $('timeline').replaceChildren(...forecasts.map((point) => row(point, units)));
   const light = lightAlong(route.points, forecasts);
-  showLight(light, forecasts, units);
+  $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;
+  $('light-key').hidden = !light.dark.length && !light.glare.length;
   draw(route.points, forecasts, light);
   showWaffles(shown);
 }
@@ -494,25 +559,6 @@ function routeButton(option, chosen, units) {
   button.append(name, ` ${units.distance(option.distance)}, ${formatDuration(option.duration)}${option.tolls ? ', tolls' : ''}`);
   button.addEventListener('click', () => chosen || check({ ...trip, route: option }));
   return button;
-}
-
-function row(point, units) {
-  const item = document.createElement('li');
-  item.dataset.level = point.level;
-  const add = (className, text) => {
-    const span = document.createElement('span');
-    span.className = className;
-    span.textContent = text;
-    item.append(span);
-  };
-  add('time', formatTime(point));
-  add('distance', place(point, units));
-  add('icon', point.icon);
-  item.lastChild.setAttribute('aria-hidden', 'true');
-  add('label', point.level ? `${point.label} · ${RISK[point.level]}` : point.label);
-  add('temperature', units.temperature(point.temperature));
-  add('detail', `${point.rainChance ?? 0}% rain or snow · wind ${units.speed(point.wind)}, gusts ${units.speed(point.gusts)}`);
-  return item;
 }
 
 function draw(points, forecasts, light) {
@@ -576,6 +622,8 @@ function resizeMap(isFull) {
   const isWhole = map.getZoom() === fitted.zoom && map.getCenter().equals(fitted.center);
   $('map').classList.toggle('full', isFull);
   map.invalidateSize({ animate: false });
+  // On a phone, the map is only there while it is open.
+  if (!isFull && $('open-map').offsetParent && $('map').contains(document.activeElement)) $('open-map').focus();
   map.scrollWheelZoom[isFull ? 'enable' : 'disable']();
   if (isWhole) fitMap();
 }
@@ -588,7 +636,7 @@ function drawMarkers(forecasts, waffles, units) {
       title: name,
       alt: name,
       zIndexOffset: point.level * 1000,
-      icon: L.divIcon({ className: `pin level-${point.level}`, html: point.icon, iconSize: [MARKER_SIZE, MARKER_SIZE] }),
+      icon: L.divIcon({ className: `pin level-${point.level}`, html: weatherIcon(point.icon), iconSize: [MARKER_SIZE, MARKER_SIZE] }),
     }).bindPopup(name);
     return { point, marker };
   });
@@ -598,7 +646,7 @@ function drawMarkers(forecasts, waffles, units) {
     const marker = L.marker([place.lat, place.lon], {
       title: name,
       alt: name,
-      icon: L.divIcon({ className: 'pin stop', html: '🧇', iconSize: [MARKER_SIZE, MARKER_SIZE] }),
+      icon: L.divIcon({ className: 'pin stop', html: drawIcon('food'), iconSize: [MARKER_SIZE, MARKER_SIZE] }),
     });
     const note = document.createElement('p');
     note.setAttribute('role', 'status');
@@ -638,9 +686,12 @@ function updateMarkers() {
   });
 }
 
-function formatTime({ arrival, offset }) {
-  return new Date((arrival + offset) * 1000).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
-}
+// Keeps AM or PM on the line of its hour.
+const join = (time) => time.replace(/\s(?=[AP]M)/, '\u00a0');
+const formatTime = ({ arrival, offset }) => join(new Date((arrival + offset) * 1000).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
+
+const formatDay = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
+const formatClock = ({ arrival, offset }) => join(new Date((arrival + offset) * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
 
 function formatDuration(seconds) {
   const minutes = Math.round(seconds / 60);

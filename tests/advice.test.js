@@ -42,13 +42,15 @@ test('keeps text readable in both themes', async () => {
   const luminance = (hex) => linear(hex).reduce((total, c, i) => total + c * [0.2126, 0.7152, 0.0722][i], 0);
   const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
   for (const theme of [light, { ...light, ...dark }]) {
-    for (const ground of ['page', 'card', 'fine-tint', 'care-tint', 'hazard-tint']) {
+    for (const ground of ['page', 'card']) {
       assert.ok(contrast(theme.text, theme[ground]) >= 4.5, `text on ${ground}`);
       assert.ok(contrast(theme.quiet, theme[ground]) >= 4.5, `quiet on ${ground}`);
     }
     for (const level of ['fine', 'care', 'hazard']) {
-      for (const ground of ['page', 'card', `${level}-tint`]) assert.ok(contrast(theme[level], theme[ground]) >= 4.5, `${level} on ${ground}`);
+      for (const ground of ['page', 'card']) assert.ok(contrast(theme[level], theme[ground]) >= 4.5, `${level} on ${ground}`);
     }
     assert.ok(contrast('#ffffff', theme.sign) >= 4.5);
+    assert.ok(contrast('#ffffff', theme.service) >= 4.5);
+    assert.ok(contrast(theme['on-action'], theme.action) >= 4.5);
   }
 });

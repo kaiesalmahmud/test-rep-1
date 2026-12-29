@@ -7,6 +7,7 @@
   <meta name="description" content="Paste a Google Maps directions link and see the weather along the drive.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌦️</text></svg>">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
+  <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous" defer></script>
   <script type="module" src="js/app.js"></script>
@@ -39,48 +40,42 @@
     <p id="progress" role="status"></p>
     <button id="use-position" type="button" hidden>Use my current position</button>
     <section id="result" aria-labelledby="places" hidden>
-      <h2 id="places" tabindex="-1"></h2>
-      <p id="times"></p>
-      <p id="totals"></p>
-      <div id="answer">
-        <p id="verdict"></p>
-        <p id="advice"></p>
-        <button id="leave-later" type="button" hidden></button>
-      </div>
-      <section id="alerts" aria-labelledby="alerts-title">
-        <h3 id="alerts-title">Official alerts</h3>
-        <p id="alerts-status"></p>
-        <div id="alert-list"></div>
-      </section>
-      <div id="actions">
-        <button id="share" type="button">Share this trip</button>
-        <button id="change" type="button">Change trip</button>
-      </div>
-      <p id="share-status" role="status"></p>
-      <div id="routes" role="group" aria-labelledby="routes-title" hidden>
-        <p id="routes-title">Choose the route that matches Google Maps:</p>
-        <div id="route-list"></div>
-      </div>
-      <div id="columns">
-        <div id="map-side">
-          <label id="waffle-option"><input id="show-waffles" type="checkbox"> Show Waffle Houses along the route</label>
-          <div id="map-space"><div id="map"></div></div>
-          <section aria-labelledby="light-title">
-            <h3 id="light-title">Daylight and glare</h3>
-            <ul id="light"></ul>
-            <p id="light-key" class="note">On the map, the line has a dark blue edge where it is dark, and a yellow one where the low sun is ahead.</p>
-          </section>
-          <section id="waffles" aria-labelledby="waffle-title" hidden>
-            <h3 id="waffle-title">Waffle Houses along the route</h3>
-            <p id="waffle-status" role="status"></p>
-            <ul id="waffle-list"></ul>
-            <p id="waffle-plan" hidden><span id="waffle-total"></span> <a id="waffle-link" target="_blank" rel="noopener">Open the trip in Google Maps</a></p>
-          </section>
+      <div id="panel">
+        <div id="sign">
+          <h2 id="places" tabindex="-1"></h2>
+          <p id="times"><span id="leave"></span> <span id="arrive"></span></p>
+          <p id="totals"></p>
         </div>
-        <div>
-          <h3 id="timeline-title">Weather along the way</h3>
-          <ol id="timeline" aria-labelledby="timeline-title"></ol>
-          <p class="note">Times are local to each place and leave out stops and traffic. The road taken can differ from the one Google picked.</p>
+        <div id="answer">
+          <span id="verdict-sign" class="mark level" aria-hidden="true"></span>
+          <p id="verdict"></p>
+          <p id="advice"></p>
+          <button id="leave-later" type="button" hidden></button>
+        </div>
+        <p id="alerts-status"></p>
+        <details id="routes" hidden>
+          <summary id="routes-title"></summary>
+          <p class="note">Choose the one that matches Google Maps.</p>
+          <div id="route-list" role="group" aria-labelledby="routes-title"></div>
+        </details>
+        <div id="tools">
+          <button id="open-map" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/></svg>Map</button>
+          <label id="waffle-option"><input id="show-waffles" type="checkbox"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v18M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M16.5 21v-7M16.5 14c-2 0-2.5-2-2.5-5s1-6 2.5-6z"/></svg>Waffle Houses</label>
+          <button id="share" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-3.5L16 7M6 11H4.5v9.5h15V11H18"/></svg>Share</button>
+          <button id="change" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Change</button>
+        </div>
+        <p id="share-status" role="status"></p>
+        <p id="waffle-status" role="status" hidden></p>
+        <div id="map-space"><div id="map"></div></div>
+      </div>
+      <div id="drive">
+        <h3 id="road-title">The drive, from start to finish</h3>
+        <ol id="road" aria-labelledby="road-title"></ol>
+        <p id="waffle-plan" hidden><span id="waffle-total"></span> <a id="waffle-link" target="_blank" rel="noopener">Open in Google Maps</a></p>
+        <div id="notes">
+          <p id="light"></p>
+          <p id="light-key">On the map, the line has a dark blue edge where it is dark, and a yellow one where the low sun is ahead.</p>
+          <p>The road turns white where the forecast has snow or ice. Times are local to each place and leave out stops and traffic. The road taken can differ from the one Google picked.</p>
         </div>
       </div>
     </section>
@@ -88,7 +83,7 @@
   <footer>
     <details>
       <summary>Your data and our sources</summary>
-      <p>The places in your link, and your position if you choose to use it, are sent to the services that answer: routes by <a href="https://valhalla.openstreetmap.de/">Valhalla</a> or <a href="https://project-osrm.org/">OSRM</a>, place search and town names by <a href="https://photon.komoot.io/">Photon</a>, weather by <a href="https://open-meteo.com/">Open-Meteo</a>, official alerts by the <a href="https://www.weather.gov/">US National Weather Service</a>. Waffle House locations come from <a href="https://www.alltheplaces.xyz/">All the Places</a>, and Valhalla works out the detours. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. A short maps.app.goo.gl link is first looked up by this site's own helper on Cloudflare. A link you share holds the places and times of your trip, for anyone who has the link. Nothing is stored here.</p>
+      <p>The places in your link, and your position if you choose to use it, are sent to the services that answer: routes by <a href="https://valhalla.openstreetmap.de/">Valhalla</a> or <a href="https://project-osrm.org/">OSRM</a>, place search and town names by <a href="https://photon.komoot.io/">Photon</a>, weather by <a href="https://open-meteo.com/">Open-Meteo</a>, official alerts by the <a href="https://www.weather.gov/">US National Weather Service</a>. Waffle House locations come from <a href="https://www.alltheplaces.xyz/">All the Places</a>, and Valhalla works out the detours. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. A short maps.app.goo.gl link is first looked up by this site's own helper on Cloudflare. A link you share holds the places and times of your trip, for anyone who has the link. Nothing is stored here. The letters are Overpass, the free version of the ones on American road signs.</p>
     </details>
   </footer>
 </body>
