@@ -975,9 +975,8 @@ function scenicRow(stop, forecasts, units) {
   return tickRow(stop, text, `${place.name} ${place.lat},${place.lon}`, forecasts);
 }
 
-function nameSun({ name, wait }, { code }) {
-  const sky = code === 2 ? 'partly cloudy skies' : 'clear skies';
-  return `Open to the ${name}: you’d arrive ${wait < 60 ? 'just in time' : `about ${formatDuration(wait)} before it`}, with ${sky} in the forecast`;
+function nameSun({ name, wait }, { label }) {
+  return `Open to the ${name}: you’d arrive ${wait < 60 ? 'just in time' : `about ${formatDuration(wait)} before it`}, with a ${label.toLowerCase()} sky in the forecast`;
 }
 
 // A place with a box to tick, and the time to spend there once it is.
@@ -1243,8 +1242,8 @@ function drawMarkers(forecasts, waffles, scenic, units) {
       alt: place.name,
       icon: L.divIcon({ className: 'pin stop', html: drawIcon('view'), iconSize: [MARKER_SIZE, MARKER_SIZE] }),
     }).bindPopup(add(null, 'p', '', [place.name, place.detail, nameDetour(place), sun && nameSun(sun, forecast)].filter(Boolean).join('. ')));
-    // After the weather, but before the Waffle Houses, since these are few.
-    stops.unshift({ point: { lat: place.lat, lon: place.lon, get level() { return place.chosen ? 3 : -0.5; } }, marker });
+    // These are few, so they show even where fine weather would take the room.
+    stops.unshift({ point: { lat: place.lat, lon: place.lon, get level() { return place.chosen ? 3 : 0; } }, marker });
   }
   // The trip's start and end stay first and last, since those are kept longest.
   markers = [weather[0], ...stops, ...weather.slice(1)];

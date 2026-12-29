@@ -41,7 +41,8 @@ SITE = Path(__file__).resolve().parent.parent / 'site' / 'data'
 AGENT = 'scenic-stops-list/1.0'
 KM = 111.195  # in a degree of latitude
 FAMOUS_ENOUGH = 3  # languages
-PEAK_ENOUGH = 6  # since some Wikipedias have a page for every hill, so these count half
+PEAK_ENOUGH = 6  # since some Wikipedias have a page for every hill, so these
+# count half, unless they are in a famous park
 VIEW_NAME = r'(?i)view|vista|overlook|outlook|lookout|point|summit|sunset|sunrise|panorama|scenic|observation'
 NOT_A_VIEW = r'(?i)plane|aircraft|airport|rail|train|bird|wildlife|blind|webcam|camera|parking|closed|private|cafe|restaurant|trailhead|photo'
 NO_NAME = r'(?i)^(?:the |a )?(?:scenic |city |lake |river |ocean |north |south |east |west )*(?:overlook|view|viewpoint|vista|vista point|lookout|outlook|point|observation (?:deck|tower|point))$'
@@ -255,7 +256,6 @@ is_scenic = famous.kinds.str.contains(GOOD) & ~famous.kinds.str.contains(BAD)
 is_sight = (famous.group == 'park') & famous.name.str.contains(r'National Park$|National Monument$|National Memorial$|State Park$') & ~famous.kinds.str.contains(r'(?i)cemetery|sculpture|urban|museum|\bfort\b|military|building|canada|mexico')
 famous = famous[(is_peak & (famous.fame >= PEAK_ENOUGH)) | (~is_peak & (is_national | is_scenic | is_sight))]
 famous = famous[~famous.name.isin(NOT_OPEN) & ~famous.name.str.contains(r'National Forest$')]
-famous.loc[famous.kind.isin(['peak', 'volcano']), 'fame'] //= 2
 famous = famous.sort_values('fame', ascending=False).drop_duplicates('wikidata')
 
 outline_ids = list(famous[famous.group == 'park'].id)
@@ -263,6 +263,18 @@ outline = kept('outlines', lambda: overture('theme=base/type=land_use', pc.field
 outline = dict(zip(outline.id, shapely.from_wkb(outline.geometry)))
 
 views = places[(places.group == 'view') & places.name.str.contains(VIEW_NAME) & ~places.name.str.contains(NOT_A_VIEW) & ~places.name.str.contains(NO_NAME)]
+parks = [(shape, name, fame) for name, fame, shape in ((place.name, place.fame, outline.get(place.id)) for place in famous.itertuples()) if shape is not None and fame >= 4]
+tree = shapely.STRtree([shape for shape, _, _ in parks])
+
+
+def park_around(place):
+    """The name and fame of the best known park that a place is in."""
+    around = [parks[i][1:] for i in tree.query(shapely.Point(place.lon, place.lat), predicate='within')]
+    return max(around, key=lambda park: park[1], default=('', 0))
+
+
+is_hill = famous.kind.isin(['peak', 'volcano']) & np.array([park_around(place)[1] < 10 for place in famous.itertuples()])
+famous.loc[is_hill, 'fame'] //= 2
 spots = []  # lat, lon, name, fame, detail, how
 for place in famous.itertuples():
     lat, lon = place.lat, place.lon
@@ -281,11 +293,8 @@ for place in famous.itertuples():
         spots += [(door.lat, door.lon, place.name, place.fame, door.name, 'door') for door in doors]
     else:
         spots.append((lat, lon, place.name, place.fame, '', 'peak' if place.group == 'land' else 'middle'))
-parks = [(shape, name, fame) for name, fame, shape in ((place.name, place.fame, outline.get(place.id)) for place in famous.itertuples()) if shape is not None and fame >= 4]
-tree = shapely.STRtree([shape for shape, _, _ in parks])
 for view in views.drop_duplicates(['name', 'lat', 'lon']).itertuples():
-    around = [parks[i] for i in tree.query(shapely.Point(view.lon, view.lat), predicate='within')]
-    spots.append((view.lat, view.lon, view.name, view.fame, max(around, key=lambda park: park[2])[1] if around else '', 'view'))
+    spots.append((view.lat, view.lon, view.name, view.fame, park_around(view)[0], 'view'))
 spots = pd.DataFrame(spots, columns=['lat', 'lon', 'name', 'fame', 'detail', 'how']).round({'lat': 5, 'lon': 5})
 spots = spots[shapely.contains_xy(outlines, spots.lon, spots.lat)]
 print(f'{len(spots)} places before looking for roads', flush=True)
