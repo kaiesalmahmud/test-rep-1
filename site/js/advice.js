@@ -20,6 +20,14 @@ export function nameHazards({ sideGusts, visibility, newSnow }, units) {
   ].filter(Boolean);
 }
 
+// The chance of rain and the wind, where they are worth a word.
+export function nameDetails({ rainChance, wind, gusts }, units) {
+  return [
+    rainChance >= 20 && `${rainChance}% chance of rain or snow`,
+    gusts >= 40 && `wind ${units.speed(wind)}, gusts ${units.speed(gusts)}`,
+  ].filter(Boolean).join(', ');
+}
+
 // Whether to wait, or to leave earlier if `isEarlier`, for a trip planned by its
 // arrival. `better` is such a departure with less risk, if there is one.
 // `alerts` says if official alerts cover the drive `now`, and the `later` one.

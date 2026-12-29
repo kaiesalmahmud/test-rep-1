@@ -24,7 +24,7 @@ const SPEEDS = {
 export function rulesOf(state) {
   const speed = Object.keys(SPEEDS).find((limit) => SPEEDS[limit].split(', ').includes(state));
   return {
-    phone: NO_PHONE.includes(state) ? 'No phone in your hand while driving' : NO_PHONE_IN[state] ? `No phone in your hand in ${NO_PHONE_IN[state]}` : 'No statewide ban on holding a phone',
+    phone: NO_PHONE.includes(state) ? 'No phone in your hand while driving' : NO_PHONE_IN[state] ? `No phone in your hand in ${NO_PHONE_IN[state]}` : 'Holding a phone is not banned statewide, but texting may be',
     lights: LIGHTS.includes(state) ? 'Headlights on in the rain' : null,
     speed: speed ? Number(speed) : null,
   };

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, advise } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameDetails, advise } from '../site/js/advice.js';
 
 const units = { speed: (k) => `${k} km/h` };
 const point = (level, label = 'Fog', gusts = 10) => ({ level, label, gusts });
@@ -37,6 +37,12 @@ test('says when waiting does not help', () => {
 test('names what the weather’s name does not tell', () => {
   const all = { ...units, view: (m) => `${m} m`, snow: (cm) => `${cm} cm` };
   assert.equal(nameRisk({ ...point(1, 'Clear'), sideGusts: 52, visibility: 900, newSnow: 3 }, all), 'clear, strong wind from the side, visibility 900 m, about 3 cm of new snow');
+});
+
+test('tells the rain and the wind only where they matter', () => {
+  assert.equal(nameDetails({ rainChance: 10, wind: 20, gusts: 39 }, units), '');
+  assert.equal(nameDetails({ rainChance: null, wind: 20, gusts: null }, units), '');
+  assert.equal(nameDetails({ rainChance: 20, wind: 25, gusts: 40 }, units), '20% chance of rain or snow, wind 25 km/h, gusts 40 km/h');
 });
 
 test('looks at leaving earlier for a trip planned by its arrival', () => {

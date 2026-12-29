@@ -4,7 +4,7 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
 import { leaveTable, departureFor } from './leave.js';
 import { getAlerts, alertsAt } from './alerts.js';
-import { worstOf, nameRisk, nameHazards, advise } from './advice.js';
+import { worstOf, nameRisk, nameHazards, nameDetails, advise } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
@@ -68,6 +68,7 @@ $('arrival').addEventListener('submit', (event) => {
 
 $('use-position').addEventListener('click', usePosition);
 $('share').addEventListener('click', share);
+$('show-worst').addEventListener('click', showWorst);
 $('save').addEventListener('click', toggleSaved);
 $('open-map').addEventListener('click', () => {
   resizeMap(true);
@@ -564,6 +565,7 @@ function showVerdict(shown, units) {
   else if (level > worst.level) $('verdict').textContent = `${RISK[level]}: ${alert.event} ${start.time === 0 ? 'where you start' : `from about ${formatTime(localTime(start, shown.forecasts))}, ${units.distance(start.distance)} in`}.`;
   else $('verdict').textContent = `${RISK[level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
   $('verdict-sign').dataset.level = level;
+  $('show-worst').hidden = level === 0;
 }
 
 // The alerts met on the trip, for this or a later departure.
@@ -578,12 +580,22 @@ function localTime({ time }, forecasts) {
   return { arrival: forecasts[0].arrival + time, offset };
 }
 
-function showAlerts({ official: { missing, outside }, forecasts }, alerts) {
+// Goes to the row of what the verdict names.
+function showWorst() {
+  const worst = worstOf(trip.forecasts);
+  const [alert] = alertsFor(trip, trip.forecasts);
+  const row = alert?.level > worst.level ? $('road').querySelector('.alert') : placeLines.get(worst).closest('li');
+  row.tabIndex = -1;
+  row.focus({ preventScroll: true });
+  row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
+
+function showAlerts({ official: { missing, outside }, forecasts, isOffline }, alerts) {
   const isAbroad = outside === forecasts.length;
   const notes = [];
   if (alerts.length) notes.push(`On the road, look for the official ${alerts.length === 1 ? 'alert' : 'alerts'}: ${alerts.map(({ event }) => event).join(', ')}.`);
   if (isAbroad) notes.push('Official alerts cover the United States only.');
-  else if (missing) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
+  else if (missing || (isOffline && !alerts.length)) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
   else if (!alerts.length) notes.push('No official alerts are out for the times you pass. New ones can come at any time.');
   if (outside && !isAbroad) notes.push('Alerts cover only the part in the United States.');
   $('alerts-status').textContent = notes.join(' ');
@@ -780,7 +792,8 @@ function fillRow(what, row, forecasts, units, shown) {
     placeLines.set(forecast, add(what, 'p', 'place', placeName(forecast)));
     const hazards = nameHazards(forecast, units).join(', ');
     if (hazards) add(what, 'p', 'hazards', hazards.charAt(0).toUpperCase() + hazards.slice(1));
-    add(what, 'p', 'detail', `${forecast.rainChance ?? 0}% rain or snow, wind ${units.speed(forecast.wind)}, gusts ${units.speed(forecast.gusts)}`);
+    const details = nameDetails(forecast, units);
+    if (details) add(what, 'p', 'detail', details.charAt(0).toUpperCase() + details.slice(1));
   } else if (row.kind === 'turn') {
     add(what, 'strong', 'label', row.name);
   } else if (row.kind === 'dark') {
