@@ -41,8 +41,10 @@ test('finds the link inside shared text, on other Google domains', () => {
 test('explains links it cannot use', () => {
   const cases = [
     ['https://maps.app.goo.gl/abc123', /Short links/],
-    ['https://www.google.com/maps/place/Austin', /not a Google Maps directions link/],
-    ['https://maps.google.com/?q=Austin', /not a Google Maps directions link/],
+    ['https://www.google.com/maps/place/', /not a Google Maps directions link/],
+    ['https://maps.google.com/?q=', /not a Google Maps directions link/],
+    ['https://www.google.com/search?q=Austin', /not a Google Maps directions link/],
+    ['https://maps.google.com.evil.example/?q=Austin', /not a Google Maps directions link/],
     ['https://www.google.com/search?daddr=Waco', /not a Google Maps directions link/],
     ['https://maps.google.com/url?saddr=Austin&daddr=Waco', /not a Google Maps directions link/],
     ['https://maps.google.com.evil.example/?saddr=Austin&daddr=Waco', /not a Google Maps directions link/],
@@ -142,4 +144,18 @@ test('reads what the driver wants to avoid from every form of link', () => {
     ['https://www.google.com/maps/dir/Austin/Dallas/', []],
   ];
   for (const [link, avoid] of cases) assert.deepEqual(parseDirectionsLink(link).avoid, avoid, link);
+});
+
+test('takes a link to one place as the destination', () => {
+  const links = [
+    // From the phone app, which leaves out the slash.
+    ['https://maps.google.com?q=Waco,+TX+76701&ftid=0x1:0x2&entry=gps&g_st=ic', { name: 'Waco, TX 76701' }],
+    ['https://www.google.com/maps/place/Waco,+Texas/@31.5,-97.2,12z/data=!3m1!4b1!4m6!3m5!1s0x1:0x2!8m2!3d31.549333!4d-97.1466695!16zL20', { name: 'Waco, Texas', lat: 31.549333, lon: -97.1466695 }],
+    ['https://www.google.com/maps/search/?api=1&query=31.5,-97.1', { name: '31.5,-97.1', lat: 31.5, lon: -97.1 }],
+  ];
+  for (const [link, place] of links) {
+    assert.throws(() => parseDirectionsLink(link), (error) => error instanceof MissingStartError && error.message.includes(`one place, ${place.name}.`));
+    const { stops, mode, avoid } = parseDirectionsLink(link, { lat: 30, lon: -98 });
+    assert.deepEqual([stops, mode, avoid], [[{ name: 'Your location', lat: 30, lon: -98 }, place], 'driving', []]);
+  }
 });

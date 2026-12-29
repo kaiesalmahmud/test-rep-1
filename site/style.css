@@ -50,6 +50,8 @@ input, select { display: block; margin-top: .25rem; font-weight: 400; color: inh
 #check { min-height: 3.5rem; font-size: 1.1875rem; font-weight: 800; }
 /* iPhones make this field as wide as their longest date unless told not to. */
 #departure { -webkit-appearance: none; appearance: none; min-width: 0; }
+/* iPhones draw a list lower than the other fields, which pushes its label down. */
+#units { height: 2.75rem; }
 @media (max-width: 22rem) { form { grid-template-columns: minmax(0, 1fr); } }
 button { border: 0; background: var(--action); color: var(--on-action); font-weight: 700; cursor: pointer; }
 .icon { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
