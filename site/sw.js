@@ -25,9 +25,9 @@ self.addEventListener('fetch', (event) => {
 async function newest(request) {
   const cache = await caches.open(CACHE);
   try {
-    // A request for a page cannot be changed, but its address can be asked for. If
-    // the page has moved, the browser itself has to follow.
+    // A request for a page cannot be changed, but its address can be asked for.
     const response = await (request.mode === 'navigate' ? fetch(request.url, { ...FRESH, redirect: 'manual' }) : fetch(request, FRESH));
+    if (response.type === 'opaqueredirect') return follow(request, response);
     // Keeping a copy may fail for lack of room, which is no reason to wait or stop.
     if (response.ok) cache.put(request, response.clone()).catch(() => {});
     return response;
@@ -35,5 +35,16 @@ async function newest(request) {
     const copy = await cache.match(request, { ignoreSearch: true });
     if (copy) return copy;
     throw error;
+  }
+}
+
+// The page has moved, and the browser has to go there itself. Telling it the new
+// address works in more browsers than handing on the answer, which hides it.
+async function follow(request, response) {
+  try {
+    const { url } = await fetch(request.url, FRESH);
+    return Response.redirect(url);
+  } catch {
+    return response;
   }
 }

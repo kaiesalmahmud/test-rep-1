@@ -98,3 +98,25 @@ test('gets the newest files, and leaves map pictures alone', async () => {
   isOnline = false;
   assert.equal(await ask('https://example.com/app/js/app.js'), 'the copy');
 });
+
+test('sends the browser on when the page has moved', async () => {
+  const code = await readFile(new URL('../site/sw.js', import.meta.url), 'utf8');
+  const listeners = {};
+  const hidden = { type: 'opaqueredirect', ok: false, status: 0 };
+  let canFollow = true;
+  const cache = { put: () => assert.fail('nothing is kept'), match: () => assert.fail('the copy is not used') };
+  new Function('self', 'caches', 'fetch', code)({ registration: { scope: 'https://old.example/app/' }, addEventListener: (name, listener) => { listeners[name] = listener; } }, { open: async () => cache }, async (url, { redirect }) => {
+    if (redirect === 'manual') return hidden;
+    if (!canFollow) throw new TypeError('not allowed');
+    return { ok: true, url: 'https://new.example/' };
+  });
+  const ask = () => {
+    let answer;
+    listeners.fetch({ request: { url: 'https://old.example/app/', mode: 'navigate', method: 'GET' }, respondWith: (promise) => { answer = promise; } });
+    return answer;
+  };
+  const { status, headers } = await ask();
+  assert.deepEqual([status, headers.get('Location')], [302, 'https://new.example/']);
+  canFollow = false;
+  assert.equal(await ask(), hidden);
+});
