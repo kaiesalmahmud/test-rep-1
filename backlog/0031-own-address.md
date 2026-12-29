@@ -2,7 +2,7 @@
 title: Let the app move to weathermile.com
 status: done
 owner: claude
-depends: 0024-saved-trips
+depends: 0025-saved-trips
 ---
 
 ## Why
