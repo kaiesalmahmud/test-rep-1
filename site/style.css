@@ -35,7 +35,7 @@ body { margin: 0; background: var(--page); color: var(--text); font: 1rem/1.45 O
 header { padding-top: 1.375rem; }
 header, form, #status { max-width: 36rem; padding-inline: 1rem; }
 footer > * { padding-inline: 1rem; }
-h1 { margin: 0; font-size: clamp(2.25rem, 11.5vw, 3.75rem); font-weight: 900; line-height: 1; letter-spacing: -.03em; color: var(--fine); }
+h1 { margin: 0; font-size: clamp(2.25rem, 15vw, 3.75rem); font-weight: 900; line-height: 1; letter-spacing: -.03em; color: var(--fine); }
 header p { margin: .625rem 0 0; font-size: 1.1875rem; line-height: 1.3; }
 form { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: .75rem .5rem; align-items: end; padding-block: 1.25rem .5rem; }
 #status { margin: 0; padding-block: .5rem; }
@@ -213,7 +213,7 @@ body:has(#map.full) { overflow: hidden; }
   body:has(#result[hidden]) main { display: contents; }
   body:has(#result[hidden]) footer { align-self: end; }
   #start { padding: 2rem 2rem 0; }
-  h1 { font-size: 4.75rem; }
+  h1 { font-size: 3.625rem; }
   header p { font-size: 1.375rem; }
   form { padding-top: 2rem; }
   #example { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; }
