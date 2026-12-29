@@ -78,6 +78,8 @@ npx playwright install webkit
 npm run test:safari
 ```
 
+GitHub also runs them on every push.
+
 This is not Safari on a real iPhone. The tests cannot catch problems with what iOS
 adds: the question before pasting, the share menu, the date picker, the keyboard and
 its zoom, the Home Screen app, the notch, or a new version of iOS. They also cannot

@@ -1,6 +1,6 @@
 ---
 title: Test the app in Safari's engine
-status: ready
+status: done
 owner: claude
 depends: 0031-own-address
 ---
@@ -16,4 +16,4 @@ Tests in WebKit, the engine of Safari, at the size of an iPhone find some first.
       opening without a connection, on the narrowest and a current iPhone screen
 - [x] They use a made-up trip and ask no service on the internet
 - [x] The README says how to run them and what they cannot catch
-- [ ] They run by themselves on GitHub for every pull request
+- [x] They run by themselves on GitHub for every pull request
