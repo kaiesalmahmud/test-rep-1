@@ -47,12 +47,16 @@ test('fits the screen, before and after there is a trip', async ({ page }) => {
   await page.getByText('Waffle Houses', { exact: true }).tap();
   await page.getByText('Other times to leave, or when to arrive').tap();
   await expect(page.locator('#leave-table')).toBeVisible();
-  await expect(page.locator('#road > .waffle')).toBeVisible();
+  await expect(page.locator('#road > .waffle')).toContainText('+5 min detour'.replaceAll(' ', '\u00a0'));
   await expectNoSidewaysScroll(page);
 });
 
 test('has fields large enough that an iPhone does not zoom in on them', async ({ page }) => {
   await showTrip(page);
+  // A stop brings a field of its own.
+  await page.getByText('Waffle Houses', { exact: true }).tap();
+  await page.locator('#road').getByRole('checkbox').tap();
+  await expect(page.getByLabel('Time here')).toBeVisible();
   const sizes = await page.evaluate(() => [...document.querySelectorAll('input:not([type="checkbox"]), select, textarea')]
     .map((field) => [field.id || field.outerHTML, parseFloat(getComputedStyle(field).fontSize)]));
   expect(sizes.length).toBeGreaterThan(3);
@@ -112,14 +116,16 @@ test('opens a saved trip without a signal', async ({ page, context }) => {
   await expect(page.locator('#road > .weather')).toHaveCount(7);
 });
 
-base.describe('without a connection', () => {
-  base('opens from the copy that the browser keeps', async ({ page, context }) => {
-    await page.goto('./');
+test.describe('without a connection', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('opens from the copy that the browser keeps', async ({ page, context }) => {
     await page.evaluate(() => navigator.serviceWorker.ready);
     // The page now belongs to the worker, which has kept every file.
     await page.reload();
     await context.setOffline(true);
     await page.reload();
     await expect(page.locator('#example-road > li').first()).toBeVisible();
+    expect(await page.evaluate(() => Boolean(window.L)), 'the map library is kept too').toBe(true);
   });
 });

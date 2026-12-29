@@ -1,6 +1,5 @@
 // Stands in for every service on the internet, with one made-up trip: a straight
 // drive of 200 miles east through Kansas, with rain halfway.
-import { readFile } from 'node:fs/promises';
 
 export const NOW = new Date('2027-01-11T15:00:00Z');
 export const SHORT_LINK = 'https://maps.app.goo.gl/MadeUpTrip123';
@@ -12,33 +11,22 @@ const END = { lat: 38.5, lon: -95.4 };
 const MIDDLE = { lat: 38.5, lon: -97.2 };
 export const FULL_LINK = `https://www.google.com/maps/dir/${START.lat},${START.lon}/${END.lat},${END.lon}/`;
 
-const LEAFLET = new URL('../node_modules/leaflet/dist/', import.meta.url);
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 
 // Answers for the services. What is not listed here gets no answer at all.
 export async function standIn(context) {
   await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
   const answer = (address, use) => context.route((url) => url.href.startsWith(address), use);
-  await answer('https://route-weather-links.', (route) => route.fulfill({ body: FULL_LINK, headers: { 'access-control-allow-origin': '*' } }));
+  await answer('https://route-weather-links.', (route) => (route.request().postData() === SHORT_LINK
+    ? route.fulfill({ body: FULL_LINK, headers: { 'access-control-allow-origin': '*' } })
+    : route.fulfill({ status: 400 })));
   await answer('https://valhalla1.openstreetmap.de/route', (route) => route.fulfill({ json: drive() }));
+  // From before the Waffle House to it and past it, and from it onwards: 5 minutes extra.
+  await answer('https://valhalla1.openstreetmap.de/sources_to_targets', (route) => route.fulfill({ json: { sources_to_targets: [[{ time: 600 }, { time: 900 }], [{ time: 0 }, { time: 600 }]] } }));
   await answer('https://api.open-meteo.com/', (route) => route.fulfill({ json: forecast(new URL(route.request().url()).searchParams) }));
   await answer('https://api.weather.gov/', (route) => route.fulfill({ json: { features: [] } }));
   await answer('https://tile.openstreetmap.org/', (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
   await answer('http://localhost:4173/data/waffle-houses.json', (route) => route.fulfill({ json: [[MIDDLE.lat, MIDDLE.lon, ...WAFFLE_HOUSE.split(', ')]] }));
-  // The map library comes from npm, whose copy is packed differently, so the
-  // page's fingerprint of the usual one is taken out.
-  await answer('https://cdnjs.cloudflare.com/ajax/libs/leaflet/', async (route) => {
-    const isStyle = route.request().url().endsWith('.css');
-    await route.fulfill({
-      contentType: isStyle ? 'text/css' : 'text/javascript',
-      headers: { 'access-control-allow-origin': '*' },
-      body: await readFile(new URL(isStyle ? 'leaflet.css' : 'leaflet.js', LEAFLET)),
-    });
-  });
-  await context.route((url) => url.hostname === 'localhost' && url.pathname === '/', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, body: (await response.text()).replaceAll(/ integrity="[^"]*"/g, '') });
-  });
 }
 
 function drive() {
