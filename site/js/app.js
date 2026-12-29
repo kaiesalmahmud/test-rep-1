@@ -314,7 +314,7 @@ function showVerdict(shown, units) {
   const [alert] = alertsFor(shown, shown.forecasts);
   const level = Math.max(worst.level, alert?.level ?? 0);
   const start = alert?.stretches[0].from;
-  if (level === 0) $('verdict').textContent = 'No rough weather expected along the way.';
+  if (level === 0) $('verdict').textContent = 'The forecast shows no rough weather at the points checked.';
   else if (level > worst.level) $('verdict').textContent = `${RISK[level]}: ${alert.event} ${start.time === 0 ? 'where you start' : `from about ${formatTime(localTime(start, shown.forecasts))}, ${units.distance(start.distance)} in`}.`;
   else $('verdict').textContent = `${RISK[level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
   $('verdict-sign').dataset.level = level;
