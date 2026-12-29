@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE, MIN_MARKER_GAP } from '../site/js/markers.js';
+import { visibleMarkers, lineLevels, lineKey, sideOf, ASIDE, WEATHER_SIZE, MARKER_SIZE, MIN_MARKER_GAP } from '../site/js/markers.js';
 
 // Standard Web Mercator projection matching Leaflet's EPSG:3857 map.project.
 function project({ lat, lon }, zoom) {
@@ -86,4 +86,11 @@ test('lists in the key only what the line shows', () => {
   assert.deepEqual(key([0, 0, 2, 2, 1, 1], { dark: [{}], glare: [{}, {}] }), ['fine', 'care', 'hazard', 'glare', 'night']);
   assert.deepEqual(key([0, 0], { dark: [{}] }), ['fine', 'night']);
   assert.deepEqual(key([0, 0], { glare: [{}] }), ['fine', 'glare']);
+});
+
+test('puts the weather beside the road', () => {
+  assert.deepEqual(sideOf([{ x: 0, y: 0 }, { x: 90, y: 40 }, { x: 50, y: 60 }]), { x: 0, y: -ASIDE.up });
+  assert.deepEqual(sideOf([{ x: 0, y: 0 }, { x: 40, y: -90 }]), { x: ASIDE.right, y: 0 });
+  // Room for the name of a city, which is some 14 pixels high.
+  assert.ok(ASIDE.up - WEATHER_SIZE / 2 > 14);
 });

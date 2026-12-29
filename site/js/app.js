@@ -14,7 +14,7 @@ import { nameTowns } from './towns.js';
 import { makeShareLink, tripId, readShareLink, chooseDeparture } from './share.js';
 import { listTrips, saveTrip, updateTrip, removeTrip, snapshotOf } from './saved.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
-import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE } from './markers.js';
+import { visibleMarkers, lineLevels, lineKey, sideOf, MARKER_SIZE, WEATHER_SIZE } from './markers.js';
 import { roadRows } from './road.js';
 import { example } from './example.js';
 import { drawIcon, weatherIcon } from './icons.js';
@@ -1036,14 +1036,15 @@ function draw(points, forecasts, light, route) {
   for (const point of forecasts) bounds.extend([point.lat, point.lon]);
   // The same route keeps the view that the viewer chose.
   const isKept = fitted?.route === route && !isRouteFitted();
-  fitted = { ...fitted, bounds, route };
+  fitted = { ...fitted, bounds, route, side: sideOf(points.map(({ lat, lon }) => map.project([lat, lon], 0))) };
   if (!isKept) fitMap();
 }
 
 function fitMap() {
   // The buttons lie along the top and the key along the bottom, so the route is
-  // fitted between them.
-  map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], animate: false });
+  // fitted between them, with room for the weather beside it.
+  const { bounds, side } = fitted;
+  map.fitBounds(bounds, { paddingTopLeft: [24, 48 - side.y], paddingBottomRight: [24 + side.x, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], animate: false });
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
 }
 
@@ -1109,15 +1110,23 @@ function resizeMap(isFull) {
 function drawMarkers(forecasts, waffles, units) {
   if (!map) return;
   markerLayer.clearLayers();
+  const { side } = fitted;
+  const half = WEATHER_SIZE / 2;
   const weather = forecasts.map((point) => {
     const name = `${formatTime(point)}: ${point.label}, ${units.temperature(point.temperature)}`;
     const marker = L.marker([point.lat, point.lon], {
       title: name,
       alt: name,
       zIndexOffset: point.level * 1000,
-      icon: L.divIcon({ className: `pin level-${point.level}`, html: weatherIcon(point.icon), iconSize: [MARKER_SIZE, MARKER_SIZE] }),
+      icon: L.divIcon({
+        className: `pin weather ${side.x ? 'right' : 'above'} level-${point.level}`,
+        html: weatherIcon(point.icon),
+        iconSize: [WEATHER_SIZE, WEATHER_SIZE],
+        iconAnchor: [half - side.x, half - side.y],
+        popupAnchor: [side.x, side.y - half],
+      }),
     }).bindPopup(name);
-    return { point, marker };
+    return { point, marker, side };
   });
   const stops = waffles.map((place) => {
     const name = `Waffle House, ${place.city}, ${place.state}`;
@@ -1155,8 +1164,8 @@ function updateMarkers() {
   if (!map || !markers.length || map.getZoom() === undefined) return;
   const zoom = map.getZoom();
   const keep = visibleMarkers(
-    markers.map((item) => item.point),
-    (point) => map.project([point.lat, point.lon], zoom),
+    markers.map(({ point, side = { x: 0, y: 0 } }) => ({ level: point.level, position: map.project([point.lat, point.lon], zoom).add(side) })),
+    ({ position }) => position,
   );
   markers.forEach(({ marker }, i) => {
     const shown = markerLayer.hasLayer(marker);

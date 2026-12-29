@@ -4,6 +4,21 @@
 export const MARKER_SIZE = 32;
 export const MIN_MARKER_GAP = MARKER_SIZE + 4;
 
+// The weather stands beside the road, so that the names of cities on it can be read.
+export const WEATHER_SIZE = 26;
+// From the line to the middle of the sign. Names are wider than they are high.
+export const ASIDE = { up: 30, right: 44 };
+
+// The direction from the line to its signs, in pixels: up for a route that mostly
+// goes sideways, and otherwise to the right.
+export function sideOf(positions) {
+  const [width, height] = ['x', 'y'].map((axis) => {
+    const all = positions.map((position) => position[axis]);
+    return all.reduce((most, one) => Math.max(most, one), -Infinity) - all.reduce((least, one) => Math.min(least, one), Infinity);
+  });
+  return width >= height ? { x: 0, y: -ASIDE.up } : { x: ASIDE.right, y: 0 };
+}
+
 // Returns the indices of markers that stay visible at the current pixel
 // positions. Higher risk levels are placed first so they are the last to be
 // hidden; within the same level, the start and end stay visible.
