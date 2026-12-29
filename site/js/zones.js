@@ -37,8 +37,10 @@ export function markZones(forecasts, lines, pauses = []) {
     const before = forecasts[i];
     const line = lines.filter(({ time }) => time > before.time && time <= forecast.time);
     const { zone, arrival, offset } = forecast;
-    // Otherwise it is daylight saving that starts or ends.
-    const isBorder = offsetAt(before.zone, arrival, before.offset) !== offset;
+    // If both zones show the same time at the line, it is daylight saving that
+    // starts or ends.
+    const crossing = line.length === 1 ? before.arrival + line[0].time - before.time : arrival;
+    const isBorder = offsetAt(before.zone, crossing, before.offset) !== offsetAt(zone, crossing, offset);
     const isExact = isBorder && line.length === 1 && ![line[0].from, line[0].to].some((state) => !state || SPLIT.includes(state));
     const at = isExact ? line[0] : halfway(before, forecast, pauses);
     forecast.since = at.time;

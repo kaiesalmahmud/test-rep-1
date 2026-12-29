@@ -12,15 +12,15 @@ reviewed them, and its findings that hold up are fixed here.
 
 ## Acceptance criteria
 
-- [ ] The table of times and the arrival keep to the clock when daylight saving
+- [x] The table of times and the arrival keep to the clock when daylight saving
       starts or ends on the way, and daylight saving is never put at a state line
-- [ ] A Waffle House stop that the forecast cannot cover is not shown as counted
-- [ ] A saved trip is known again after it is opened, and keeps its Waffle Houses as
+- [x] A Waffle House stop that the forecast cannot cover is not shown as counted
+- [x] A saved trip is known again after it is opened, and keeps its Waffle Houses as
       they were shown
-- [ ] With a connection, files published minutes ago are used at once
-- [ ] Wind, snow and temperature that are not known count for nothing
-- [ ] “Show it on the road” goes to the alert that the verdict names
-- [ ] Each state line after a stretch abroad tells all rules of the state
-- [ ] A row for an official alert tells how serious it is without color
-- [ ] The privacy page says what GitHub can tell from the town lists
-- [ ] Each fix that can be tested without a browser has a test
+- [x] With a connection, files published minutes ago are used at once
+- [x] Wind, snow and temperature that are not known count for nothing
+- [x] “Show it on the road” goes to the alert that the verdict names
+- [x] Each state line after a stretch abroad tells all rules of the state
+- [x] A row for an official alert tells how serious it is without color
+- [x] The privacy page says what GitHub can tell from the town lists
+- [x] Each fix that can be tested without a browser has a test

@@ -72,14 +72,20 @@ test('gets the newest files, and leaves map pictures alone', async () => {
   const code = await readFile(new URL('../site/sw.js', import.meta.url), 'utf8');
   const listeners = {};
   const asked = [];
-  const cache = { put: async () => {}, match: async () => 'the copy' };
-  const run = new Function('self', 'caches', 'fetch', code);
+  const kept = [];
+  const cache = { addAll: async (requests) => { kept.push(...requests); }, put: async () => {}, match: async () => 'the copy' };
+  const run = new Function('self', 'caches', 'fetch', 'Request', code);
   let isOnline = true;
-  run({ registration: { scope: 'https://example.com/app/' }, addEventListener: (name, listener) => { listeners[name] = listener; } }, { open: async () => cache }, async (request, options) => {
+  run({ registration: { scope: 'https://example.com/app/' }, skipWaiting() {}, addEventListener: (name, listener) => { listeners[name] = listener; } }, { open: async () => cache }, async (request, options) => {
     asked.push([request.url ?? request, options]);
     if (!isOnline) throw new TypeError('offline');
     return { ok: true, clone() {} };
-  });
+  }, class { constructor(url, options) { Object.assign(this, { url, ...options }); } });
+  let installed;
+  listeners.install({ waitUntil: (promise) => { installed = promise; } });
+  await installed;
+  assert.ok(kept.some(({ url }) => url === 'js/app.js'));
+  assert.ok(kept.every((request) => request.cache === 'no-cache'));
   const ask = (url, mode = 'cors') => {
     let answer;
     listeners.fetch({ request: { url, mode, method: 'GET' }, respondWith: (promise) => { answer = promise; } });

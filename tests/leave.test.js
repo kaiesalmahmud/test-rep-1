@@ -38,3 +38,11 @@ test('keeps to the clock when it changes on the way', () => {
   assert.equal(departureFor('2027-03-14T18:00', inNewYork, 7200), at('2027-03-14T20:00:00Z'));
   assert.equal(departureFor('2027-11-07T18:00', inNewYork, 7200), at('2027-11-07T21:00:00Z'));
 });
+
+test('goes on to the next time that exists where the clock skips one', () => {
+  const inHavana = (seconds) => offsetAt('America/Havana', seconds);
+  const [, sunday] = leaveTable({ now: at('2027-03-13T17:00:00Z'), offsetAt: inHavana, rate: () => 0 });
+  assert.equal(sunday.start, at('2027-03-14T05:00:00Z'));
+  assert.equal(departureFor('2027-03-14T02:30', (seconds) => offsetAt('America/New_York', seconds), 0), at('2027-03-14T07:30:00Z'));
+  assert.equal(departureFor('2027-03-28T02:30', (seconds) => offsetAt('Europe/Berlin', seconds), 0), at('2027-03-28T01:30:00Z'));
+});

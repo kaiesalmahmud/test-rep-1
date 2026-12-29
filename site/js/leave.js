@@ -28,8 +28,10 @@ export function departureFor(field, offsetAt, duration) {
 }
 
 // The moment at which a clock shows a time. The first guess can be on the wrong
-// side of a change of the clock.
+// side of a change of the clock. For a time that the clock skips, one of the two is
+// before the change, and the later one is the time that it shows instead.
 function toMoment(local, offsetAt) {
   const guess = local - offsetAt(local);
-  return local - offsetAt(guess);
+  const moment = local - offsetAt(guess);
+  return offsetAt(moment) === offsetAt(guess) ? moment : Math.max(guess, moment);
 }

@@ -50,3 +50,10 @@ test('puts the change where the drive is, not where a stop is', () => {
   const [change] = markZones(forecasts, [], [{ time: 1800.5, seconds: 7200 }]);
   assert.deepEqual([change.drive, change.time, change.distance], [2700, 9900, 75000]);
 });
+
+test('tells daylight saving from a state line that has the same time on both sides', () => {
+  const made = (start) => [['America/Phoenix', -7], ['America/Denver', -6]].map(([zone, hours], i) => ({ lat: 35, lon: -109.5 + i, time: i * 1800, distance: i * 50000, arrival: at(start) + i * 1800, zone, offset: hours * HOUR }));
+  const line = { time: 900, distance: 25000, from: 'Arizona', to: 'New Mexico' };
+  assert.equal(markZones(made('2027-03-14T08:40:00Z'), [line])[0].isExact, false);
+  assert.equal(markZones(made('2027-03-14T08:50:00Z'), [line])[0].isExact, true);
+});

@@ -72,6 +72,8 @@ export function stateLines(points, states) {
   }
   // The states where the trip starts and ends count, however close the line is.
   runs = runs.filter(({ name, at, to }, i) => to.time - at.time >= BRIEF || (name && (i === 0 || i === runs.length - 1)));
+  // What was left out can have stood between two parts of one stretch.
+  runs = runs.filter(({ name }, i) => i === 0 || name !== runs[i - 1].name);
   // Back in the state it left, as after a long bridge, nothing has changed.
   runs = runs.filter(({ name }, i) => name || i === 0 || runs[i - 1].name !== runs[i + 1]?.name);
   return runs.slice(1).flatMap(({ name, at }, i) => (!name || name === runs[i].name ? [] : [{ ...at, from: runs[i].name, to: name }]));
