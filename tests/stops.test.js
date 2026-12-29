@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { pausesOf, shift, shiftTime, shiftStretch, withPauses } from '../site/js/stops.js';
+
+const point = (time) => ({ lat: 30, lon: -90 + time / 1000, time, distance: time * 30 });
+const points = [0, 1000, 2000, 3000].map(point);
+const stops = [{ name: 'A' }, { name: 'Lunch', stay: 30 }, { name: 'B' }];
+const route = { via: [point(1500)], duration: 3000 };
+
+test('puts the stops of the link and the added ones in driving order', () => {
+  const near = { ...point(500), chosen: true, detour: 120 };
+  const pauses = pausesOf(stops, route, [{ ...point(2500), chosen: false }, near, { ...point(3000), chosen: true, stay: 15 }]);
+  assert.deepEqual(pauses.map(({ time, seconds, starts, ends }) => [time, seconds, starts, ends]), [
+    // The usual half hour, and the way there.
+    [500, 1920, 500, 2420],
+    [1500, 1800, 3420, 5220],
+    // One at the end still delays the arrival.
+    [2999, 900, 6719, 7619],
+  ]);
+  assert.deepEqual(pauses.map(({ place }) => place.name ?? place.time), [500, 'Lunch', 3000]);
+  assert.deepEqual(pausesOf([stops[0], { name: 'Pass by' }, stops[2]], route, []), []);
+});
+
+test('moves everything after a stop, but not the arrival there', () => {
+  const pauses = pausesOf(stops, route, []);
+  assert.deepEqual([0, 1500, 1501, 3000].map((time) => shiftTime(time, pauses)), [0, 1500, 3301, 4800]);
+  assert.deepEqual(shift(points[2], pauses), { ...points[2], time: 3800, drive: 2000 });
+});
+
+test('stands still on the line during a stop', () => {
+  const line = withPauses(points, pausesOf(stops, route, []));
+  assert.deepEqual(line.map(({ time }) => time), [0, 1000, 1500, 3300, 3800, 4800]);
+  assert.deepEqual([line[2].lon, line[2].distance], [line[3].lon, line[3].distance]);
+  assert.equal(line[2].lon, -88.5);
+  assert.deepEqual(withPauses(points, []).map(({ time }) => time), [0, 1000, 2000, 3000]);
+});
+
+test('cuts a stretch where the drive stops on it', () => {
+  const parts = shiftStretch({ from: points[1], to: points[2], isSample: true }, pausesOf(stops, route, []));
+  assert.deepEqual(parts.map(({ from, to, isSample }) => [from.time, to.time, isSample]), [[1000, 1500, true], [1500, 3300, true], [3300, 3800, true]]);
+  assert.equal(shiftStretch({ from: points[1], to: points[1] }, []).length, 1);
+});

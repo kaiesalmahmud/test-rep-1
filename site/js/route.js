@@ -51,6 +51,7 @@ function readTrip({ legs, summary }, avoid) {
   const coordinates = [];
   const durations = [];
   const roads = new Map();
+  const legEnds = [];
   for (const { shape, maneuvers } of legs) {
     const line = decodeLine(shape);
     // Each leg starts where the one before it ended.
@@ -64,16 +65,20 @@ function readTrip({ legs, summary }, avoid) {
         roads.set(name, (roads.get(name) ?? 0) + length);
       }
     }
+    legEnds.push(coordinates.length - 1);
   }
   // The two longest roads, in the order they are driven.
   const main = [...roads.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([name]) => name);
   const total = { distance: summary.length * 1000, duration: summary.time };
+  const points = timePoints(coordinates, durations, total);
   return {
     name: [...roads.keys()].filter((name) => main.includes(name)).join(' and '),
     tolls: uses.tolls,
     unavoided: avoid.filter((road) => uses[road]),
     ...total,
-    points: timePoints(coordinates, durations, total),
+    points,
+    // Where the route meets the stops on the way.
+    via: legEnds.slice(0, -1).map((i) => points[i]),
   };
 }
 
@@ -109,12 +114,16 @@ export async function getRoute(stops, fetchFn = fetch) {
   if (body.code === 'NoRoute' || body.code === 'NoSegment') throw new Error('There is no driving route between these places.');
   if (body.code !== 'Ok') throw new Error('The route service is not answering. Try again in a minute.');
   const [route] = body.routes;
+  const points = timePoints(route.geometry.coordinates, route.legs.flatMap((leg) => leg.annotation?.duration ?? []), route);
+  let time = 0;
+  const legEnds = route.legs.map((leg) => (time += leg.duration));
   return {
     name: '',
     tolls: false,
     distance: route.distance,
     duration: route.duration,
-    points: timePoints(route.geometry.coordinates, route.legs.flatMap((leg) => leg.annotation?.duration ?? []), route),
+    points,
+    via: legEnds.slice(0, -1).map((end) => points.find((point) => point.time >= end - 1) ?? points.at(-1)),
   };
 }
 

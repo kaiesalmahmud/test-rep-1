@@ -29,6 +29,7 @@ hours over the next week.
 - Tick Waffle Houses to stop at, and open the trip with them in Google Maps. Tap
   one on the map to copy its address.
 - Say when you need to arrive, and get the time to leave.
+- Set how long you stay at each stop. Everything after it moves along.
 - Share the trip as a link. Anyone who has the link can see the places in it.
 - Press Change for another link, start time or units.
 

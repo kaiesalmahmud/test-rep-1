@@ -12,7 +12,7 @@ test('opens the same trip that was shared', () => {
   const url = new URL(makeShareLink(`${page}#old`, { ...trip, from: { lat: 32.8, lon: -83.6 }, waffles: true, picks }));
   assert.equal(url.origin + url.pathname + url.search, page);
   assert.deepEqual(readShareLink(url.hash), {
-    link, leave: 1798200000, length: 266000, units: 'metric', from: { lat: 32.8, lon: -83.6 }, waffles: true,
+    link, leave: 1798200000, length: 266000, units: 'metric', from: { lat: 32.8, lon: -83.6 }, stays: [], waffles: true,
     picks: [{ lat: 32.12346, lon: -83.5 }, { lat: 31, lon: -82.00001 }],
   });
 });
@@ -24,10 +24,19 @@ test('leaves out what the trip does not have', () => {
   assert.deepEqual(readShareLink(new URL(makeShareLink(page, { ...trip, waffles: true })).hash).waffles, true);
 });
 
+test('keeps the time at each stop', () => {
+  const picks = [{ lat: 32, lon: -83, stay: 45 }, { lat: 31, lon: -82 }];
+  const { hash } = new URL(makeShareLink(page, { ...trip, stays: [0, 90], waffles: true, picks }));
+  const read = readShareLink(hash);
+  assert.deepEqual([read.stays, read.picks], [[0, 90], picks]);
+  assert.deepEqual(readShareLink('#link=x&stays=5_-1_x_9999').stays, [5, undefined, undefined, undefined]);
+  assert.deepEqual(readShareLink('#link=x&waffles=1,2,soon').picks, [{ lat: 1, lon: 2 }]);
+});
+
 test('ignores parts that make no sense', () => {
   for (const hash of ['', '#', '#map', '#leave=5']) assert.equal(readShareLink(hash), null);
   assert.deepEqual(readShareLink('#link=x&leave=soon&length=-4&units=miles&from=99,200&waffles=1,2_oops_95,1_%zz'), {
-    link: 'x', leave: undefined, length: undefined, units: undefined, from: undefined, waffles: true, picks: [{ lat: 1, lon: 2 }],
+    link: 'x', leave: undefined, length: undefined, units: undefined, from: undefined, stays: [], waffles: true, picks: [{ lat: 1, lon: 2 }],
   });
 });
 

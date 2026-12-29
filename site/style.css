@@ -209,6 +209,8 @@ body:has(#map.full) { overflow: hidden; }
 .what label > span { flex: 1; min-width: 0; }
 .what label strong, .what label .detail { display: block; }
 .what input { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; accent-color: #0b4ea2; }
+.stay { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; font-size: .9375rem; }
+.stay select { width: auto; margin: 0; color: #0e1a22; background: #fff; }
 .group summary { font-weight: 700; }
 .group label + label { margin-top: .5rem; }
 .alert-box { color: #0e1a22; background: #fff; border: 2px solid #8f5300; border-radius: .375rem; }

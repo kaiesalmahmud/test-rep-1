@@ -35,7 +35,8 @@ export function lightAlong(points, forecasts) {
     const { height, direction } = sunAt(place, forecasts[0].arrival + place.time);
     const { code } = nearest(forecasts, place.time);
     const turn = Math.abs(((direction - headingAt(places, i) + 540) % 360) - 180);
-    return { place, height, seconds: (places[i + 1] ?? place).time - place.time, isDark: height < DARK, isGlaring: height > SUNSET && height < LOW && turn <= AHEAD && code <= 2 };
+    const isMoving = places[i + 1]?.distance !== place.distance;
+    return { place, height, seconds: (places[i + 1] ?? place).time - place.time, isDark: height < DARK, isGlaring: isMoving && height > SUNSET && height < LOW && turn <= AHEAD && code <= 2 };
   });
   const turns = looks.slice(1).flatMap(({ place, height }, i) => {
     const wasUp = looks[i].height > SUNSET;

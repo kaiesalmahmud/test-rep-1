@@ -3,7 +3,7 @@
 import { sunAt } from './sun.js';
 
 const MOST_WAFFLES = 3; // In a row, before they fold into one line.
-const ORDER = ['weather', 'turn', 'alert', 'dark', 'glare', 'waffle']; // For things at the same moment.
+const ORDER = ['weather', 'stop', 'turn', 'alert', 'dark', 'glare', 'waffle']; // For things at the same moment.
 
 // Text is dark on every day color and white on every night one, so each keeps
 // enough contrast.
@@ -13,11 +13,12 @@ const NIGHT = [[-12, '#10142f'], [-6, '#232757'], [0, '#45407a']];
 
 // The rows from start to finish. Each has the time and distance of the moment,
 // `isDay`, the colors of the `sky` at its top and bottom, and the road's `surface`.
-export function roadRows({ forecasts, light, alerts, waffles }) {
+export function roadRows({ forecasts, light, alerts, waffles, stops = [] }) {
   const [first, last] = [forecasts[0], forecasts.at(-1)];
   const on = ({ time, distance, lat, lon }) => ({ time, distance, lat, lon });
   const events = [
     ...forecasts.slice(1, -1).map((forecast) => ({ kind: 'weather', forecast, ...on(forecast) })),
+    ...stops.map((stop) => ({ kind: 'stop', stop, ...on(stop) })),
     ...light.turns.map(({ name, at }) => ({ kind: 'turn', name, ...on(at) })),
     ...alerts.map((alert) => ({ kind: 'alert', alert, ...on(alert.stretches[0].from) })),
     ...['dark', 'glare'].flatMap((kind) => light[kind].map(({ from, to }) => ({ kind, to, ...on(from) }))),

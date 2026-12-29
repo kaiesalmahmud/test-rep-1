@@ -86,3 +86,9 @@ test('finds sunrise after a dark start, and nothing at midday', () => {
   assert.equal(minutes(morning.dark[0].from), 0);
   assert.deepEqual(drive(1, '2026-03-20T11:00:00Z', 1), { dark: [], glare: [], turns: [], startsLight: true });
 });
+
+test('has no glare while standing still', () => {
+  const points = [[0, 0], [1, 60], [1, 5000]].map(([lon, time]) => ({ lat: 0, lon: -lon / 10, time, distance: lon * 11000 }));
+  const forecasts = points.map(({ time }) => ({ time, arrival: at('2026-03-20T17:00:00Z') + time, code: 0 }));
+  assert.equal(lightAlong(points, forecasts).glare.length, 0);
+});
