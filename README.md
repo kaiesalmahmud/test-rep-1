@@ -1,7 +1,7 @@
 # Weathermile
 
 Paste a Google Maps directions link and see the weather along the drive, at the
-time you would reach each part of it: <https://kaiesalmahmud.github.io/weathermile/>
+time you would reach each part of it: <https://weathermile.com/>
 
 <img src="docs/weathermile.png" alt="A made-up trip on a phone: a green road sign with the trip, a warning about freezing rain, and a road with the weather at each time and mile" width="320">
 
@@ -79,5 +79,5 @@ npx wrangler@4 deploy --config worker/wrangler.toml
 ```
 
 It prints the helper's address, which belongs in `HELPER` in
-`site/js/short-link.js`. If the site moves to another host, change `ALLOWED_ORIGIN` in
-`worker/wrangler.toml`.
+`site/js/short-link.js`. If the site moves to another host, add it to
+`ALLOWED_ORIGINS` in `worker/wrangler.toml` and publish the helper first.

@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker/index.js';
 
-const env = { ALLOWED_ORIGIN: 'https://site.example' };
+const env = { ALLOWED_ORIGINS: 'https://site.example https://older.example' };
+const site = 'https://site.example';
 const full = 'https://www.google.com/maps/dir/Austin/Waco/';
 
 // Asks the worker, with Google replaced by `google`.
-async function ask(t, body, google, { origin = env.ALLOWED_ORIGIN, method = 'POST' } = {}) {
+async function ask(t, body, google, { origin = site, method = 'POST' } = {}) {
   const asked = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     asked.push([url, options.redirect]);
@@ -22,7 +23,7 @@ const leadsTo = (location) => () => new Response(null, { status: 302, headers: l
 test('answers with the address a short link leads to', async (t) => {
   for (const link of ['https://maps.app.goo.gl/Ab_c-1', 'https://maps.app.goo.gl/Ab_c-1?g_st=ic']) {
     assert.deepEqual(await ask(t, link, leadsTo(full)), {
-      status: 200, text: full, allowed: env.ALLOWED_ORIGIN, asked: [['https://maps.app.goo.gl/Ab_c-1', 'manual']],
+      status: 200, text: full, allowed: site, asked: [['https://maps.app.goo.gl/Ab_c-1', 'manual']],
     });
   }
 });
@@ -64,7 +65,7 @@ test('stops reading a body that is too long', async (t) => {
     },
   });
   t.mock.method(globalThis, 'fetch', () => assert.fail('nothing should be fetched'));
-  const request = new Request('https://helper.example/', { method: 'POST', headers: { Origin: env.ALLOWED_ORIGIN }, body, duplex: 'half' });
+  const request = new Request('https://helper.example/', { method: 'POST', headers: { Origin: site }, body, duplex: 'half' });
   assert.equal((await worker.fetch(request, env)).status, 400);
   assert.ok(sent < 10, `read ${sent} pieces`);
 });
@@ -80,4 +81,11 @@ test('says so when Google does not answer', async (t) => {
     assert.equal((await ask(t, 'https://maps.app.goo.gl/abc', () => new Response('busy', { status }))).status, 502, status);
   }
   assert.equal((await ask(t, 'https://maps.app.goo.gl/abc', () => { throw new TypeError('down'); })).status, 502);
+});
+
+test('answers each address of the site by its own name', async (t) => {
+  const link = 'https://maps.app.goo.gl/Ab_c-1';
+  const { status, allowed } = await ask(t, link, leadsTo(full), { origin: 'https://older.example' });
+  assert.deepEqual([status, allowed], [200, 'https://older.example']);
+  for (const origin of [env.ALLOWED_ORIGINS, 'https://older.example.org']) assert.equal((await ask(t, link, leadsTo(full), { origin })).status, 403);
 });
