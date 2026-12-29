@@ -20,8 +20,9 @@ leave in the next 12 hours if there is one.
 
 ## What you can do
 
-- Paste a full or a short link, on a phone or a computer. A link that starts from
-  “Your location” can use your current position.
+- Paste a full or a short link with one button, on a phone or a computer. Until
+  then the page shows an example drive. A link that starts from “Your location”
+  can use your current position.
 - Pick another route if Google Maps shows a different one. Links that avoid tolls
   or highways are followed where possible.
 - Tick Waffle Houses to stop at, and open the trip with them in Google Maps. Tap

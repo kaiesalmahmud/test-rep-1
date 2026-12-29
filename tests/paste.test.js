@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readClipboard } from '../site/js/paste.js';
+import { readClipboard, mainAction } from '../site/js/paste.js';
 
 const LINK = 'https://maps.app.goo.gl/example';
 const item = (content) => ({
@@ -73,4 +73,11 @@ test('reads the rest when one kind cannot be read', async () => {
     };
     assert.equal(await readClipboard({ read: async () => [copied] }), LINK);
   }
+});
+
+test('the main button pastes only when there is no link and the browser can', () => {
+  assert.deepEqual(mainAction('', true), { pastes: true, label: 'Paste link and show weather' });
+  assert.deepEqual(mainAction(' ', true), { pastes: true, label: 'Paste link and show weather' });
+  assert.deepEqual(mainAction(LINK, true), { pastes: false, label: 'Show weather' });
+  assert.deepEqual(mainAction('', false), { pastes: false, label: 'Show weather' });
 });
