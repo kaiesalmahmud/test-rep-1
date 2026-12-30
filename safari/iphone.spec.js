@@ -453,6 +453,105 @@ test('shows the whole drive on the first screen, and goes to where it is tapped'
   await expect(page.locator('#road > .weather:focus')).toContainText('100 mi');
 });
 
+test('goes back to the first page for a new trip, and to the trip from there', async ({ page }) => {
+  await showTrip(page);
+  await showWaffles(page);
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await expect(page.locator('#scene .hills')).toBeVisible();
+  await expect(page.locator('#result')).toBeHidden();
+  await expect(page.locator('#link')).toHaveValue('');
+  const back = page.getByRole('button', { name: 'Back to this trip' });
+  await expect(back).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  // The first page stays when it loads again, and still knows the trip.
+  await page.reload();
+  await expect(page.locator('#result')).toBeHidden();
+  await back.tap();
+  await expectRain(page);
+  await expect(page.locator('#road > .waffle')).toBeVisible();
+  await expect(page.locator('#samples')).toBeHidden();
+});
+
+test('lists a trip that was left only once when it is saved, and forgets it when removed', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await expect(page.locator('#saved-list .open')).toBeVisible();
+  await expect(page.locator('#go-back')).toBeHidden();
+  await page.locator('#saved-list .remove').tap();
+  await expect(page.locator('#go-back')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#go-back')).toBeHidden();
+});
+
+test('keeps the trip on show when the one that was left is removed', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.getByRole('link', { name: 'Miami to Key West' }).tap();
+  await expect(page.locator('#places')).toHaveText('Miami to Key West');
+  // Another time to leave takes the link out of the address, so only the copy in the tab is left.
+  await page.locator('#slide').press('ArrowRight');
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.locator('#saved-list .remove').tap();
+  await page.reload();
+  await expect(page.locator('#places')).toHaveText('Miami to Key West');
+});
+
+test('opens a sample trip with one tap, and keeps the way back to an own trip', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.getByRole('link', { name: 'Miami to Key West' }).tap();
+  await expect(page.locator('#places')).toHaveText('Miami to Key West');
+  await expect(page.locator('#leave')).toContainText('9:00 AM');
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await expect(page.locator('#go-back')).toContainText('Great Bend');
+  // The browser's own way back leads to the first page too.
+  await page.getByRole('link', { name: 'Denver to Moab' }).tap();
+  await expect(page.locator('#places')).toHaveText('Denver to Moab');
+  await page.goBack();
+  await expect(page.locator('#result')).toBeHidden();
+  await expect(page.locator('#go-back')).toContainText('Great Bend');
+});
+
+test('keeps the trip that was opened after a sample when the page loads again', async ({ page, context }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  const isForecast = (url) => url.hostname === 'api.open-meteo.com';
+  const fail = (route) => route.abort();
+  await context.route(isForecast, fail);
+  await page.getByRole('link', { name: 'Miami to Key West' }).tap();
+  await expect(page.locator('#status')).toHaveClass('error');
+  await context.unroute(isForecast, fail);
+  await page.getByRole('button', { name: 'Back to this trip' }).tap();
+  await expect(page.locator('#places')).toContainText('Great Bend');
+  await page.reload();
+  await expect(page.locator('#places')).toContainText('Great Bend');
+  // The same goes for a saved one.
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.getByRole('link', { name: 'Miami to Key West' }).tap();
+  await expect(page.locator('#places')).toHaveText('Miami to Key West');
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.locator('#saved-list .open').tap();
+  await expect(page.locator('#places')).toContainText('Great Bend');
+  await page.reload();
+  await expect(page.locator('#places')).toContainText('Great Bend');
+});
+
+test('tries a sample again after it did not load', async ({ page, context }) => {
+  const isForecast = (url) => url.hostname === 'api.open-meteo.com';
+  const fail = (route) => route.abort();
+  await context.route(isForecast, fail);
+  const sample = page.getByRole('link', { name: 'Miami to Key West' });
+  await sample.tap();
+  await expect(page.locator('#status')).toHaveClass('error');
+  await context.unroute(isForecast, fail);
+  await sample.tap();
+  await expect(page.locator('#places')).toHaveText('Miami to Key West');
+});
+
 test('opens a shared trip instead of the one that was on show', async ({ page }) => {
   await showTrip(page);
   const leave = Date.parse('2027-01-12T16:00:00Z') / 1000;

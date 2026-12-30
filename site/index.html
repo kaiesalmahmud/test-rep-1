@@ -82,10 +82,17 @@
       <p id="status" role="status"></p>
       <p id="progress" role="status"></p>
       <button id="use-position" type="button" hidden>Use my current position</button>
+      <button id="go-back" type="button" hidden><strong></strong> <span>Back to this trip</span></button>
       <section id="saved" aria-labelledby="saved-title" hidden>
         <h2 id="saved-title">Saved on this device</h2>
         <ul id="saved-list"></ul>
       </section>
+      <p id="samples">
+        <span>Or try a sample trip</span>
+        <a href="#link=https%3A%2F%2Fwww.google.com%2Fmaps%2Fdir%2FMiami%2C%2BFL%2FKey%2BWest%2C%2BFL%2Fdata%3D%214m10%214m9%211m3%212m2%211d-80.1918%212d25.7617%211m3%212m2%211d-81.78%212d24.5551%213e0">Miami to Key West</a>
+        <a href="#link=https%3A%2F%2Fwww.google.com%2Fmaps%2Fdir%2FDenver%2C%2BCO%2FMoab%2C%2BUT%2Fdata%3D%214m10%214m9%211m3%212m2%211d-104.9903%212d39.7392%211m3%212m2%211d-109.5498%212d38.5733%213e0">Denver to Moab</a>
+        <a href="#link=https%3A%2F%2Fwww.google.com%2Fmaps%2Fdir%2FNew%2BYork%2C%2BNY%2FBoston%2C%2BMA%2Fdata%3D%214m10%214m9%211m3%212m2%211d-74.006%212d40.7128%211m3%212m2%211d-71.0589%212d42.3601%213e0">New York to Boston</a>
+      </p>
     </div>
     <section id="example" aria-labelledby="example-title">
       <h2 id="example-title">An example drive</h2>
@@ -93,6 +100,7 @@
     </section>
     <section id="result" aria-labelledby="places" hidden>
       <div id="panel">
+        <button id="new-trip" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>New trip</button>
         <div id="sign">
           <h2 id="places" tabindex="-1"></h2>
           <p id="times"><span id="leave"></span> <span id="totals"></span> <span id="arrive"></span></p>

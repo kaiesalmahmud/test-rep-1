@@ -3,6 +3,7 @@
 
 const KEY = 'trips';
 const LAST = 'last';
+const LEFT = 'left';
 const MOST = 10; // Each takes up to about 100 kB, and browsers allow about 5 MB.
 const POINTS = 600; // Enough for the line on the map.
 const FOREVER = 1e15; // Stands for Infinity, which JSON cannot hold.
@@ -35,16 +36,36 @@ export function removeTrip(storage, id) {
 // The trip on show, for when the browser loads the page again. It belongs in storage
 // that ends with the browser tab, since nobody asked to save it. Null if there is none.
 export function lastTrip(storage) {
-  try {
-    const trip = read(storage, LAST);
-    return typeof trip?.hash === 'string' ? trip : null;
-  } catch {
-    return null;
-  }
+  return readOne(storage, LAST);
 }
 
 export function keepLast(storage, trip) {
   write(storage, LAST, trip);
+}
+
+// For when no trip is on show any more.
+export function dropLast(storage) {
+  storage.removeItem(LAST);
+}
+
+// The trip that was left for the first page, to go back to. Null if there is none.
+export function leftTrip(storage) {
+  return readOne(storage, LEFT);
+}
+
+// Null forgets the trip that was left.
+export function keepLeft(storage, trip) {
+  storage.removeItem(LEFT);
+  if (trip) write(storage, LEFT, trip);
+}
+
+function readOne(storage, key) {
+  try {
+    const trip = read(storage, key);
+    return typeof trip?.hash === 'string' ? trip : null;
+  } catch {
+    return null;
+  }
 }
 
 function read(storage, key) {
