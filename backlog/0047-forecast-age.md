@@ -1,6 +1,6 @@
 ---
 title: Keep the time at which the forecast was really fetched
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,10 +13,10 @@ Priority: High. Covers F03 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] The time belongs to the forecast answer, and only a new answer changes it
-- [ ] Moving the slider, changing units or stops, and saving leave it as it is
-- [ ] Opening a kept trip without a connection shows that time
-- [ ] A trip kept by an older version says “saved” with its time, not when the forecast is from
+- [x] The time belongs to the forecast answer, and only a new answer changes it
+- [x] Moving the slider, changing units or stops, and saving leave it as it is
+- [x] Opening a kept trip without a connection shows that time
+- [x] A trip kept by an older version says “saved” with its time, not when the forecast is from
 
 ## How to check
 

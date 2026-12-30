@@ -78,10 +78,10 @@ function write(storage, key, content) {
 
 // What it takes to show a trip again without asking any service, with the
 // chosen Waffle Houses and scenic stops if those are on.
-export function snapshotOf({ link, stops, route, mode, avoid, forecasts, pauses, official, isUnderWay }, hasWaffles, hasScenic) {
+export function snapshotOf({ link, stops, route, mode, avoid, forecasts, fetched, pauses, official, isUnderWay }, hasWaffles, hasScenic) {
   const { points, waffles = [], picks, scenic = [], scenicPicks, ...rest } = route;
   const isChosen = ({ chosen }) => chosen;
   const step = Math.ceil(points.length / POINTS);
   const line = points.filter((_, i) => i % step === 0 || i === points.length - 1);
-  return { link, stops, mode, avoid, forecasts, pauses, official, isUnderWay, route: { ...rest, points: line, waffles: hasWaffles ? waffles.filter(isChosen) : [], scenic: hasScenic ? scenic.filter(isChosen) : [] } };
+  return { link, stops, mode, avoid, forecasts, fetched, pauses, official, isUnderWay, route: { ...rest, points: line, waffles: hasWaffles ? waffles.filter(isChosen) : [], scenic: hasScenic ? scenic.filter(isChosen) : [] } };
 }

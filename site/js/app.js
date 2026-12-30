@@ -296,7 +296,7 @@ function entryOf(shown) {
     name: nameTrip(shown.stops),
     hash: new URL(linkTo(shown)).hash,
     when: formatTime(shown.forecasts[0]),
-    checked: Date.now() / 1000,
+    checked: shown.checked,
     snapshot: snapshotOf(shown, $('show-waffles').checked, $('show-scenic').checked),
   };
 }
@@ -372,16 +372,18 @@ function showSaved() {
 // Shows a saved trip as it was, when there is no way to get a new forecast.
 function showOffline({ snapshot, checked }) {
   dropSlide();
-  const { stops, route, pauses } = snapshot;
+  const { stops, route, pauses, fetched } = snapshot;
   // The road shows what the places and pauses hold, so they must be the same ones.
   const own = [...stops, ...route.waffles, ...route.scenic ?? []];
   const same = ({ name, address, lat, lon }) => own.find((place) => place.name === name && place.address === address && place.lat === lat && place.lon === lon);
   for (const pause of pauses) pause.place = same(pause.place);
-  trip = { ...snapshot, routes: [route], road: withPauses(route.points, pauses), better: null, hoursCompared: 0, isOffline: true };
+  trip = { ...snapshot, routes: [route], road: withPauses(route.points, pauses), better: null, hoursCompared: 0, checked, isOffline: true };
   $('show-waffles').checked = route.waffles.length > 0;
   $('show-scenic').checked = route.scenic?.length > 0;
   $('status').classList.remove('error');
-  $('status').textContent = `No new forecast could be loaded. This one is from ${new Date(checked * 1000).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`;
+  const at = new Date((fetched ?? checked) * 1000).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  // Copies from before this app kept `fetched` only know when they were saved.
+  $('status').textContent = `No new forecast could be loaded. ${fetched ? `This one is from ${at}.` : `This trip was saved ${at}, and its forecast may be older.`}`;
   $('result').hidden = false;
   showTripPage();
   show(trip);
@@ -659,12 +661,12 @@ async function check(found, position, shared, saved) {
     }
     const timed = timeTrip({ stops, route });
     // Alerts keep to the driving times, since the stops can change.
-    const [{ forecasts, places }, official] = await Promise.all([getForecasts(timed.samples, departure), getAlerts(route.points, samplePoints(route.points, route.duration))]);
+    const [{ forecasts, places, fetched }, official] = await Promise.all([getForecasts(timed.samples, departure), getAlerts(route.points, samplePoints(route.points, route.duration))]);
     if (id !== request) return;
     say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`].join(' ').trim());
     // Another time to leave can miss an alert or meet one, so it takes both answers.
     const { better, hoursCompared } = compareTimes(timed.samples, places, departure, { alertsFor: (then) => alertsFor({ official, ...timed }, then) });
-    trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
+    trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
     $('arrival-status').textContent = '';
     $('result').hidden = false;
     $('result').inert = false;
