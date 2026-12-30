@@ -27,6 +27,12 @@ test('shows every forecast of a row that stands for several', () => {
   assert.ok(sky.some(([color, at]) => color === '#cccccc' && at === 40));
 });
 
+test('goes from the sunset through the twilight to the night', () => {
+  const sunset = row(50, { kind: 'turn', name: 'Sunset', skyBetween: [{ distance: 60, sky: '#dddddd' }] });
+  const { sky } = stripOf([row(0), sunset, row(100, { isDay: false, sky: '#111111' })], []);
+  assert.deepEqual(sky.slice(-3), [['#dddddd', 50], ['#dddddd', 60], ['#111111', 100]]);
+});
+
 test('keeps the roughest weather where there is no room for every icon', () => {
   const rows = Array.from({ length: 21 }, (_, i) => row(i * 5, { forecast: { icon: String(i), level: i === 9 ? 2 : 0 } }));
   const { icons } = stripOf(rows, []);

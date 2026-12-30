@@ -63,6 +63,7 @@ test('tells the same weather once, and unfolds to each forecast', async ({ page 
   await expect(rain.locator('.temperature')).toHaveText('46 to 50°F');
   await expect(rain.locator('.detail')).toContainText('At worst 60% chance');
   await expect(rain.locator('li').first()).toBeHidden();
+  await expect(rain.locator('summary')).toHaveText(/^Until\s\d+\smi,\s\d+:\d\d\s[AP]M$/);
   await rain.locator('summary').tap();
   await expect(rain.locator('li')).toHaveCount(3);
   await expect(rain.locator('li').first()).toContainText('46°F');
@@ -85,6 +86,14 @@ test('groups the kinds of stops, and shows that one is on when folded', async ({
   expect(await color()).not.toBe(off);
   await expect(button).toHaveAccessibleName('Stops, 1 on');
   await expect(page.locator('#road > .waffle')).toHaveCount(1);
+});
+
+test('says that a kind of stop is on, also when its list does not load', async ({ page, context }) => {
+  await context.route('**/data/waffle-houses.json', (route) => route.abort());
+  await showTrip(page);
+  await showWaffles(page);
+  await expect(page.locator('#waffle-status')).toContainText('did not load');
+  await expect(page.locator('#open-stops')).toHaveAccessibleName('Stops, 1 on');
 });
 
 test('has fields large enough that an iPhone does not zoom in on them', async ({ page }) => {

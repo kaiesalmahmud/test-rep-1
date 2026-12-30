@@ -46,7 +46,6 @@ export function roadRows({ forecasts, light, alerts, waffles, scenic = [], stops
   }
   rows.forEach((row, i) => {
     const next = rows[i + 1];
-    row.skyAfter = next && next.isDay === row.isDay ? next.sky : row.sky;
     const isDayAfter = row.kind === 'turn' ? row.name === 'Sunrise' : row.isDay;
     row.skyBetween = !next ? [] : forecasts
       .filter(({ time }) => time > row.time && time < next.time)
@@ -55,6 +54,9 @@ export function roadRows({ forecasts, light, alerts, waffles, scenic = [], stops
         down: (100 * (point.distance - row.distance)) / (next.distance - row.distance || 1),
         sky: skyAt(sunAt(point, first.arrival + point.time).height, point.code, isDayAfter),
       }));
+    // The next row is not in the same light across a horizon, so the sky stays as it was.
+    if (next?.isDay === row.isDay) row.skyAfter = next.sky;
+    else row.skyAfter = (row.kind !== 'turn' && row.skyBetween.at(-1)?.sky) || row.sky;
   });
   return rows;
 }

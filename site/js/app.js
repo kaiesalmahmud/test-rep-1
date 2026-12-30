@@ -125,6 +125,7 @@ function showLink() {
 }
 showLink();
 $('open-stops').addEventListener('click', () => showStopKinds($('stop-kinds').hidden));
+$('stop-kinds').addEventListener('change', nameStopsButton);
 $('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
 $('show-scenic').addEventListener('change', () => trip && addScenic(trip));
 
@@ -822,6 +823,12 @@ function showStopKinds(isOpen) {
   $('open-stops').setAttribute('aria-expanded', isOpen);
 }
 
+// Says how many kinds are on, as the color of the button does.
+function nameStopsButton() {
+  const kinds = $('stop-kinds').querySelectorAll(':checked').length;
+  $('open-stops').setAttribute('aria-label', kinds ? `Stops, ${kinds} on` : 'Stops');
+}
+
 // Draws the road again, with or without the Waffle Houses and scenic stops.
 function showPlaces(shown) {
   const { route, forecasts } = shown;
@@ -838,8 +845,7 @@ function showPlaces(shown) {
   const isMeasuring = route.scenic?.some(({ detour }) => detour === undefined) && !shown.isOffline;
   if (route.scenic || !hasScenic) $('scenic-status').textContent = !hasScenic ? '' : isMeasuring ? LOOKING : scenic.length ? '' : 'No scenic stops stand out close to this route. The list covers the United States without Alaska and Hawaii.';
   $('scenic-note').textContent = scenic.length ? 'Scenic stops are well-known parks, or viewpoints with an open view. Check for closures, fees and reservations before you go. Tick the ones to stop at.' : '';
-  const kinds = [hasScenic, hasWaffles].filter(Boolean).length;
-  $('open-stops').setAttribute('aria-label', kinds ? `Stops, ${kinds} on` : 'Stops');
+  nameStopsButton();
   drawRoad(shown, waffles, scenic, units);
   showPlan(shown);
   drawMarkers(forecasts, waffles, scenic, units);
