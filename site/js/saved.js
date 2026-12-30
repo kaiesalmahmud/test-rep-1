@@ -43,14 +43,18 @@ export function keepLast(storage, trip) {
   write(storage, LAST, trip);
 }
 
+// For when no trip is on show any more.
+export function dropLast(storage) {
+  storage.removeItem(LAST);
+}
+
 // The trip that was left for the first page, to go back to. Null if there is none.
 export function leftTrip(storage) {
   return readOne(storage, LEFT);
 }
 
-// No trip is on show any more, and `trip` is the one to go back to, if any.
+// Null forgets the trip that was left.
 export function keepLeft(storage, trip) {
-  storage.removeItem(LAST);
   storage.removeItem(LEFT);
   if (trip) write(storage, LEFT, trip);
 }

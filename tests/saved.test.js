@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
-import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, leftTrip, keepLeft, snapshotOf } from '../site/js/saved.js';
+import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, dropLast, leftTrip, keepLeft, snapshotOf } from '../site/js/saved.js';
 
 const memory = (start) => {
   const kept = new Map(start ? [['trips', start]] : []);
@@ -40,14 +40,17 @@ test('keeps the trip on show apart from the saved ones', () => {
   assert.equal(lastTrip(storage), null);
 });
 
-test('keeps the trip that was left, and none on show any more', () => {
+test('keeps the trip that was left apart from the one on show', () => {
   const storage = memory();
   assert.equal(leftTrip(storage), null);
   keepLast(storage, { hash: '#link=a' });
   keepLeft(storage, { hash: '#link=a', end: Infinity });
-  assert.equal(lastTrip(storage), null);
   assert.deepEqual(leftTrip(storage), { hash: '#link=a', end: Infinity });
+  dropLast(storage);
+  assert.equal(lastTrip(storage), null);
+  keepLast(storage, { hash: '#link=b' });
   keepLeft(storage, null);
+  assert.deepEqual(lastTrip(storage), { hash: '#link=b' });
   assert.equal(leftTrip(storage), null);
   assert.equal(leftTrip(null), null);
 });

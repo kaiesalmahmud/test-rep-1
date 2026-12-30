@@ -12,7 +12,7 @@ import { loadStates, stateLines, rulesChanged } from './states.js';
 import { markZones, nameZone, offsetAt } from './zones.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, tripId, readShareLink, chooseDeparture } from './share.js';
-import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, leftTrip, keepLeft, snapshotOf } from './saved.js';
+import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, dropLast, leftTrip, keepLeft, snapshotOf } from './saved.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { loadScenic, scenicNear, pickScenic, lightAt } from './scenic.js';
 import { visibleMarkers, lineStretches, lineKey, MARKER_SIZE } from './markers.js';
@@ -231,6 +231,8 @@ function startOver() {
   if (map) resizeMap(false);
   [trip, lastFound, opened] = [];
   if (shown && !isSample(shown)) left = shown;
+  // First, since it may take up the room that the other needs.
+  if (tabStorage) dropLast(tabStorage);
   noteLeft();
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   $('link').value = '';

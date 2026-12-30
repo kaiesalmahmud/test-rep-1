@@ -484,6 +484,21 @@ test('lists a trip that was left only once when it is saved, and forgets it when
   await expect(page.locator('#go-back')).toBeHidden();
 });
 
+test('keeps the trip on show when the one that was left is removed', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.getByRole('link', { name: 'Miami to Key West' }).tap();
+  await expect(page.locator('#places')).toHaveText('Miami to Key West');
+  // Another time to leave takes the link out of the address, so only the copy in the tab is left.
+  await page.locator('#slide').press('ArrowRight');
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.locator('#saved-list .remove').tap();
+  await page.reload();
+  await expect(page.locator('#places')).toHaveText('Miami to Key West');
+});
+
 test('opens a sample trip with one tap, and keeps the way back to an own trip', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'New trip' }).tap();
