@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE, MIN_MARKER_GAP } from '../site/js/markers.js';
+import { visibleMarkers, lineStretches, lineKey, MARKER_SIZE, MIN_MARKER_GAP } from '../site/js/markers.js';
 
 // Standard Web Mercator projection matching Leaflet's EPSG:3857 map.project.
 function project({ lat, lon }, zoom) {
@@ -74,16 +74,29 @@ test('avoids bounding-box overlap on diagonals and handles boundaries and short 
   assert.deepEqual([...visibleMarkers([{ level: 1, x: 10, y: 20 }], identity)], [0]);
 });
 
+const along = (levels) => levels.map((level, i) => ({ level, time: i * 100 }));
+const pieces = (levels, alerts) => lineStretches(along(levels), alerts).map(({ from, to, level }) => [from.time, to.time, level]);
+
 test('colors each part of the line by the worse of its two ends', () => {
-  assert.deepEqual(lineLevels([0, 0, 1, 2, 0].map((level) => ({ level }))), [0, 1, 2, 2]);
+  assert.deepEqual(pieces([0, 0, 1, 2, 0]), [[0, 100, 0], [100, 200, 1], [200, 400, 2]]);
+});
+
+test('colors the line where an official alert is graver than the forecast', () => {
+  const alert = (level, from, to) => ({ level, stretches: [{ from: { time: from }, to: { time: to } }] });
+  assert.deepEqual(pieces([0, 0, 0, 0], [alert(1, 150, 300)]), [[0, 150, 0], [150, 300, 1]]);
+  assert.deepEqual(pieces([0, 0, 2, 0], [alert(1, 50, 250)]), [[0, 50, 0], [50, 100, 1], [100, 300, 2]]);
+  assert.deepEqual(pieces([0, 0, 0], [alert(1, 0, 200), alert(2, 120, 140)]), [[0, 120, 1], [120, 140, 2], [140, 200, 1]]);
+  // Known for one forecast point only.
+  assert.deepEqual(pieces([0, 0, 0, 0], [alert(1, 300, 300)]), [[0, 200, 0], [200, 300, 1]]);
 });
 
 test('lists in the key only what the line shows', () => {
-  const key = (levels, light = {}) => lineKey(levels.map((level) => ({ level })), { dark: [], glare: [], ...light });
+  const key = (levels, light = {}, alerts = []) => lineKey(lineStretches(along(levels), alerts), { dark: [], glare: [], ...light });
   assert.deepEqual(key([0, 0]), ['fine']);
   // The point that is fine is only passed on a part that needs care.
   assert.deepEqual(key([1, 0]), ['care']);
   assert.deepEqual(key([0, 0, 2, 2, 1, 1], { dark: [{}], glare: [{}, {}] }), ['fine', 'care', 'hazard', 'glare', 'night']);
   assert.deepEqual(key([0, 0], { dark: [{}] }), ['fine', 'night']);
   assert.deepEqual(key([0, 0], { glare: [{}] }), ['fine', 'glare']);
+  assert.deepEqual(key([0, 0], {}, [{ level: 2, stretches: [{ from: { time: 0 }, to: { time: 100 } }] }]), ['hazard']);
 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
-import { listTrips, saveTrip, updateTrip, removeTrip, snapshotOf } from '../site/js/saved.js';
+import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, snapshotOf } from '../site/js/saved.js';
 
 const memory = (start) => {
   const kept = new Map(start ? [['trips', start]] : []);
@@ -26,6 +26,18 @@ test('updates and removes only what is saved', () => {
   assert.deepEqual(listTrips(storage), [{ id: 'b' }, { id: 'a', name: 'new' }]);
   removeTrip(storage, 'b');
   assert.deepEqual(ids(storage), ['a']);
+});
+
+test('keeps the trip on show apart from the saved ones', () => {
+  const storage = memory();
+  assert.equal(lastTrip(storage), null);
+  keepLast(storage, { hash: '#link=a', end: Infinity });
+  keepLast(storage, { hash: '#link=b', end: Infinity });
+  assert.deepEqual(lastTrip(storage), { hash: '#link=b', end: Infinity });
+  assert.deepEqual(listTrips(storage), []);
+  assert.equal(lastTrip(null), null);
+  keepLast(storage, { id: 'without a link' });
+  assert.equal(lastTrip(storage), null);
 });
 
 test('has no trips where nothing can be read, and says when it cannot save', () => {

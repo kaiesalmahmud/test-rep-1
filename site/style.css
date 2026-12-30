@@ -96,6 +96,22 @@ body:has(#result:not([hidden])) #example { display: none; }
 #places { font-size: 1.5rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
 #times { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; padding-top: .5rem; font-size: 1.0625rem; font-weight: 700; }
 #totals { font-size: .9375rem; }
+/* The whole drive at a glance, on a phone. The road beside it says it on a computer. */
+#strip { cursor: pointer; }
+#strip > div { position: relative; overflow: hidden; }
+#strip div span { position: absolute; inset-block: 0; }
+#strip .sky { height: 2.25rem; border-radius: .5rem .5rem 0 0; }
+#strip .sky span { display: grid; place-items: center; translate: -50%; color: #0e1a22; }
+#strip .sky [data-tone="night"] { color: #fff; }
+#strip .surface { height: 1.125rem; }
+#strip .surface span { background: linear-gradient(90deg, var(--dash, #fff) 60%, transparent 0) center / 1.25rem 2px repeat-x, var(--asphalt, #454d54); }
+/* Rougher parts are thicker too, for eyes that cannot tell the colors apart. */
+#strip .levels { height: .5rem; margin-top: .125rem; }
+#strip .levels span { bottom: auto; height: .1875rem; background: #14693f; }
+#strip .levels [data-level="1"] { height: .3125rem; background: #ffc21a; }
+#strip .levels [data-level="2"] { height: .5rem; background: #c4261d; }
+#strip .ends { display: flex; justify-content: space-between; gap: 1rem; font-size: .875rem; font-weight: 600; }
+#strip .ends span:last-child { text-align: right; }
 #answer { display: grid; grid-template-columns: auto 1fr; column-gap: .75rem; align-items: start; }
 #verdict { font-size: 1.25rem; font-weight: 800; line-height: 1.25; }
 #verdict-sign { grid-row: span 2; }
@@ -152,6 +168,7 @@ body:has(#result:not([hidden])) #example { display: none; }
 :is(#scenic-option, #waffle-option):has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
 :is(#show-scenic, #show-waffles) { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 #share-status { overflow-wrap: anywhere; }
+#alerts-status.found { font-weight: 700; color: var(--text); }
 #alerts-status:empty, #share-status:empty, #scenic-status:empty, #scenic-note:empty, #waffle-status:empty, #waffle-note:empty, #advice:empty, #light:empty { display: none; }
 
 /* Out of sight, but laid out, so the map knows its size before it opens. */
@@ -281,7 +298,7 @@ body:has(#map.full) { overflow: hidden; }
   #sign { padding: 1.375rem 1.5rem 1.125rem; }
   #places { font-size: 1.875rem; }
   #bar { position: static; box-shadow: none; }
-  #open-map { display: none; }
+  #open-map, #strip { display: none; }
   #map-space { position: static; flex: 1 1 18rem; min-height: 17rem; visibility: visible; }
 }
 @media (prefers-reduced-motion: reduce) { #result { transition: none; } }

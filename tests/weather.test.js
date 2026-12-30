@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getForecasts, forecastsAt, compareTimes, describe, riskLevel } from '../site/js/weather.js';
+import { getForecasts, forecastsAt, compareTimes, describe, riskLevel, gravity } from '../site/js/weather.js';
 
 const hour = 3600;
 const place = (codes) => ({
@@ -93,14 +93,14 @@ test('suggests nothing when waiting does not help', async () => {
   assert.equal((await forecast([0, 0, ...Array(12).fill(95)])).better, null);
 });
 
-test('looks no further than 12 hours, or the end of the forecast', async () => {
-  assert.equal((await forecast([...Array(13).fill(61), 0, 0])).better.hours, 12);
-  assert.equal((await forecast([...Array(14).fill(61), 0, 0])).better, null);
+test('looks no further than a day, or the end of the forecast', async () => {
+  assert.equal((await forecast([...Array(25).fill(61), 0, 0])).better.hours, 24);
+  assert.equal((await forecast([...Array(26).fill(61), 0, 0])).better, null);
   // The clear hour at the end cannot count, since the trip outlasts it.
   assert.equal((await forecast([61, 61, 61, 0])).better.hours, 2);
   assert.equal((await forecast([61, 61, 61, 0, null, null])).better.hours, 2);
   assert.equal((await forecast([61, 61, 61, 61])).hoursCompared, 2);
-  assert.equal((await forecast(Array(20).fill(61))).hoursCompared, 12);
+  assert.equal((await forecast(Array(30).fill(61))).hoursCompared, 24);
 });
 
 test('looks at earlier departures, but not before now', async () => {
@@ -169,4 +169,40 @@ test('uses the clock of the day of arrival', () => {
   const answer = { ...place([0]), timezone: 'America/New_York', utc_offset_seconds: -18000 };
   answer.hourly.time = [seconds];
   assert.equal(forecastsAt([{ time: 0 }], [answer], seconds)[0].offset, -14400);
+});
+
+// A drive of four hours in Tennessee in January, where the sun is up from about 7 AM
+// to 5 PM. The codes are by the hour, from midnight.
+const january = Date.UTC(2027, 0, 11, 6) / 1000;
+const drive = [0, 1, 2, 3, 4].map((hours) => ({ lat: 36, lon: -86, time: hours * hour }));
+const compareFrom = (start, codeAt) => {
+  const answer = place(Array.from({ length: 72 }, (_, i) => codeAt(i)));
+  answer.hourly.time = answer.hourly.time.map((time) => january + time);
+  return compareTimes(drive, drive.map(() => answer), january + start * hour);
+};
+
+test('prefers a drive by day to one through the night', () => {
+  // Heavy rain until midnight. Leaving then is dry, but so is leaving in the morning.
+  const { better } = compareFrom(12, (i) => (i < 24 ? 65 : 0));
+  const leaves = (12 + better.hours) % 24;
+  assert.ok(leaves >= 6 && leaves <= 8, `leaves at ${leaves}`);
+  assert.ok(better.moreDark <= 1);
+});
+
+test('does not wait for the next day because of a little darkness', () => {
+  assert.equal(compareFrom(14, (i) => (i < 16 ? 61 : 0)).better.hours, 2);
+});
+
+test('still leaves at night when only that avoids a hazard, and tells how dark it is', () => {
+  const { better } = compareFrom(12, (i) => (i >= 24 && i < 29 ? 0 : 95));
+  assert.equal(better.hours, 12);
+  assert.equal(better.dark, 4);
+  assert.equal(better.moreDark, 4);
+});
+
+test('finds ice graver than snow, and snow graver than heavy rain', () => {
+  const [ice, snow, rain] = [66, 75, 65].map((code) => gravity({ code }));
+  assert.ok(ice > snow && snow > rain);
+  assert.ok(gravity({ code: 65, visibility: 300, newSnow: 6 }) > gravity({ code: 65 }));
+  assert.equal(gravity({ code: 0, gusts: null }), 0);
 });

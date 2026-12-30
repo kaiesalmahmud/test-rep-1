@@ -20,9 +20,10 @@ Along it, in the order you meet them:
   with an open view, in the United States without Alaska and Hawaii. It says when
   you would reach one shortly before a clear sunrise or sunset
 
-Above the road it says how rough the drive gets, and offers a better time to
-leave in the next 12 hours if there is one. A table compares leaving every three
-hours over the next week.
+Above the road it says what the worst danger is, and offers a better time to
+leave in the next 24 hours if there is one, by day where it can. A table compares
+leaving every three hours over the next week. On a phone, a small picture shows the
+whole drive at once. Tap it to go to that place on the road.
 
 ## What you can do
 

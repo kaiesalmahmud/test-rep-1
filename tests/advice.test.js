@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, nameDetails, gravestOf, advise } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise } from '../site/js/advice.js';
 
 const units = { speed: (k) => `${k} km/h` };
 const point = (level, label = 'Fog', gusts = 10) => ({ level, label, gusts });
@@ -11,6 +11,28 @@ test('finds the first of the worst points', () => {
   const [a, b, c] = [point(0), point(2, 'Heavy snow'), point(2, 'Freezing rain')];
   assert.equal(worstOf([a, b, c]), b);
   assert.equal(nameRisk(point(1, 'Clear', 65), units), 'clear, gusts to 65 km/h');
+});
+
+test('names the gravest of the points that are equally rough', () => {
+  const [rain, snow, more] = [{ level: 2, code: 65 }, { level: 2, code: 75, visibility: 600, newSnow: 14 }, { level: 2, code: 65 }];
+  assert.equal(worstOf([rain, snow, more]), snow);
+  assert.equal(worstOf([snow, { level: 1, code: 45 }]), snow);
+});
+
+test('keeps the headline short when the weather says enough', () => {
+  const all = { ...units, view: (m) => `${m} m`, snow: (cm) => `${cm} cm` };
+  const more = { gusts: 64, visibility: 600, newSnow: 14 };
+  assert.equal(nameWorst({ level: 2, label: 'Heavy snow', code: 75, ...more }, all), 'heavy snow');
+  assert.equal(nameWorst({ level: 2, label: 'Cloudy', code: 3, ...more }, all), 'cloudy, gusts to 64 km/h, visibility 600 m, about 14 cm of new snow');
+});
+
+test('says when the better drive is in the dark', () => {
+  const at = (hours) => ({ ...point(0), arrival: hours * 3600 });
+  const say = (dark, moreDark) => advise(point(1), { ...later(at(0), at(4)), dark, moreDark }, 24, units).replace('Leaving 4 h later looks better, with no rough weather.', '').trim();
+  assert.equal(say(4, 4), 'All of that drive is in the dark.');
+  assert.equal(say(2.5, 2), 'Most of that drive is in the dark.');
+  assert.equal(say(1, 1), 'More of that drive is in the dark.');
+  assert.equal(say(4, 0), '', 'no darker than now');
 });
 
 test('says what is better about leaving later', () => {

@@ -105,11 +105,36 @@ test('shares a link that opens the same trip', async ({ page }) => {
   await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
 });
 
+test('keeps the trip when the page loads again, also without a signal', async ({ page, context }) => {
+  await showTrip(page);
+  await page.reload();
+  await expect(page.locator('#verdict')).toContainText('Take care: rain');
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+  await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
+  await expect(page.locator('#road > .weather')).toHaveCount(7);
+});
+
+test('shows the whole drive on the first screen, and goes to where it is tapped', async ({ page }) => {
+  await showTrip(page);
+  const strip = page.locator('#strip');
+  await expect(strip).toBeInViewport({ ratio: 1 });
+  await expect(strip.locator('.surface [data-surface="wet"]')).toHaveCount(1);
+  await expect(strip.locator('.levels [data-level="1"]')).toHaveCount(1);
+  const { width, height } = await strip.boundingBox();
+  await strip.tap({ position: { x: width / 2, y: height / 3 } });
+  await expect(page.locator('#road > .weather:focus')).toContainText('100 mi');
+});
+
 test('opens a saved trip without a signal', async ({ page, context }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();
   await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   await page.reload();
+  // The trip comes back by itself, and the saved ones are on the first page.
+  await expect(page.locator('#road > .weather')).toHaveCount(7);
+  await page.getByRole('button', { name: 'Change' }).tap();
   await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
   await page.locator('#saved-list .open').tap();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
