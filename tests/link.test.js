@@ -34,6 +34,22 @@ test('reads the documented api=1 form with waypoints', () => {
   assert.equal(link.mode, 'walking');
 });
 
+test('refuses a link with more places than anyone would drive to', () => {
+  const towns = (count) => Array.from({ length: count }, (_, i) => `Town${i}`);
+  const waypoints = (count) => towns(count).join('%7C');
+  assert.equal(parseDirectionsLink(`https://www.google.com/maps/dir/${towns(20).join('/')}`).stops.length, 20);
+  const tooLong = [
+    `https://www.google.com/maps/dir/${towns(21).join('/')}`,
+    `https://www.google.com/maps/dir/?api=1&origin=A&destination=B&waypoints=${waypoints(19)}`,
+    `https://maps.google.com/maps?saddr=A&daddr=${towns(20).join('+to:')}`,
+    // Said before asking for the viewer's position.
+    `https://www.google.com/maps/dir/?api=1&destination=B&waypoints=${waypoints(19)}`,
+  ];
+  for (const link of tooLong) {
+    assert.throws(() => parseDirectionsLink(link), (error) => error instanceof LinkError && !(error instanceof MissingStartError) && /21 places.*at most 20/.test(error.message), link);
+  }
+});
+
 test('finds the link inside shared text, on other Google domains', () => {
   assert.equal(parseDirectionsLink('My trip https://www.google.co.uk/maps/dir/Leeds/York/').stops.length, 2);
 });

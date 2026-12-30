@@ -2,6 +2,7 @@
 
 const MODES = ['driving', 'bicycling', 'walking', 'transit'];
 const AVOIDABLE = ['highways', 'tolls'];
+const MOST_PLACES = 20; // Each can take a question to the place search.
 
 export class LinkError extends Error {}
 
@@ -32,6 +33,9 @@ export function parseDirectionsLink(text, position) {
   }
   const link = older ? fromOlderQuery(url.searchParams)
     : url.searchParams.has('destination') ? fromQuery(url.searchParams) : fromPath(url.pathname);
+  if (link.stops.length > MOST_PLACES) {
+    throw new LinkError(`This link has ${link.stops.length} places, and the app takes at most ${MOST_PLACES}. Plan the trip in shorter parts.`);
+  }
   const [start, ...others] = link.stops;
   if (others.length > 0 && !others.some(isMissing) && isOwnLocation(start)) {
     // A position in the link itself is where the trip was planned from.
