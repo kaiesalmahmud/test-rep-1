@@ -211,6 +211,12 @@ function open(shared, saved) {
   check(null, shared.from, shared, saved);
 }
 window.addEventListener('hashchange', openShared);
+
+// Opens a trip from the first page, instead of the one that the address may hold.
+function openKept(entry) {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  open(readShareLink(entry.hash), entry);
+}
 // Going back from a sample leads to the first page, where its link was.
 window.addEventListener('popstate', () => { if (!location.hash) startOver(); });
 $('samples').addEventListener('click', ({ target }) => {
@@ -218,7 +224,7 @@ $('samples').addEventListener('click', ({ target }) => {
   if (target.hash && target.hash === location.hash) openShared();
 });
 $('new-trip').addEventListener('click', startOver);
-$('go-back').addEventListener('click', () => open(readShareLink(left.hash), left));
+$('go-back').addEventListener('click', () => openKept(left));
 
 // Shows the first page as it was, with a way back to the trip. A sample needs none.
 function startOver() {
@@ -343,7 +349,7 @@ function showSaved() {
     button.type = 'button';
     add(button, 'strong', '', entry.name);
     add(button, 'span', '', `Leave ${entry.when}`);
-    button.addEventListener('click', () => open(readShareLink(entry.hash), entry));
+    button.addEventListener('click', () => openKept(entry));
     const remove = add(item, 'button', 'remove', 'Remove');
     remove.type = 'button';
     remove.setAttribute('aria-label', `Remove ${entry.name}`);

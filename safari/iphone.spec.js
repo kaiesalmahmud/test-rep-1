@@ -515,6 +515,31 @@ test('opens a sample trip with one tap, and keeps the way back to an own trip', 
   await expect(page.locator('#go-back')).toContainText('Great Bend');
 });
 
+test('keeps the trip that was opened after a sample when the page loads again', async ({ page, context }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  const isForecast = (url) => url.hostname === 'api.open-meteo.com';
+  const fail = (route) => route.abort();
+  await context.route(isForecast, fail);
+  await page.getByRole('link', { name: 'Miami to Key West' }).tap();
+  await expect(page.locator('#status')).toHaveClass('error');
+  await context.unroute(isForecast, fail);
+  await page.getByRole('button', { name: 'Back to this trip' }).tap();
+  await expect(page.locator('#places')).toContainText('Great Bend');
+  await page.reload();
+  await expect(page.locator('#places')).toContainText('Great Bend');
+  // The same goes for a saved one.
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.getByRole('link', { name: 'Miami to Key West' }).tap();
+  await expect(page.locator('#places')).toHaveText('Miami to Key West');
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.locator('#saved-list .open').tap();
+  await expect(page.locator('#places')).toContainText('Great Bend');
+  await page.reload();
+  await expect(page.locator('#places')).toContainText('Great Bend');
+});
+
 test('tries a sample again after it did not load', async ({ page, context }) => {
   const isForecast = (url) => url.hostname === 'api.open-meteo.com';
   const fail = (route) => route.abort();

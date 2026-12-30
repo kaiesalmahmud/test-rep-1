@@ -48,6 +48,7 @@ test('keeps the trip that was left apart from the one on show', () => {
   assert.deepEqual(leftTrip(storage), { hash: '#link=a', end: Infinity });
   dropLast(storage);
   assert.equal(lastTrip(storage), null);
+  assert.deepEqual(leftTrip(storage), { hash: '#link=a', end: Infinity });
   keepLast(storage, { hash: '#link=b' });
   keepLeft(storage, null);
   assert.deepEqual(lastTrip(storage), { hash: '#link=b' });
