@@ -33,6 +33,7 @@ const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: 
 const isWide = matchMedia('(min-width: 60rem)');
 const mapPlace = $('map-space').previousElementSibling;
 let mapOpener;
+let isFitting = false;
 let map;
 let layer;
 let markerLayer;
@@ -1485,6 +1486,9 @@ function draw(points, forecasts, light, route, pieces) {
     layer = L.featureGroup().addTo(map);
     markerLayer = L.layerGroup().addTo(map);
     map.on('zoomend', updateMarkers);
+    // The small map always has the whole route, also when a move of the large one
+    // ends after it was closed.
+    map.on('moveend', () => { if ($('map').inert && !isFitting && !isRouteFitted()) fitMap(); });
     addSizeButton();
     addKey();
     // The box around it gives way to the text above.
@@ -1514,12 +1518,14 @@ function draw(points, forecasts, light, route, pieces) {
 }
 
 function fitMap() {
+  isFitting = true;
   // The small map has only its button at the top.
-  if ($('map').inert) map.fitBounds(fitted.bounds, { paddingTopLeft: [28, 64], paddingBottomRight: [28, 28], animate: false });
+  if ($('map').inert) map.fitBounds(fitted.bounds, { paddingTopLeft: [28, 64], paddingBottomRight: [28, 36], animate: false });
   // The buttons of the large one lie along the top and the key along the bottom, so
   // the route is fitted between them.
   else map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], animate: false });
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
+  isFitting = false;
 }
 
 function isRouteFitted() {
@@ -1529,7 +1535,7 @@ function isRouteFitted() {
 // A view the viewer chose stays. The whole route is fitted to the new size.
 function refitMap(isWhole = isRouteFitted()) {
   map.invalidateSize({ animate: false });
-  if (isWhole) fitMap();
+  if (isWhole || $('map').inert) fitMap();
 }
 
 // iPhones have no full screen for a part of a page, so the map covers the page.
@@ -1572,15 +1578,20 @@ function showKey(names, colors) {
 
 function placeMap() {
   const space = $('map-space');
+  const used = document.activeElement;
   if (isWide.matches) mapPlace.after(space);
   else $('choices').before(space);
   lockMap();
+  // Moving an element takes the focus from what is in it.
+  if (space.contains(used)) used.focus({ preventScroll: true });
 }
 
 // The small map is only a picture that opens the large one, so that a finger that
 // scrolls the page does not move it.
 function lockMap() {
   $('map').inert = !isWide.matches && !$('map').classList.contains('full');
+  // Its label would cover the small map, and could not be closed there.
+  if ($('map').inert) map?.closePopup();
 }
 
 function openMap({ currentTarget }) {
@@ -1596,9 +1607,8 @@ function resizeMap(isFull) {
   const isUsed = $('map').contains(document.activeElement);
   $('map').classList.toggle('full', isFull);
   lockMap();
-  // The small map always has the whole route.
-  refitMap(isWhole || $('map').inert);
-  if (!isFull && isUsed && mapOpener?.offsetParent) mapOpener.focus({ preventScroll: true });
+  refitMap(isWhole);
+  if (!isFull && isUsed && !isWide.matches) (mapOpener ?? $('peek')).focus({ preventScroll: true });
   map.scrollWheelZoom[isFull ? 'enable' : 'disable']();
 }
 
