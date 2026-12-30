@@ -72,10 +72,14 @@
           <button id="show-worst" type="button" hidden>Show it on the road</button>
           <button id="leave-later" type="button" hidden></button>
         </div>
+        <button id="alert-first" type="button" hidden><span><strong></strong><span></span><span></span></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
         <p id="alerts-status"></p>
-        <p id="caution">Forecasts can be wrong, or miss weather between the points shown. Check road conditions before you leave. Do not use this while driving.</p>
-        <details id="times-to-leave">
-          <summary>Other times to leave, or when to arrive</summary>
+        <p id="caution">Forecasts can be wrong. Do not use this while driving.</p>
+        <div id="choices">
+          <button id="open-times" type="button" aria-expanded="false" aria-controls="times-to-leave">Other times</button>
+          <button id="open-routes" type="button" aria-expanded="false" aria-controls="routes"></button>
+        </div>
+        <div id="times-to-leave" role="group" aria-label="Other times to leave, or when to arrive" hidden>
           <form id="arrival">
             <label>Arrive by, in local time there
               <input id="arrive-by" type="datetime-local" required>
@@ -88,12 +92,11 @@
             <table id="leave-table" aria-describedby="leave-note"></table>
             <p class="note" id="leave-key"><span data-level="0">✓</span> Fine <span data-level="1">!</span> Take care <span data-level="2">!!</span> Hazardous</p>
           </div>
-        </details>
-        <details id="routes" hidden>
-          <summary id="routes-title"></summary>
-          <p class="note">Choose the one that matches Google Maps.</p>
+        </div>
+        <div id="routes" hidden>
+          <p class="note" id="routes-title">Choose the one that matches Google Maps.</p>
           <div id="route-list" role="group" aria-labelledby="routes-title"></div>
-        </details>
+        </div>
         <div id="bar">
           <div id="tools">
             <button id="open-map" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/></svg>Map</button>
@@ -119,6 +122,7 @@
         <ol id="road" class="road" aria-labelledby="road-title"></ol>
         <p id="stop-plan" hidden><span id="stop-total"></span> <a id="stop-link" target="_blank" rel="noopener">Open in Google Maps</a></p>
         <div id="notes">
+          <p id="caution-more">Forecasts can be wrong, or miss weather between the points shown. Check road conditions before you leave. Do not use this while driving.</p>
           <p id="light"></p>
           <p id="rules-note" hidden>At a state line, only the rules that change are shown, as of December 2026. Signs and state law come first. From the <a href="https://www.ghsa.org/state-laws-issues/distracted-driving">Governors Highway Safety Association</a> (phones), the <a href="https://www.iihs.org/research-areas/speed/speed-limit-laws">Insurance Institute for Highway Safety</a> (speeds), and state laws (headlights).</p>
           <p>The road turns white where the forecast has snow or ice, or where new snow may still lie. Times are local to each place. They leave out traffic, and count only the stops you give a time. The road taken can differ from the one Google picked.</p>

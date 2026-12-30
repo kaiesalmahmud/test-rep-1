@@ -144,13 +144,16 @@ test('keeps the row of a sunset by day, and gives the strip the night after it',
   const rows = trip({ start: '2026-03-20T15:20:00Z', codes: Array(8).fill(0), light: { turns: [{ name: 'Sunset', at: point(2.9) }] } });
   const sunset = rows.find(({ name }) => name === 'Sunset');
   assert.doesNotMatch(skiesOf(sunset), /%/);
+  assert.equal(sunset.night, rows[rows.indexOf(sunset) + 1].sky, 'the horizon has the color of the night below it');
   assert.deepEqual(sunset.skyBetween.map(({ distance }) => distance), [150000, 200000, 250000, 300000]);
   assert.ok(sunset.skyBetween.every(({ sky }) => luminance(sky) < luminance(sunset.sky)));
 });
 
 test('lets the sky brighten until the sunrise, without turning back to night', () => {
   const rows = trip({ start: '2026-03-20T02:00:00Z', codes: Array(8).fill(0), light: { startsLight: false, turns: [{ name: 'Sunrise', at: point(4.9) }] } });
-  const night = rows[rows.findIndex(({ name }) => name === 'Sunrise') - 1];
+  const sunrise = rows.findIndex(({ name }) => name === 'Sunrise');
+  const night = rows[sunrise - 1];
+  assert.equal(rows[sunrise].night, night.skyAfter, 'the horizon has the color of the night above it');
   assert.ok(night.skyBetween.length > 0);
   assert.equal(night.skyAfter, night.skyBetween.at(-1).sky);
   assert.ok(luminance(night.skyAfter) > luminance(night.sky));

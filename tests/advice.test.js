@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise, nameBetter } from '../site/js/advice.js';
 
 const units = { speed: (k) => `${k} km/h` };
 const point = (level, label = 'Fog', gusts = 10) => ({ level, label, gusts });
@@ -28,34 +28,33 @@ test('keeps the headline short when the weather says enough', () => {
 
 test('says when the better drive is in the dark', () => {
   const at = (hours) => ({ ...point(0), arrival: hours * 3600 });
-  const say = (dark, moreDark) => advise(point(1), { ...later(at(0), at(4)), dark, moreDark }, 24, units).replace('Leaving 4 h later looks better, with no rough weather.', '').trim();
-  assert.equal(say(4, 4), 'All of that drive is in the dark.');
-  assert.equal(say(2.5, 2), 'Most of that drive is in the dark.');
-  assert.equal(say(1, 1), 'More of that drive is in the dark.');
-  assert.equal(say(4, 0), '', 'no darker than now');
+  const say = (dark, moreDark) => nameBetter(point(1), { ...later(at(0), at(4)), dark, moreDark }, units);
+  assert.equal(say(4, 4), 'No rough weather, all in the dark');
+  assert.equal(say(2.5, 2), 'No rough weather, mostly in the dark');
+  assert.equal(say(1, 1), 'No rough weather, more in the dark');
+  assert.equal(say(4, 0), 'No rough weather', 'no darker than now');
   const withStop = { ...later({ ...at(0), drive: 0 }, { ...at(10), drive: 2 * 3600 }), dark: 2, moreDark: 2 };
-  assert.match(advise(point(1), withStop, 24, units), /All of that drive/, 'the time at a stop is no driving');
+  assert.match(nameBetter(point(1), withStop, units), /all in the dark/, 'the time at a stop is no driving');
 });
 
-test('says what is better about leaving later', () => {
-  const say = (worst, better) => advise(worst, better, 12, units);
-  assert.equal(say(point(1), later(point(0))), 'Leaving 4 h later looks better, with no rough weather.');
-  assert.equal(say(point(2, 'Heavy snow'), later(point(0), point(1))), 'Leaving 4 h later looks better, with fog at worst.');
+test('says what to expect at a better time to leave', () => {
+  const say = (worst, better) => nameBetter(worst, better, units);
+  assert.equal(say(point(1), later(point(0))), 'No rough weather');
+  assert.equal(say(point(2, 'Heavy snow'), later(point(0), point(1))), 'Fog at worst');
   // The same kind of weather as now would not sound like an improvement.
-  assert.equal(say(point(1), later(point(0), point(1))), 'Leaving 4 h later looks better, with less rough weather on the way.');
+  assert.equal(say(point(1), later(point(0), point(1))), 'Less rough weather');
 });
 
 test('never sounds carefree while an official alert covers the drive', () => {
-  assert.equal(advise(point(0), null, 12, units, { now: true }), 'Read the official alerts before you leave.');
-  assert.equal(advise(point(1), later(point(0)), 12, units, { now: true, later: true }), 'Leaving 4 h later looks better, with no rough weather. Official alerts cover that drive too.');
-  assert.equal(advise(point(1), later(point(0)), 12, units, { now: true, later: false }), 'Leaving 4 h later looks better, with no rough weather.');
-  assert.equal(advise(point(1), later(point(0)), 12, units, { now: false, later: true }), 'Leaving 4 h later looks better, with no rough weather. Official alerts cover that drive.');
+  assert.equal(advise(point(0), 12, true), 'Read the official alerts before you leave.');
+  assert.equal(nameBetter(point(1), later(point(0)), units, true), 'No rough weather, official alerts');
+  assert.equal(nameBetter(point(1), later(point(0)), units, false), 'No rough weather');
 });
 
 test('says when waiting does not help', () => {
-  assert.equal(advise(point(0), null, 12, units), 'The forecast gives no reason to wait.');
-  assert.equal(advise(point(1), null, 5, units), 'Waiting up to 5 h would not improve the weather.');
-  assert.equal(advise(point(1), null, 0, units), 'There is no forecast yet for leaving later.');
+  assert.equal(advise(point(0), 12), 'The forecast gives no reason to wait.');
+  assert.equal(advise(point(1), 5), 'Waiting up to 5 h would not improve the weather.');
+  assert.equal(advise(point(1), 0), 'There is no forecast yet for leaving later.');
 });
 
 test('names what the weather’s name does not tell', () => {
@@ -70,11 +69,10 @@ test('tells the rain and the wind only where they matter', () => {
 });
 
 test('looks at leaving earlier for a trip planned by its arrival', () => {
-  const say = (worst, better, hours) => advise(worst, better, hours, units, {}, true);
-  assert.equal(say(point(1), { ...later(point(0)), isEarlier: true }, 12), 'Leaving 4 h earlier looks better, with no rough weather.');
-  assert.equal(say(point(0), null, 12), 'The forecast gives no reason to leave earlier.');
-  assert.equal(say(point(1), null, 5), 'Leaving up to 5 h earlier would not improve the weather.');
-  assert.equal(say(point(1), null, 0), 'It is too late to leave earlier.');
+  const say = (worst, hours) => advise(worst, hours, false, true);
+  assert.equal(say(point(0), 12), 'The forecast gives no reason to leave earlier.');
+  assert.equal(say(point(1), 5), 'Leaving up to 5 h earlier would not improve the weather.');
+  assert.equal(say(point(1), 0), 'It is too late to leave earlier.');
 });
 
 test('keeps text readable in both themes', async () => {
@@ -93,6 +91,7 @@ test('keeps text readable in both themes', async () => {
       for (const ground of ['page', 'card']) assert.ok(contrast(theme[level], theme[ground]) >= 4.5, `${level} on ${ground}`);
     }
     assert.ok(contrast('#ffffff', theme.sign) >= 4.5);
+    assert.ok(contrast('#ffffff', '#b3231a') >= 4.5 && contrast('#0e1a22', '#ffc21a') >= 4.5, 'official alerts');
     assert.ok(contrast('#ffffff', theme.service) >= 4.5);
     assert.ok(contrast(theme['on-action'], theme.action) >= 4.5);
   }

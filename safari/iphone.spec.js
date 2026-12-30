@@ -50,7 +50,7 @@ test('fits the screen, before and after there is a trip', async ({ page }) => {
   await expectNoSidewaysScroll(page);
   await showTrip(page);
   await showWaffles(page);
-  await page.getByText('Other times to leave, or when to arrive').tap();
+  await page.getByRole('button', { name: 'Other times' }).tap();
   await expect(page.locator('#leave-table')).toBeVisible();
   await expect(page.locator('#road > .waffle')).toContainText('+5 min detour'.replaceAll(' ', '\u00a0'));
   await expectNoSidewaysScroll(page);
@@ -108,11 +108,23 @@ test('has fields large enough that an iPhone does not zoom in on them', async ({
   expect(sizes.filter(([, size]) => size < 16)).toEqual([]);
 });
 
+test('unfolds the other times to leave, and folds them again', async ({ page }) => {
+  await showTrip(page);
+  const [times, routes] = [page.getByRole('button', { name: 'Other times' }), page.locator('#open-routes')];
+  await expect(page.locator('#leave-table')).toBeHidden();
+  await times.tap();
+  await expect(times).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#leave-table')).toBeVisible();
+  await times.tap();
+  await expect(page.locator('#leave-table')).toBeHidden();
+  await expect(routes).toBeHidden();
+});
+
 test('sets a time to leave and a time to arrive', async ({ page }) => {
   await page.getByLabel('Leaving').fill('2027-01-12T08:00');
   await showTrip(page);
   await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
-  await page.getByText('Other times to leave, or when to arrive').tap();
+  await page.getByRole('button', { name: 'Other times' }).tap();
   await page.getByLabel('Arrive by, in local time there').fill('2027-01-12T18:00');
   await page.getByRole('button', { name: 'Set', exact: true }).tap();
   await expect(page.locator('#leave')).toContainText('Leave Tue 3:00 PM');
@@ -189,8 +201,14 @@ test('makes an official alert stand out, also on the map', async ({ page, contex
   await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.fulfill({ json: { features: new URL(route.request().url()).searchParams.has('point') ? [{ properties }] : [] } }));
   await page.getByLabel('Google Maps directions link').fill(FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
-  await expect(page.locator('#alerts-status')).toContainText('Winter Storm Warning');
-  await expect(page.locator('#alerts-status')).toHaveCSS('font-weight', '700');
+  const alert = page.getByRole('button', { name: /^Winter Storm Warning/ });
+  await expect(alert).toContainText(/^Winter Storm Warning\d stretches from 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM$/);
+  await expect(alert).toHaveCSS('background-color', 'rgb(179, 35, 26)');
+  // The verdict is about the same alert, so one button is enough.
+  await expect(page.locator('#show-worst')).toBeHidden();
+  await alert.tap();
+  await expect(page.locator('#road > .alert')).toBeFocused();
+  await expect(page.locator('#road > .alert')).toBeInViewport();
   await expect(page.locator('#strip .levels > span')).toHaveCount(1);
   await page.getByRole('button', { name: 'Map', exact: true }).tap();
   await expect(page.locator('#map-key li')).toHaveText(['Hazardous']);

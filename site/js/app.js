@@ -4,7 +4,7 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
 import { leaveTable, departureFor } from './leave.js';
 import { getAlerts, alertsAt, describeAlerts } from './alerts.js';
-import { worstOf, nameWorst, nameHazards, nameDetails, gravestOf, advise } from './advice.js';
+import { worstOf, nameWorst, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
@@ -38,6 +38,9 @@ let lastFound;
 let opened;
 let fitted;
 // The lines on the road that are filled in later, by forecast point or Waffle House.
+// The buttons above the road, with what each unfolds.
+const CHOICES = [['open-times', 'times-to-leave'], ['open-routes', 'routes']];
+
 let placeLines = new Map();
 let pointLines = new Map();
 let detourLines = new Map();
@@ -76,6 +79,8 @@ $('arrival').addEventListener('submit', (event) => {
 $('use-position').addEventListener('click', usePosition);
 $('share').addEventListener('click', share);
 $('show-worst').addEventListener('click', showWorst);
+$('alert-first').addEventListener('click', () => goToAlert(alertsFor(trip, trip.forecasts)[0]));
+for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
 $('strip').addEventListener('click', goAlong);
 $('save').addEventListener('click', toggleSaved);
 $('open-map').addEventListener('click', () => {
@@ -628,7 +633,8 @@ function showVerdict(shown, units) {
   else if (alert) $('verdict').textContent = `${RISK[level]}: ${alert.event} ${start.time === 0 ? 'where you start' : `from about ${formatTime(localTime(start, shown.forecasts))}, ${units.distance(start.distance)} in`}.`;
   else $('verdict').textContent = `${RISK[level]}: ${nameWorst(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
   $('verdict-sign').dataset.level = level;
-  $('show-worst').hidden = level === 0;
+  // The alert has a button of its own.
+  $('show-worst').hidden = level === 0 || Boolean(alert);
 }
 
 // The alerts met on the trip, for this or a later departure.
@@ -645,9 +651,19 @@ function localTime({ time }, forecasts) {
 
 // Goes to the row of what the verdict names.
 function showWorst() {
-  const { worst, alert } = gravestOf(trip.forecasts, alertsFor(trip, trip.forecasts));
-  const line = alert ? [...$('road').querySelectorAll('.alert summary')].find(({ dataset }) => dataset.key === `alert ${alert.event}`) : placeLines.get(worst).line;
-  goTo(line.closest('li'));
+  goTo(placeLines.get(worstOf(trip.forecasts)).line.closest('li'));
+}
+
+function goToAlert({ event }) {
+  goTo([...$('road').querySelectorAll('.alert summary')].find(({ dataset }) => dataset.key === `alert ${event}`).closest('li'));
+}
+
+// Unfolds one of the choices above the road and folds the other, or folds both.
+function showChoice(open) {
+  for (const [button, choice] of CHOICES) {
+    $(choice).hidden = choice !== open;
+    $(button).setAttribute('aria-expanded', choice === open);
+  }
 }
 
 // Goes to the weather closest to where the small picture of the drive was tapped.
@@ -666,8 +682,19 @@ function goTo(row) {
   row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
 
-function showAlerts({ official, forecasts, isOffline }, alerts) {
-  $('alerts-status').classList.toggle('found', alerts.length > 0);
+// The gravest alert, which leads to its place on the road, and what is not known.
+function showAlerts({ official, forecasts, isOffline }, alerts, units) {
+  const [first, ...others] = alerts;
+  $('alert-first').hidden = !first;
+  if (first) {
+    $('alert-first').dataset.level = first.level;
+    const [name, where, more] = $('alert-first').querySelectorAll('span > *');
+    name.textContent = first.event;
+    const { stretches } = first;
+    const whole = nameStretch({ from: stretches[0].from, to: stretches.map(({ to }) => to).reduce((a, b) => (b.time > a.time ? b : a)) }, forecasts, units);
+    where.textContent = stretches.length === 1 ? whole : `${stretches.length} stretches from ${whole}`;
+    more.textContent = others.length ? `Also ${others.map(({ event }) => event).join(', ')}` : '';
+  }
   $('alerts-status').textContent = describeAlerts(alerts, { ...official, isAbroad: official.outside === forecasts.length, isOffline });
 }
 
@@ -689,8 +716,12 @@ function alertItem({ event, level, stretches, notices }, forecasts, units) {
 }
 
 function nameStretch({ from, to }, forecasts, units) {
-  const range = (name) => [...new Set([name(from), name(to)])].join(' to ');
-  return `${range((point) => units.distance(point.distance))}, ${range((point) => formatTime(localTime(point, forecasts)))}`;
+  const range = (...names) => [...new Set(names)].join(' to ');
+  const [start, end] = [from, to].map((point) => localTime(point, forecasts));
+  // The day once, unless it changes on the way.
+  const [first, last] = [start, end].map(formatTime);
+  const times = first === last || formatDay(start) !== formatDay(end) ? range(first, last) : `${first} to ${formatClock(end)}`;
+  return `${range(units.distance(from.distance), units.distance(to.distance))}, ${times}`;
 }
 
 // The town of a point, in its row and in the list that the row may hold.
@@ -920,6 +951,10 @@ function roadItem(row, forecasts, units) {
   item.dataset.surface = row.surface;
   item.dataset.distance = row.distance;
   item.style.setProperty('--skies', skiesOf(row));
+  if (row.kind === 'turn') {
+    item.classList.add(row.name.toLowerCase());
+    item.style.setProperty('--night-sky', row.night);
+  }
   const when = add(item, 'div', 'when');
   add(when, 'span', 'time', formatClock(localTime(row, forecasts)));
   add(when, 'span', 'distance', units.distance(row.distance));
@@ -959,8 +994,8 @@ function drawExample() {
 function addWeather(what, forecast, units, points = [forecast]) {
   const line = add(what, 'p', 'weather-line');
   line.innerHTML = weatherIcon(forecast.icon);
-  add(line, 'strong', 'label', forecast.label);
   add(line, 'strong', 'temperature', nameTemperatures(points, units));
+  add(line, 'strong', 'label', forecast.label);
 }
 
 function fillRow(what, row, forecasts, units, shown) {
@@ -1155,20 +1190,24 @@ function show(shown) {
   $('leave').textContent = `Leave ${formatTime(start)}${zoneOf(start)}`;
   $('arrive').textContent = `Arrive ${formatTime(end)}${zoneOf(end)}`;
   $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}${pauses.length ? `, and ${formatDuration(pauses.reduce((total, { seconds }) => total + seconds, 0))} for stops` : ''}`;
-  $('routes').hidden = routes.length < 2;
-  $('routes-title').textContent = `${route.name ? `Via ${route.name}` : 'This route'}, or ${routes.length === 2 ? 'another route' : `${routes.length - 1} other routes`}`;
+  $('open-routes').hidden = routes.length < 2;
+  $('open-routes').textContent = routes.length === 2 ? 'Another route' : `${routes.length - 1} other routes`;
+  if (routes.length < 2 && !$('routes').hidden) showChoice(null);
   $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
   const worst = worstOf(forecasts);
   showVerdict(shown, units);
   const alerts = alertsFor(shown, forecasts);
-  showAlerts(shown, alerts);
-  const covered = { now: alerts.length > 0, later: Boolean(better) && alertsFor(shown, better.forecasts).length > 0 };
-  $('advice').textContent = isOffline ? '' : isUnderWay ? 'This trip has already started.' : advise(worst, better, hoursCompared, units, covered, isByArrival);
+  showAlerts(shown, alerts, units);
+  $('advice').textContent = isOffline || better ? '' : isUnderWay ? 'This trip has already started.' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
   $('leave-later').hidden = !better;
-  if (better) $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
+  if (better) {
+    $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
+    add($('leave-later'), 'span', '', nameBetter(worst, better, units, alertsFor(shown, better.forecasts).length > 0));
+  }
   // What was asked for stays, though the drive can end a minute before it.
   if (!isByArrival) $('arrive-by').value = toField(forecasts.at(-1));
-  $('times-to-leave').hidden = isOffline;
+  $('open-times').hidden = isOffline;
+  if (isOffline && !$('times-to-leave').hidden) showChoice(null);
   $('open-stops').hidden = isOffline;
   if (isOffline) showStopKinds(false);
   if (!isOffline) showLeaveTable(shown);
