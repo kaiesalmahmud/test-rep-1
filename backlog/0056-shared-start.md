@@ -1,6 +1,6 @@
 ---
 title: Name the start of a shared trip for the person who reads it
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

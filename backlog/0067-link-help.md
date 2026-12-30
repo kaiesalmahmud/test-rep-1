@@ -1,6 +1,6 @@
 ---
 title: Say how to get the right link
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

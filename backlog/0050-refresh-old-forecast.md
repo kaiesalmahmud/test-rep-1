@@ -1,6 +1,6 @@
 ---
 title: Say how old the forecast is, and update it
-status: proposed
+status: ready
 owner: claude
 depends: 0047
 ---

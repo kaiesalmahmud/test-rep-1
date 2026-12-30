@@ -1,6 +1,6 @@
 ---
 title: Separate the plan, the answers and the page
-status: proposed
+status: ready
 owner: claude
 depends: 0047, 0052, 0053, 0054, 0056, 0058
 ---

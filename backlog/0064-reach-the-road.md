@@ -1,6 +1,6 @@
 ---
 title: Reach the drive without a pointer
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

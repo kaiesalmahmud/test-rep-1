@@ -1,6 +1,6 @@
 ---
 title: Do not lose a trip that is still opening
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

@@ -1,6 +1,6 @@
 ---
 title: Draw and store only what changed
-status: proposed
+status: ready
 owner: claude
 depends: 0047
 ---

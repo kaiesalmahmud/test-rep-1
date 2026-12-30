@@ -1,6 +1,6 @@
 ---
 title: Keep the keyboard inside the large map
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

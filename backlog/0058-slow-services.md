@@ -1,6 +1,6 @@
 ---
 title: Show the weather while alerts are still being checked
-status: proposed
+status: ready
 owner: claude
 depends: 0046, 0053
 ---

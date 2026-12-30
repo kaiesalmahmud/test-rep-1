@@ -1,6 +1,6 @@
 ---
 title: Keep the trip on show when an update fails
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

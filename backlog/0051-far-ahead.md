@@ -1,6 +1,6 @@
 ---
 title: Say when a time is too far ahead to be sure
-status: proposed
+status: ready
 owner: claude
 depends: 0046
 ---

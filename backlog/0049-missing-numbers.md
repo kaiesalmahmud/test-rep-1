@@ -1,6 +1,6 @@
 ---
 title: Never show a missing number as weather
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

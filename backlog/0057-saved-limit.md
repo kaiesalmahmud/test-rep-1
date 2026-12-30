@@ -1,6 +1,6 @@
 ---
 title: Ask before a saved trip is pushed out
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

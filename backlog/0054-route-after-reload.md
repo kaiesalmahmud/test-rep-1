@@ -1,6 +1,6 @@
 ---
 title: Keep the chosen route after the page loads again
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

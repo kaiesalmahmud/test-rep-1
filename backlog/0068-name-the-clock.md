@@ -1,6 +1,6 @@
 ---
 title: Say which clock and which day
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

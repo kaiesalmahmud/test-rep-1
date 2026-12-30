@@ -1,6 +1,6 @@
 ---
 title: Fit large text
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

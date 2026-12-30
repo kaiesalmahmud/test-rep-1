@@ -1,6 +1,6 @@
 ---
 title: Leave now means the moment the button is pressed
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

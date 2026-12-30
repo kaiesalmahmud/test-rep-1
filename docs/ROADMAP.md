@@ -14,43 +14,43 @@ Kaies turns `proposed` into `ready`.
 | Task | Priority | Covers | After | Status |
 | --- | --- | --- | --- | --- |
 | [0046](../backlog/0046-alerts-in-advice.md) Count official alerts before suggesting another time to leave | Critical | F01, E01 | - | Done |
-| [0047](../backlog/0047-forecast-age.md) Keep the time at which the forecast was really fetched | High | F03 | - | Proposed |
-| [0048](../backlog/0048-leaving-now.md) Leave now means the moment the button is pressed | High | F02 | - | Proposed |
-| [0049](../backlog/0049-missing-numbers.md) Never show a missing number as weather | High | F05, N3 | - | Proposed |
-| [0050](../backlog/0050-refresh-old-forecast.md) Say how old the forecast is, and update it | High | N1, phone concept item 5 | 0047 | Proposed |
-| [0051](../backlog/0051-far-ahead.md) Say when a time is too far ahead to be sure | Medium | N2 | 0046 | Proposed |
+| [0047](../backlog/0047-forecast-age.md) Keep the time at which the forecast was really fetched | High | F03 | - | Ready |
+| [0048](../backlog/0048-leaving-now.md) Leave now means the moment the button is pressed | High | F02 | - | Ready |
+| [0049](../backlog/0049-missing-numbers.md) Never show a missing number as weather | High | F05, N3 | - | Ready |
+| [0050](../backlog/0050-refresh-old-forecast.md) Say how old the forecast is, and update it | High | N1, phone concept item 5 | 0047 | Ready |
+| [0051](../backlog/0051-far-ahead.md) Say when a time is too far ahead to be sure | Medium | N2 | 0046 | Ready |
 
 ### 2. Functional bugs and data integrity
 
 | Task | Priority | Covers | After | Status |
 | --- | --- | --- | --- | --- |
-| [0052](../backlog/0052-keep-arrival.md) Keep the time to arrive when the route changes | High | F04 | 0046 | Proposed |
-| [0053](../backlog/0053-keep-working-trip.md) Keep the trip on show when an update fails | High | F06 | - | Proposed |
-| [0054](../backlog/0054-route-after-reload.md) Keep the chosen route after the page loads again | High | F07 | - | Proposed |
-| [0055](../backlog/0055-reload-while-opening.md) Do not lose a trip that is still opening | Medium | E06 | - | Proposed |
-| [0056](../backlog/0056-shared-start.md) Name the start of a shared trip for the person who reads it | High | F08 | - | Proposed |
-| [0057](../backlog/0057-saved-limit.md) Ask before a saved trip is pushed out | Medium | F14 | - | Proposed |
+| [0052](../backlog/0052-keep-arrival.md) Keep the time to arrive when the route changes | High | F04 | 0046 | Ready |
+| [0053](../backlog/0053-keep-working-trip.md) Keep the trip on show when an update fails | High | F06 | - | Ready |
+| [0054](../backlog/0054-route-after-reload.md) Keep the chosen route after the page loads again | High | F07 | - | Ready |
+| [0055](../backlog/0055-reload-while-opening.md) Do not lose a trip that is still opening | Medium | E06 | - | Ready |
+| [0056](../backlog/0056-shared-start.md) Name the start of a shared trip for the person who reads it | High | F08 | - | Ready |
+| [0057](../backlog/0057-saved-limit.md) Ask before a saved trip is pushed out | Medium | F14 | - | Ready |
 
 ### 3. Reliability and engineering
 
 | Task | Priority | Covers | After | Status |
 | --- | --- | --- | --- | --- |
-| [0058](../backlog/0058-slow-services.md) Show the weather while alerts are still being checked | High | E04 | 0046, 0053 | Proposed |
-| [0059](../backlog/0059-detailed-routes.md) Place forecasts evenly, and test detailed routes | Medium | E05 | - | Proposed |
-| [0060](../backlog/0060-less-work.md) Draw and store only what changed | Low | E02 | 0047 | Proposed |
-| [0061](../backlog/0061-plan-and-view.md) Separate the plan, the answers and the page | Medium | E03 | 0047, 0052, 0053, 0054, 0056, 0058 | Proposed |
+| [0058](../backlog/0058-slow-services.md) Show the weather while alerts are still being checked | High | E04 | 0046, 0053 | Ready |
+| [0059](../backlog/0059-detailed-routes.md) Place forecasts evenly, and test detailed routes | Medium | E05 | - | Ready |
+| [0060](../backlog/0060-less-work.md) Draw and store only what changed | Low | E02 | 0047 | Ready |
+| [0061](../backlog/0061-plan-and-view.md) Separate the plan, the answers and the page | Medium | E03 | 0047, 0052, 0053, 0054, 0056, 0058 | Ready |
 | [0062](../backlog/0062-browser-checks-first.md) Publish only after the browser tests pass | High | E07 | 0055 | Proposed |
 
 ### 4. Accessibility and usability
 
 | Task | Priority | Covers | After | Status |
 | --- | --- | --- | --- | --- |
-| [0063](../backlog/0063-map-dialog.md) Keep the keyboard inside the large map | Medium | F11 | - | Proposed |
-| [0064](../backlog/0064-reach-the-road.md) Reach the drive without a pointer | Medium | F11 | - | Proposed |
-| [0065](../backlog/0065-large-text.md) Fit large text | Medium | F12 | - | Proposed |
-| [0066](../backlog/0066-share-by-hand.md) Copy a link by hand without losing the page | Medium | F10 | - | Proposed |
-| [0067](../backlog/0067-link-help.md) Say how to get the right link | Medium | F15 | - | Proposed |
-| [0068](../backlog/0068-name-the-clock.md) Say which clock and which day | Medium | F09 | - | Proposed |
+| [0063](../backlog/0063-map-dialog.md) Keep the keyboard inside the large map | Medium | F11 | - | Ready |
+| [0064](../backlog/0064-reach-the-road.md) Reach the drive without a pointer | Medium | F11 | - | Ready |
+| [0065](../backlog/0065-large-text.md) Fit large text | Medium | F12 | - | Ready |
+| [0066](../backlog/0066-share-by-hand.md) Copy a link by hand without losing the page | Medium | F10 | - | Ready |
+| [0067](../backlog/0067-link-help.md) Say how to get the right link | Medium | F15 | - | Ready |
+| [0068](../backlog/0068-name-the-clock.md) Say which clock and which day | Medium | F09 | - | Ready |
 
 ### 5. Appearance and interaction
 
@@ -84,26 +84,26 @@ Kaies turns `proposed` into `ready`.
 | Review | About | Task | Status |
 | --- | --- | --- | --- |
 | F01 | A suggested time can raise the risk | [0046](../backlog/0046-alerts-in-advice.md) | Done |
-| F02 | “Leaving now” can be old | [0048](../backlog/0048-leaving-now.md) | Proposed |
-| F03 | Old weather gets a new time | [0047](../backlog/0047-forecast-age.md) | Proposed |
-| F04 | Another route drops the arrival | [0052](../backlog/0052-keep-arrival.md) | Proposed |
-| F05 | Missing temperatures show as 32°F | [0049](../backlog/0049-missing-numbers.md) | Proposed |
-| F06 | A failed route hides the trip | [0053](../backlog/0053-keep-working-trip.md) | Proposed |
-| F07 | Reloading undoes the route | [0054](../backlog/0054-route-after-reload.md) | Proposed |
-| F08 | The sender’s start is “Your location” | [0056](../backlog/0056-shared-start.md) | Proposed |
-| F09 | Clocks change without a name | [0068](../backlog/0068-name-the-clock.md) | Proposed |
-| F10 | The link to copy fills the phone | [0066](../backlog/0066-share-by-hand.md) | Proposed |
-| F11 | Focus leaves the map, and the strip needs a pointer | [0063](../backlog/0063-map-dialog.md), [0064](../backlog/0064-reach-the-road.md) | Proposed |
-| F12 | Large text breaks the page | [0065](../backlog/0065-large-text.md) | Proposed |
+| F02 | “Leaving now” can be old | [0048](../backlog/0048-leaving-now.md) | Ready |
+| F03 | Old weather gets a new time | [0047](../backlog/0047-forecast-age.md) | Ready |
+| F04 | Another route drops the arrival | [0052](../backlog/0052-keep-arrival.md) | Ready |
+| F05 | Missing temperatures show as 32°F | [0049](../backlog/0049-missing-numbers.md) | Ready |
+| F06 | A failed route hides the trip | [0053](../backlog/0053-keep-working-trip.md) | Ready |
+| F07 | Reloading undoes the route | [0054](../backlog/0054-route-after-reload.md) | Ready |
+| F08 | The sender’s start is “Your location” | [0056](../backlog/0056-shared-start.md) | Ready |
+| F09 | Clocks change without a name | [0068](../backlog/0068-name-the-clock.md) | Ready |
+| F10 | The link to copy fills the phone | [0066](../backlog/0066-share-by-hand.md) | Ready |
+| F11 | Focus leaves the map, and the strip needs a pointer | [0063](../backlog/0063-map-dialog.md), [0064](../backlog/0064-reach-the-road.md) | Ready |
+| F12 | Large text breaks the page | [0065](../backlog/0065-large-text.md) | Ready |
 | F13 | The week table loses the trip | [0071](../backlog/0071-compare-the-week.md) | Proposed |
-| F14 | The eleventh saved trip removes one | [0057](../backlog/0057-saved-limit.md) | Proposed |
-| F15 | The message about links misleads | [0067](../backlog/0067-link-help.md) | Proposed |
+| F14 | The eleventh saved trip removes one | [0057](../backlog/0057-saved-limit.md) | Ready |
+| F15 | The message about links misleads | [0067](../backlog/0067-link-help.md) | Ready |
 | E01 | One level for every departure | [0046](../backlog/0046-alerts-in-advice.md) | Done |
-| E02 | Work done twice | [0060](../backlog/0060-less-work.md) | Proposed |
-| E03 | Plan apart from the page | [0061](../backlog/0061-plan-and-view.md) | Proposed |
-| E04 | Slow connections | [0058](../backlog/0058-slow-services.md), [0053](../backlog/0053-keep-working-trip.md) | Proposed |
-| E05 | Sparse and detailed routes | [0059](../backlog/0059-detailed-routes.md) | Proposed |
-| E06 | Reload test that fails by chance | [0055](../backlog/0055-reload-while-opening.md) | Proposed |
+| E02 | Work done twice | [0060](../backlog/0060-less-work.md) | Ready |
+| E03 | Plan apart from the page | [0061](../backlog/0061-plan-and-view.md) | Ready |
+| E04 | Slow connections | [0058](../backlog/0058-slow-services.md), [0053](../backlog/0053-keep-working-trip.md) | Ready |
+| E05 | Sparse and detailed routes | [0059](../backlog/0059-detailed-routes.md) | Ready |
+| E06 | Reload test that fails by chance | [0055](../backlog/0055-reload-while-opening.md) | Ready |
 | E07 | Browser tests before publishing | [0062](../backlog/0062-browser-checks-first.md) | Proposed |
 | First visit | Honest line, one paste action, example marked | [0073](../backlog/0073-first-visit.md), [0067](../backlog/0067-link-help.md) | Proposed |
 | Mobile results | Decision first, two scales, shorter way to detail | [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md) | Proposed |
@@ -115,9 +115,9 @@ Kaies turns `proposed` into `ready`.
 | Opportunity | Impact of a stop | [0077](../backlog/0077-stop-impact.md) | Proposed |
 | Opportunity | Route comparison | [0078](../backlog/0078-compare-routes.md) | Proposed |
 | Usability session | Try it with people | [0080](../backlog/0080-final-audit.md) | Proposed |
-| N1 | Weather and alerts never update while the page stays open | [0050](../backlog/0050-refresh-old-forecast.md) | Proposed |
-| N2 | The week table is as sure about next Sunday as about tonight | [0051](../backlog/0051-far-ahead.md) | Proposed |
-| N3 | Missing wind or visibility counts as “Fine” | [0049](../backlog/0049-missing-numbers.md) | Proposed |
+| N1 | Weather and alerts never update while the page stays open | [0050](../backlog/0050-refresh-old-forecast.md) | Ready |
+| N2 | The week table is as sure about next Sunday as about tonight | [0051](../backlog/0051-far-ahead.md) | Ready |
+| N3 | Missing wind or visibility counts as “Fine” | [0049](../backlog/0049-missing-numbers.md) | Ready |
 | N4 | Dry stretches have a fold named “Rain and wind”, and single points can say “Until” their own time | [0075](../backlog/0075-road-events.md) | Proposed |
 | N5 | The “Full screen” button covers part of the map on a computer | [0072](../backlog/0072-desktop-layout.md) | Proposed |
 | N6 | A saved trip does not say what changed since | [0079](../backlog/0079-what-changed.md) | Proposed |

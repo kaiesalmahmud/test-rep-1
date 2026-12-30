@@ -1,6 +1,6 @@
 ---
 title: Keep the time to arrive when the route changes
-status: proposed
+status: ready
 owner: claude
 depends: 0046
 ---

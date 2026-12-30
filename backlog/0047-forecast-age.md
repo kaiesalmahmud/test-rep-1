@@ -1,6 +1,6 @@
 ---
 title: Keep the time at which the forecast was really fetched
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

@@ -1,6 +1,6 @@
 ---
 title: Copy a link by hand without losing the page
-status: proposed
+status: ready
 owner: claude
 depends:
 ---

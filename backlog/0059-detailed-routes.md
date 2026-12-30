@@ -1,6 +1,6 @@
 ---
 title: Place forecasts evenly, and test detailed routes
-status: proposed
+status: ready
 owner: claude
 depends:
 ---
