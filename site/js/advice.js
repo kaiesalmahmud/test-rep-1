@@ -1,6 +1,6 @@
 // Puts the forecast for a whole trip into a sentence.
 
-import { SIDE, POOR_VIEW, SNOWY, gravity, hoursDriven, riskLevel } from './weather.js';
+import { WINDY, SIDE, POOR_VIEW, SNOWY, gravity, hoursDriven, riskLevel } from './weather.js';
 
 // The first of the worst points. Among those of the same level, the gravest counts.
 export function worstOf(forecasts) {
@@ -16,7 +16,7 @@ export function gravestOf(forecasts, [alert]) {
 
 export function nameRisk(point, units) {
   const { label, gusts } = point;
-  return [label.toLowerCase(), ...(gusts >= 60 ? [`gusts to ${units.speed(gusts)}`] : []), ...nameHazards(point, units)].join(', ');
+  return [label.toLowerCase(), ...(gusts >= WINDY ? [`gusts to ${units.speed(gusts)}`] : []), ...nameHazards(point, units)].join(', ');
 }
 
 // For the headline: the weather alone if that is rough enough by itself, since the

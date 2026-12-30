@@ -10,8 +10,9 @@ time you would reach each part of it: <https://weathermile.com/>
 The drive is a road from start to finish, under the sky you would have there.
 Along it, in the order you meet them:
 
-- the forecast about every half hour, with a warning sign where
-  the weather is rough, you cannot see far, new snow may lie, or wind hits the side
+- the forecast, taken about every half hour. Weather that goes on is told once, and
+  the row unfolds to each forecast. A warning sign shows where the weather is rough,
+  you cannot see far, new snow may lie, or wind hits the side
 - official alerts, in the United States only
 - sunrise, sunset, dark stretches, and stretches with a low sun straight ahead
 - state lines, with the driving rules that change there, and time zone changes

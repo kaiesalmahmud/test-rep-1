@@ -15,16 +15,21 @@ export function stripOf(rows, pieces) {
     else road.push({ surface, from, to });
   }
   return {
-    sky: parts.flatMap(({ colors: [first, last], from, to }) => [[first, from], [last, to]]),
+    sky: parts.flatMap(({ row, colors: [first, last], from, to }) => [[first, from], ...(row.skyBetween ?? []).map((point) => [point.sky, at(point)]), [last, to]]),
     road,
     levels: pieces.map(({ from, to, level }) => ({ level, from: at(from), to: at(to) })),
-    icons: iconsThatFit(rows.filter(({ kind }) => kind === 'weather').map(({ forecast, isDay, distance }) => ({ icon: forecast.icon, level: forecast.level, isDay, at: at({ distance }) }))),
+    icons: iconsThatFit(rows.flatMap(({ kind, points }) => (kind === 'weather' ? points : [])).map((point) => ({ icon: point.icon, level: point.level, isDay: isDayAt(rows, point), at: at(point) }))),
   };
 }
 
 // The row of a sunset is still by day, but the way on from there is not.
 function skyFrom(row, next) {
   return row.kind === 'turn' && next.isDay !== row.isDay ? [next.sky, next.sky] : [row.sky, row.skyAfter];
+}
+
+function isDayAt(rows, { time }) {
+  const row = rows.findLast((other) => other.time <= time);
+  return row.kind === 'turn' ? row.name === 'Sunrise' : row.isDay;
 }
 
 function iconsThatFit(icons) {

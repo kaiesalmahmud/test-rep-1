@@ -193,7 +193,7 @@ body:has(#map.full) { overflow: hidden; }
 /* The road. Its colors follow the sky at each place, not the device's theme. */
 #road-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .road { list-style: none; margin: 0; padding: 0; }
-.road > li { display: grid; grid-template-columns: 4.75rem 3rem minmax(0, 1fr); column-gap: .625rem; padding-inline: 1rem; background: linear-gradient(var(--sky), var(--sky-after)); color: #0e1a22; }
+.road > li { display: grid; grid-template-columns: 4.75rem 3rem minmax(0, 1fr); column-gap: .625rem; padding-inline: 1rem; background: linear-gradient(var(--skies)); color: #0e1a22; }
 .road > [data-tone] { --text: #0e1a22; }
 .road > [data-tone="night"] { --text: #fff; color: #fff; }
 .road > .weather:first-child { padding-top: .75rem; }
@@ -235,7 +235,10 @@ body:has(#map.full) { overflow: hidden; }
 .what .label { font-size: 1.1875rem; line-height: 1.25; }
 .weather-line { display: flex; align-items: center; gap: .5rem; }
 .weather-line .label { flex: 1; min-width: 0; }
-.temperature { font-size: 1.1875rem; font-variant-numeric: tabular-nums; }
+.temperature { white-space: nowrap; font-size: 1.1875rem; font-variant-numeric: tabular-nums; }
+/* What a row stands for, when the same weather goes on. */
+.points summary { min-height: 2.25rem; padding-block: .375rem; font-size: .9375rem; }
+.points ul { margin: 0; padding: 0 0 .25rem 1.125rem; font-size: .9375rem; line-height: 1.4; }
 .hazards { font-weight: 600; font-size: .9375rem; }
 .place { min-height: 1.45em; font-weight: 600; font-size: .9375rem; }
 .detail { font-size: .9375rem; line-height: 1.4; }

@@ -116,3 +116,18 @@ test('draws the road white where new snow may lie', () => {
   const rows = roadRows({ forecasts, light: { dark: [], glare: [], turns: [], startsLight: true }, alerts: [], waffles: [] });
   assert.deepEqual(rows.map(({ surface }) => surface), ['dry', 'white', 'dry']);
 });
+
+test('tells weather that goes on only once, under the sky of the whole stretch', () => {
+  const rows = trip({ start: '2026-03-20T06:30:00Z', codes: Array(11).fill(0), stops: [{ ...point(3.5) }] });
+  assert.deepEqual(kinds(rows), ['weather', 'weather', 'stop', 'weather']);
+  assert.equal(rows[1].time, HOUR);
+  assert.equal(rows[1].points.length, 9);
+  assert.deepEqual(rows[1].skyBetween.map(({ distance }) => distance), [100000, 150000]);
+  // A morning glow turns into a blue noon.
+  assert.notEqual(rows[2].skyBetween.at(-2).sky, rows[0].sky);
+});
+
+test('folds the Waffle Houses of a stretch with the same weather together', () => {
+  const rows = trip({ codes: Array(6).fill(0), waffles: [1.2, 1.8, 2.5, 3.5, 3.8].map(point) });
+  assert.deepEqual(kinds(rows), ['weather', 'weather', 'waffles', 'weather']);
+});
