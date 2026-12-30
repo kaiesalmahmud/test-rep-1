@@ -180,13 +180,28 @@ body:has(#result:not([hidden])) #example { display: none; }
 #strip .surface { height: .75rem; border-radius: 0 0 .75rem .75rem; }
 #strip .surface span { background: linear-gradient(90deg, var(--dash, #fff) 60%, transparent 0) center / 1.25rem 2px repeat-x, var(--asphalt, #454d54); }
 /* Rougher parts are thicker too, for eyes that cannot tell the colors apart. */
-#strip .levels { height: .5rem; margin-top: .25rem; }
-#strip .levels:not(:has([data-level="1"], [data-level="2"])) { display: none; }
-#strip .levels span { bottom: auto; height: .1875rem; background: #14693f; }
-#strip .levels [data-level="1"] { height: .3125rem; background: #ffc21a; }
-#strip .levels [data-level="2"] { height: .5rem; background: #c4261d; }
+#strip .levels { margin-top: .25rem; }
+.levels { position: relative; height: .5rem; }
+/* Keeps its room, so that the slider below stays under the finger. */
+#strip .levels:not(:has([data-level="1"], [data-level="2"])) { visibility: hidden; }
+#strip .levels:not(:has([data-level="1"], [data-level="2"])) + .ends { translate: 0 -.75rem; }
+.levels span { position: absolute; top: 0; height: .1875rem; background: #14693f; }
+[data-start="night"] .levels span { background: #4fb585; }
+.levels span[data-level="1"] { height: .3125rem; background: #ffc21a; }
+.levels span[data-level="2"] { height: .5rem; background: #c4261d; }
+[data-start="night"] .levels span[data-level="2"] { background: #f0564a; }
 #strip .ends { display: flex; justify-content: space-between; gap: 1rem; padding-top: .125rem; font-size: .875rem; font-weight: 500; }
 #strip .ends span:last-child { text-align: right; }
+/* When to leave. The line shows how rough each drive is, and the knob covers it. */
+#slider { position: relative; }
+#slider .levels { position: absolute; inset: 1.125rem .875rem auto; }
+#slider .levels span { translate: 0 -50%; top: 50%; }
+#slide { appearance: none; -webkit-appearance: none; position: relative; margin: 0; padding: 0; height: 2.75rem; background: none; border: 0; cursor: pointer; touch-action: pan-y; }
+#slide::-webkit-slider-thumb { -webkit-appearance: none; width: 1.75rem; height: 1.75rem; background: #fff; border: .4375rem solid #0e5a38; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 1px 5px 2px rgb(0 0 0 / .35); }
+#slide::-moz-range-thumb { box-sizing: border-box; width: 1.75rem; height: 1.75rem; background: #fff; border: .4375rem solid #0e5a38; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 1px 5px 2px rgb(0 0 0 / .35); }
+#slider p { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font-size: .875rem; }
+#slider p span { flex: 1; font-variant-numeric: tabular-nums; }
+#slider p span:last-child { text-align: right; }
 #answer { display: grid; grid-template-columns: auto 1fr auto; column-gap: .625rem; align-items: center; }
 #verdict { font-size: 1.375rem; font-weight: 600; line-height: 1.2; }
 #about { grid-column: 2 / -1; color: var(--quiet); font-size: .9375rem; }

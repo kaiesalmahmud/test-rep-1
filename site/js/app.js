@@ -2,7 +2,7 @@ import { parseDirectionsLink, MissingStartError } from './link.js';
 import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
-import { leaveTable, departureFor } from './leave.js';
+import { leaveTable, slideTimes, slideLevels, departureFor } from './leave.js';
 import { getAlerts, alertsAt, describeAlerts } from './alerts.js';
 import { worstOf, nameWorst, nameDangers, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
@@ -47,6 +47,9 @@ let request = 0;
 let waffleRequest = 0;
 let scenicRequest = 0;
 let isPasting = false;
+// The times on the slider, and the timer that ends a move of it.
+let slides = [];
+let slideTimer;
 // What was unfolded on the first page.
 let isTyping = false;
 let isTiming = false;
@@ -74,6 +77,8 @@ $('leave-later').addEventListener('click', () => {
   // The button may be gone now.
   $('places').focus({ preventScroll: true });
 });
+$('slide').addEventListener('input', slide);
+$('slide').addEventListener('change', endSlide);
 $('arrival').addEventListener('submit', (event) => {
   event.preventDefault();
   arriveBy();
@@ -371,13 +376,19 @@ function pick(departure, isByArrival) {
   return leaveAt(departure, { isByArrival });
 }
 
+// The forecast for another departure of the trip, with the towns that are known.
+function forecastsFor(departure) {
+  const forecasts = forecastsAt(trip.samples, trip.places, departure);
+  forecasts?.forEach((point, i) => { point.town = trip.forecasts[i].town; });
+  return forecasts;
+}
+
 // Shows the trip for another departure, from the forecast that is already here.
 // False if the forecast does not reach that far.
 function leaveAt(departure, { isByArrival = false, isUnderWay = false } = {}) {
-  const { samples, places, forecasts: before } = trip;
-  const forecasts = forecastsAt(samples, places, departure);
+  const { samples, places } = trip;
+  const forecasts = forecastsFor(departure);
   if (!forecasts) return false;
-  forecasts.forEach((point, i) => { point.town = before[i].town; });
   Object.assign(trip, { forecasts, isByArrival, isUnderWay }, compareTimes(samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000 }));
   if (isUnderWay) trip.better = null;
   setDeparture(departure);
@@ -435,18 +446,70 @@ function arriveBy() {
   else $('arrival-status').textContent = `Leave ${formatTime(trip.forecasts[0])} to arrive by then, without traffic.`;
 }
 
+// How rough the drive is for another departure, or null without a forecast.
+function rateOf(shown) {
+  const { samples, places } = shown;
+  return (departure) => {
+    const then = forecastsAt(samples, places, departure);
+    return then && Math.max(worstOf(then).level, alertsFor(shown, then)[0]?.level ?? 0);
+  };
+}
+
+function showSlider(shown) {
+  const [start] = shown.forecasts;
+  const { times, chosen } = slideTimes({ now: Math.floor(Date.now() / 60000) * 60, departure: start.arrival, offsetAt: clockOf(start), rate: rateOf(shown) });
+  slides = times;
+  $('slider').hidden = times.length < 2;
+  if (times.length < 2) return;
+  $('slide').max = times.length - 1;
+  $('slide').value = chosen;
+  const nameEnd = ({ departure }) => (departure <= Date.now() / 1000 ? 'Now' : formatTime({ arrival: departure, offset: clockOf(start)(departure) }));
+  const ends = $('slider').querySelectorAll('p span');
+  [times[0], times.at(-1)].forEach((time, i) => { ends[i].textContent = nameEnd(time); });
+  $('slider').querySelector('.levels').replaceChildren(...bands(slideLevels(times), 'level'));
+  saySlide(shown.forecasts);
+}
+
+function saySlide(forecasts) {
+  $('slide').setAttribute('aria-valuetext', `${formatTime(forecasts[0])}, ${RISK[slides[$('slide').value].level]}`);
+}
+
+// Shows the drive for the time under the finger. The map and what takes longer
+// follow once the slider rests, or is let go.
+function slide() {
+  const forecasts = forecastsFor(slides[$('slide').value].departure);
+  const shown = { ...trip, forecasts };
+  const units = chosenUnits();
+  showTimes(shown);
+  showVerdict(shown, units);
+  showAlerts(shown, alertsFor(shown, forecasts), units);
+  // These are about the time before.
+  $('advice').textContent = '';
+  $('leave-later').hidden = true;
+  const { waffles, scenic } = placesOn(shown);
+  drawRoad(shown, waffles, scenic, units);
+  saySlide(forecasts);
+  clearTimeout(slideTimer);
+  slideTimer = setTimeout(endSlide, 300);
+}
+
+function endSlide() {
+  // It can have rested before it was let go, or a new check can have started since.
+  if (!slideTimer || !trip) return;
+  clearTimeout(slideTimer);
+  slideTimer = null;
+  $('arrival-status').textContent = '';
+  pick(slides[$('slide').value].departure);
+}
+
 // How rough the drive is for other times to leave, one row for each day.
 function showLeaveTable(shown) {
-  const { samples, places, forecasts } = shown;
+  const { forecasts } = shown;
   const [start] = forecasts;
   const chosen = start.arrival;
   const clock = clockOf(start);
   const local = (arrival) => ({ arrival, offset: clock(arrival) });
-  const rate = (departure) => {
-    const then = forecastsAt(samples, places, departure);
-    return then && Math.max(worstOf(then).level, alertsFor(shown, then)[0]?.level ?? 0);
-  };
-  const days = leaveTable({ now: Date.now() / 1000, offsetAt: clock, rate });
+  const days = leaveTable({ now: Date.now() / 1000, offsetAt: clock, rate: rateOf(shown) });
   const used = document.activeElement?.dataset.leave;
   $('leave-choice').hidden = days.length === 0;
   if (days.length === 0) return;
@@ -902,18 +965,26 @@ function nameStopsButton() {
 }
 
 // Draws the road again, with or without the Waffle Houses and scenic stops.
+// The stops to show, of the kinds that are switched on.
+function placesOn(shown) {
+  const { waffles = [], scenic = [] } = shown.route;
+  return {
+    waffles: $('show-waffles').checked ? waffles : [],
+    scenic: $('show-scenic').checked ? pickScenic(scenic, (place) => visitTo(place, shown)) : [],
+  };
+}
+
 function showPlaces(shown) {
   const { route, forecasts } = shown;
   const units = chosenUnits();
   const hasWaffles = $('show-waffles').checked;
-  const waffles = hasWaffles ? route.waffles ?? [] : [];
+  const { waffles, scenic } = placesOn(shown);
   // Until the list is there, this says that it is loading or did not load.
   if (route.waffles || !hasWaffles) $('waffle-status').textContent = hasWaffles && !waffles.length ? 'There are no Waffle Houses close to this route.' : '';
   $('waffle-note').textContent = waffles.length
     ? `${waffles.length} Waffle ${waffles.length === 1 ? 'House' : 'Houses'} within ${units === imperial ? '3 miles' : '5 km'} of the road, open 24 hours unless noted. Tick the ones to stop at.`
     : '';
   const hasScenic = $('show-scenic').checked;
-  const scenic = hasScenic ? pickScenic(route.scenic ?? [], (place) => visitTo(place, shown)) : [];
   const isMeasuring = route.scenic?.some(({ detour }) => detour === undefined) && !shown.isOffline;
   if (route.scenic || !hasScenic) $('scenic-status').textContent = !hasScenic ? '' : isMeasuring ? LOOKING : scenic.length ? '' : 'No scenic stops stand out close to this route. The list covers the United States without Alaska and Hawaii.';
   $('scenic-note').textContent = scenic.length ? 'Scenic stops are well-known parks, or viewpoints with an open view. Check for closures, fees and reservations before you go. Tick the ones to stop at.' : '';
@@ -974,16 +1045,20 @@ function drawStrip({ sky, road, levels, icons }, forecasts, units) {
     item.style.left = `clamp(.875rem, ${at}%, 100% - .875rem)`;
     return item;
   }));
-  const band = (parts, name) => parts.map((part) => {
+  surfaceBand.replaceChildren(...bands(road, 'surface'));
+  levelBand.replaceChildren(...bands(levels, 'level'));
+  [forecasts[0], forecasts.at(-1)].forEach((point, i) => { $('strip').querySelectorAll('.ends span')[i].textContent = units.temperature(point.temperature); });
+}
+
+// Parts of a line, each from and to a percent of its length.
+function bands(parts, name) {
+  return parts.map((part) => {
     const item = add(null, 'span');
     item.dataset[name] = part[name];
     item.style.left = `${part.from}%`;
     item.style.width = `${part.to - part.from}%`;
     return item;
   });
-  surfaceBand.replaceChildren(...band(road, 'surface'));
-  levelBand.replaceChildren(...band(levels, 'level'));
-  [forecasts[0], forecasts.at(-1)].forEach((point, i) => { $('strip').querySelectorAll('.ends span')[i].textContent = units.temperature(point.temperature); });
 }
 
 // One row of the road, with nothing said yet about what is there.
@@ -1234,19 +1309,24 @@ function showPlan({ stops, route, avoid, isOffline }) {
   $('stop-link').href = planLink(stops, route.points, chosen, avoid);
 }
 
-function show(shown) {
-  const { stops, routes, route, forecasts, road, pauses, better, hoursCompared, isUnderWay, isByArrival, isOffline } = shown;
-  const units = chosenUnits();
-  const { lines } = linesOf(shown);
+// When the trip starts and ends, on the sign.
+function showTimes({ forecasts }) {
   const [start, end] = [forecasts[0], forecasts.at(-1)];
   // Which clock, if there are two.
   const zoneOf = (point) => (start.offset === end.offset ? '' : nameZone(point, 'short'));
   const fillTime = (id, name, point) => $(id).replaceChildren(add(null, 'small', '', `${name} ${formatDay(point)}`), ' ', add(null, 'strong', '', formatClock(point)), ' ', add(null, 'small', 'zone', zoneOf(point)));
+  fillTime('leave', 'Leave', start);
+  fillTime('arrive', 'Arrive', end);
+}
+
+function show(shown) {
+  const { stops, routes, route, forecasts, road, pauses, better, hoursCompared, isUnderWay, isByArrival, isOffline } = shown;
+  const units = chosenUnits();
+  const { lines } = linesOf(shown);
   $('rules-note').hidden = lines.length === 0;
   $('share-status').textContent = '';
   $('places').textContent = nameTrip(stops, true);
-  fillTime('leave', 'Leave', start);
-  fillTime('arrive', 'Arrive', end);
+  showTimes(shown);
   $('totals').replaceChildren(add(null, 'span', '', formatDuration(route.duration)), add(null, 'span', 'unseen', ' of driving, '), add(null, 'span', '', units.distance(route.distance)));
   const extras = [
     pauses.length && `${formatDuration(pauses.reduce((total, { seconds }) => total + seconds, 0))} more for stops`,
@@ -1274,7 +1354,11 @@ function show(shown) {
   if (isOffline && !$('times-to-leave').hidden) showChoice(null);
   $('open-stops').hidden = isOffline;
   if (isOffline) showStopKinds(false);
-  if (!isOffline) showLeaveTable(shown);
+  $('slider').hidden = isOffline;
+  if (!isOffline) {
+    showSlider(shown);
+    showLeaveTable(shown);
+  }
   const light = lightAlong(road, forecasts);
   $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;
   draw(road, forecasts, light, route, lineStretches(forecasts, alerts));

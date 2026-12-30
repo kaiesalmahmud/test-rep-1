@@ -315,6 +315,39 @@ test('keeps a long range of temperatures beside the icon', async ({ page }) => {
   }
 });
 
+test('shows the drive for the time on the slider, which stays in place', async ({ page, context }) => {
+  const dryFrom = Date.parse('2027-01-12T06:00:00Z') / 1000;
+  await context.route((url) => url.hostname === 'api.open-meteo.com', (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const { hourly } of places) hourly.weather_code = hourly.weather_code.map((code, i) => (hourly.time[i] >= dryFrom ? 1 : code));
+    return route.fulfill({ json: places });
+  });
+  await showTrip(page);
+  const slider = page.getByRole('slider', { name: 'When to leave' });
+  await expect(slider).toHaveValue('0');
+  await expect(slider).toHaveAttribute('aria-valuetext', /^Mon\s9:00\sAM, Take care$/);
+  await expect(page.locator('#slider .levels span')).toHaveCount(2);
+  // While the finger moves, 15 hours on.
+  const moved = await slider.evaluate((input) => {
+    const top = () => input.getBoundingClientRect().top;
+    const before = top();
+    input.value = 30;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const text = (id) => document.getElementById(id).textContent;
+    return { by: top() - before, leave: text('leave'), verdict: text('verdict'), road: text('road'), isLaterHidden: document.getElementById('leave-later').hidden };
+  });
+  expect(moved.by).toBe(0);
+  expect(moved.leave).toMatch(/Leave Tue 12:00\sAM/);
+  expect(moved.verdict).toBe('No rough weather expected');
+  expect(moved.road).toContain('12:00');
+  expect(moved.isLaterHidden).toBe(true);
+  await expect(slider).toHaveAttribute('aria-valuetext', /^Tue\s12:00\sAM, Fine$/);
+  // Once it rests, everything else follows.
+  await expect(page.locator('#leave-table [aria-pressed="true"]')).toHaveAttribute('aria-label', /^Leave Tue\s12:00\sAM: Fine$/);
+  await expect(slider).toHaveValue('30');
+  await expectNoSidewaysScroll(page);
+});
+
 test('sets a time to leave and a time to arrive', async ({ page }) => {
   await page.getByRole('button', { name: 'Leaving now' }).tap();
   await page.getByLabel('Leaving').fill('2027-01-12T08:00');
@@ -437,6 +470,7 @@ test('opens a saved trip without a signal', async ({ page, context }) => {
   await page.locator('#saved-list .open').tap();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
   await expect(page.locator('#open-stops')).toBeHidden();
+  await expect(page.locator('#slider')).toBeHidden();
   await expect(page.locator('#choices')).toBeHidden();
   await expect(page.locator('#stop-kinds')).toBeHidden();
   await expect(page.locator('#road > .weather')).toHaveCount(4);

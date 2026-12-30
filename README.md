@@ -26,7 +26,8 @@ The page has the sky of the place and time you leave, bright by day and dark by 
 
 Above the road it says what the worst danger is, and offers a better time to
 leave in the next 24 hours if there is one, by day where it can. The gravest official
-alert stands there too, and a tap goes to its place on the road. **Other times** opens a
+alert stands there too, and a tap goes to its place on the road. Slide **When to leave**
+to see the drive change for each half hour of the next day. **Other times** opens a
 table that compares leaving every three hours over the next week. On a phone, a small picture shows the
 whole drive at once. Tap it to go to that place on the road.
 
