@@ -196,6 +196,8 @@ body:has(#result:not([hidden])) #example { display: none; }
 #slider { position: relative; }
 #slider .levels { position: absolute; inset: 1.125rem .875rem auto; }
 #slider .levels span { translate: 0 -50%; top: 50%; }
+/* Yellow alone is hard to see on a bright sky. */
+#slider .levels [data-level="1"] { box-shadow: 0 0 0 1px #6b4e00; }
 #slide { appearance: none; -webkit-appearance: none; position: relative; margin: 0; padding: 0; height: 2.75rem; background: none; border: 0; cursor: pointer; touch-action: pan-y; }
 #slide::-webkit-slider-thumb { -webkit-appearance: none; width: 1.75rem; height: 1.75rem; background: #fff; border: .4375rem solid #0e5a38; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 1px 5px 2px rgb(0 0 0 / .35); }
 #slide::-moz-range-thumb { box-sizing: border-box; width: 1.75rem; height: 1.75rem; background: #fff; border: .4375rem solid #0e5a38; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 1px 5px 2px rgb(0 0 0 / .35); }

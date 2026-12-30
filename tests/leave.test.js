@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leaveTable, slideTimes, slideLevels, departureFor } from '../site/js/leave.js';
+import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, departureFor } from '../site/js/leave.js';
 import { offsetAt } from '../site/js/zones.js';
 
 const at = (text) => Date.parse(text) / 1000;
@@ -49,27 +49,43 @@ test('goes on to the next time that exists where the clock skips one', () => {
 
 test('slides from now over each half hour of the next day', () => {
   const now = at('2026-12-29T14:40:00Z');
-  const { times, chosen } = slideTimes({ now, departure: at('2026-12-29T17:10:00Z'), offsetAt: () => -5 * 3600, rate: () => 0 });
-  assert.deepEqual(times.slice(0, 3).map(({ departure }) => departure), [now, at('2026-12-29T15:00:00Z'), at('2026-12-29T15:30:00Z')]);
-  assert.equal(times.at(-1).departure, at('2026-12-30T14:30:00Z'));
-  assert.equal(times[chosen].departure, at('2026-12-29T17:00:00Z'));
-  // By a clock that is not whole hours from others, and at once after a half hour.
-  assert.equal(slideTimes({ now, departure: now, offsetAt: () => 5.75 * 3600, rate: () => 0 }).times[1].departure, at('2026-12-29T14:45:00Z'));
-  assert.equal(slideTimes({ now: at('2026-12-29T15:00:00Z'), departure: now, offsetAt: () => 0, rate: () => 0 }).times[1].departure, at('2026-12-29T15:30:00Z'));
+  const range = slideRange({ now, departure: at('2026-12-29T17:10:00Z'), offsetAt: () => -5 * 3600 });
+  assert.deepEqual(range.slice(0, 3), [now, at('2026-12-29T15:00:00Z'), at('2026-12-29T15:30:00Z')]);
+  assert.equal(range.at(-1), at('2026-12-30T14:30:00Z'));
+  // By a clock that is not whole hours from others, and right on a half hour.
+  assert.equal(slideRange({ now, departure: now, offsetAt: () => 5.75 * 3600 })[1], at('2026-12-29T14:45:00Z'));
+  const onHour = at('2026-12-29T15:00:00Z');
+  const whole = slideRange({ now: onHour, departure: onHour, offsetAt: () => 0 });
+  assert.deepEqual([whole[1], whole.at(-1)], [at('2026-12-29T15:30:00Z'), at('2026-12-30T15:00:00Z')]);
 });
 
-test('slides over the day of a later departure', () => {
-  const { times, chosen } = slideTimes({ now: at('2026-12-29T14:40:00Z'), departure: at('2027-01-02T13:00:00Z'), offsetAt: () => -5 * 3600, rate: () => 0 });
-  assert.equal(times[0].departure, at('2027-01-02T05:00:00Z'));
-  assert.equal(times.at(-1).departure, at('2027-01-03T04:30:00Z'));
-  assert.equal(times[chosen].departure, at('2027-01-02T13:00:00Z'));
+test('slides over the day of a later departure, also when the clock changes', () => {
+  const inNewYork = (seconds) => offsetAt('America/New_York', seconds);
+  const day = (now, departure) => slideRange({ now: at(now), departure: at(departure), offsetAt: inNewYork });
+  const usual = day('2026-12-29T14:40:00Z', '2027-01-02T13:00:00Z');
+  assert.deepEqual([usual.length, usual[0], usual.at(-1)], [48, at('2027-01-02T05:00:00Z'), at('2027-01-03T04:30:00Z')]);
+  const short = day('2027-03-10T12:00:00Z', '2027-03-14T16:00:00Z');
+  assert.deepEqual([short.length, short[0], short.at(-1)], [46, at('2027-03-14T05:00:00Z'), at('2027-03-15T03:30:00Z')]);
+  const long = day('2027-11-03T12:00:00Z', '2027-11-07T16:00:00Z');
+  assert.deepEqual([long.length, long[0], long.at(-1)], [50, at('2027-11-07T04:00:00Z'), at('2027-11-08T04:30:00Z')]);
 });
 
-test('ends the slider with the forecast, and starts at now for a trip under way', () => {
+test('keeps the range of the slider while a departure fits in it', () => {
   const now = at('2026-12-29T14:00:00Z');
-  const { times, chosen } = slideTimes({ now, departure: now - 7200, offsetAt: () => 0, rate: (departure) => (departure < now + 5400 ? 1 : null) });
-  assert.equal(times.length, 3);
-  assert.equal(chosen, 0);
+  const tomorrow = slideRange({ now, departure: at('2026-12-30T16:00:00Z'), offsetAt: () => 0 });
+  // Within a day from now, and still on the slider for tomorrow.
+  assert.equal(fitsSlide(tomorrow, at('2026-12-30T08:00:00Z'), now), true);
+  assert.equal(fitsSlide(tomorrow, at('2026-12-31T00:00:00Z'), now), false);
+  assert.equal(fitsSlide(tomorrow, now, now), false);
+  const soon = slideRange({ now, departure: now, offsetAt: () => 0 });
+  assert.equal(fitsSlide(soon, now, now + 300), true);
+  assert.equal(fitsSlide(soon, now + 7200, now + 3600), false);
+  assert.equal(fitsSlide([], now, now), false);
+});
+
+test('puts the knob at the closest time, and at now for a trip under way', () => {
+  const times = [0, 1800, 3600].map((departure) => ({ departure }));
+  assert.deepEqual([-7200, 800, 1000, 9000].map((departure) => closestSlide(times, departure)), [0, 0, 1, 2]);
 });
 
 test('joins the times on the slider that are as rough', () => {

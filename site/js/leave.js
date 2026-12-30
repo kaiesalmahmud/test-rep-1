@@ -21,18 +21,29 @@ export function leaveTable({ now, offsetAt, rate }) {
   })).filter(({ times }) => times.some(({ level }) => level !== null));
 }
 
-// The times on the slider, and the place among them of the one closest to
-// `departure`. They are now and each half hour of the next day by the clock at the
-// start, or the day of a departure after that. They end where `rate` gives null.
-export function slideTimes({ now, departure, offsetAt, rate }) {
+// The departures on the slider: now and each half hour of the next day by the clock
+// at the start, or the whole day of a departure after that.
+export function slideRange({ now, departure, offsetAt }) {
   const isSoon = departure <= now + DAY;
   const local = (seconds) => seconds + offsetAt(seconds);
-  const start = isSoon ? Math.floor(local(now) / SLIDE_EVERY + 1) * SLIDE_EVERY - offsetAt(now) : toMoment(Math.floor(local(departure) / DAY) * DAY, offsetAt);
-  const all = [...(isSoon ? [now] : []), ...Array.from({ length: DAY / SLIDE_EVERY }, (_, i) => start + i * SLIDE_EVERY)].map((time) => ({ departure: time, level: rate(time) }));
-  const end = all.findIndex(({ level }) => level === null);
-  const times = end < 0 ? all : all.slice(0, end);
+  const day = Math.floor(local(departure) / DAY) * DAY;
+  const [from, to] = isSoon
+    ? [Math.floor(local(now) / SLIDE_EVERY + 1) * SLIDE_EVERY - offsetAt(now), now + DAY + 1]
+    // A day on which the clock changes is an hour shorter or longer.
+    : [toMoment(day, offsetAt), toMoment(day + DAY, offsetAt)];
+  return [...(isSoon ? [now] : []), ...Array.from({ length: Math.ceil((to - from) / SLIDE_EVERY) }, (_, i) => from + i * SLIDE_EVERY)];
+}
+
+// Whether the slider can keep its range for this departure, so that the knob stays
+// under the finger. Not once its first times are over.
+export function fitsSlide(range, departure, now) {
+  return range.length > 0 && range[0] > now - 600 && departure >= range[0] && departure < range.at(-1) + SLIDE_EVERY;
+}
+
+// The place on the slider of the time closest to a departure.
+export function closestSlide(times, departure) {
   const gap = (i) => Math.abs(times[i].departure - departure);
-  return { times, chosen: times.reduce((best, _, i) => (gap(i) < gap(best) ? i : best), 0) };
+  return times.reduce((best, _, i) => (gap(i) < gap(best) ? i : best), 0);
 }
 
 // The stretches of the slider with one level, in percent of its length.

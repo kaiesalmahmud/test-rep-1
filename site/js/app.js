@@ -2,7 +2,7 @@ import { parseDirectionsLink, MissingStartError } from './link.js';
 import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
-import { leaveTable, slideTimes, slideLevels, departureFor } from './leave.js';
+import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, departureFor } from './leave.js';
 import { getAlerts, alertsAt, describeAlerts } from './alerts.js';
 import { worstOf, nameWorst, nameDangers, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
@@ -301,6 +301,7 @@ function showSaved() {
 
 // Shows a saved trip as it was, when there is no way to get a new forecast.
 function showOffline({ snapshot, checked }) {
+  dropSlide();
   const { stops, route, pauses } = snapshot;
   // The road shows what the places and pauses hold, so they must be the same ones.
   const own = [...stops, ...route.waffles, ...route.scenic ?? []];
@@ -386,6 +387,7 @@ function forecastsFor(departure) {
 // Shows the trip for another departure, from the forecast that is already here.
 // False if the forecast does not reach that far.
 function leaveAt(departure, { isByArrival = false, isUnderWay = false } = {}) {
+  dropSlide();
   const { samples, places } = trip;
   const forecasts = forecastsFor(departure);
   if (!forecasts) return false;
@@ -457,25 +459,33 @@ function rateOf(shown) {
 
 function showSlider(shown) {
   const [start] = shown.forecasts;
-  const { times, chosen } = slideTimes({ now: Math.floor(Date.now() / 60000) * 60, departure: start.arrival, offsetAt: clockOf(start), rate: rateOf(shown) });
+  const [now, departure] = [Math.floor(Date.now() / 60000) * 60, start.arrival];
+  if (!fitsSlide(shown.range ?? [], departure, now)) shown.range = slideRange({ now, departure, offsetAt: clockOf(start) });
+  const rate = rateOf(shown);
+  const all = shown.range.map((time) => ({ departure: time, level: rate(time) }));
+  // As far as the forecast reaches.
+  const end = all.findIndex(({ level }) => level === null);
+  const times = end < 0 ? all : all.slice(0, end);
   slides = times;
   $('slider').hidden = times.length < 2;
   if (times.length < 2) return;
   $('slide').max = times.length - 1;
-  $('slide').value = chosen;
+  $('slide').value = closestSlide(times, departure);
   const nameEnd = ({ departure }) => (departure <= Date.now() / 1000 ? 'Now' : formatTime({ arrival: departure, offset: clockOf(start)(departure) }));
   const ends = $('slider').querySelectorAll('p span');
   [times[0], times.at(-1)].forEach((time, i) => { ends[i].textContent = nameEnd(time); });
   $('slider').querySelector('.levels').replaceChildren(...bands(slideLevels(times), 'level'));
-  saySlide(shown.forecasts);
+  saySlide(shown);
 }
 
-function saySlide(forecasts) {
-  $('slide').setAttribute('aria-valuetext', `${formatTime(forecasts[0])}, ${RISK[slides[$('slide').value].level]}`);
+function saySlide(shown) {
+  const { level } = gravestOf(shown.forecasts, alertsFor(shown, shown.forecasts));
+  $('slide').setAttribute('aria-valuetext', `${formatTime(shown.forecasts[0])}, ${RISK[level]}`);
 }
 
 // Shows the drive for the time under the finger. The map and what takes longer
-// follow once the slider rests, or is let go.
+// follow once the slider rests, or is let go. What loads in between ends the move
+// first, so that it does not bring back the time before.
 function slide() {
   const forecasts = forecastsFor(slides[$('slide').value].departure);
   const shown = { ...trip, forecasts };
@@ -488,7 +498,7 @@ function slide() {
   $('leave-later').hidden = true;
   const { waffles, scenic } = placesOn(shown);
   drawRoad(shown, waffles, scenic, units);
-  saySlide(forecasts);
+  saySlide(shown);
   clearTimeout(slideTimer);
   slideTimer = setTimeout(endSlide, 300);
 }
@@ -496,10 +506,13 @@ function slide() {
 function endSlide() {
   // It can have rested before it was let go, or a new check can have started since.
   if (!slideTimer || !trip) return;
-  clearTimeout(slideTimer);
-  slideTimer = null;
   $('arrival-status').textContent = '';
   pick(slides[$('slide').value].departure);
+}
+
+function dropSlide() {
+  clearTimeout(slideTimer);
+  slideTimer = null;
 }
 
 // How rough the drive is for other times to leave, one row for each day.
@@ -553,6 +566,7 @@ async function check(found, position, shared, saved) {
     $('status').textContent = text;
     $('status').classList.toggle('error', isError);
   };
+  dropSlide();
   // While it can still be measured.
   if (map) resizeMap(false);
   // The same trip stays in place, out of use, until its new forecast is in.
@@ -697,6 +711,8 @@ function addTowns(shown, isShown) {
   }, () => trip?.stops === stops);
   return Promise.all([naming, nameTowns(forecasts, (point, town) => {
     point.town = town;
+    // The road is that of another time now, and gets the names when the slider rests.
+    if (slideTimer) return;
     const units = chosenUnits();
     namePoint(point, units);
     if (point === worst) showVerdict(shown, units);
@@ -712,7 +728,9 @@ async function addStates(shown) {
   const states = await loadStates().catch(() => null);
   if (!states) return;
   route.lines = stateLines(route.points, states);
-  if (route.lines.length && trip === shown) show(shown);
+  if (!route.lines.length || trip !== shown) return;
+  endSlide();
+  show(shown);
 }
 
 // The state lines and the clock changes, with the stops worked in. A clock that
@@ -929,6 +947,7 @@ async function addScenic(shown) {
 // Counts the stops again if they take a different time than what is shown. If the
 // forecast is too short for them, the places chosen here are no longer stops.
 function countChanged(shown) {
+  endSlide();
   const { pauses } = timeTrip(shown);
   const list = (all) => all.map(({ time, seconds }) => `${time} ${seconds}`).join();
   if (list(pauses) === list(shown.pauses)) return false;

@@ -348,6 +348,30 @@ test('shows the drive for the time on the slider, which stays in place', async (
   await expectNoSidewaysScroll(page);
 });
 
+test('keeps the knob in place on a later day, also when a list loads while it moves', async ({ page, context }) => {
+  // Made-up outlines, which come late.
+  let load;
+  const isAsked = new Promise((resolve) => { load = resolve; });
+  const strip = (west, east) => [[west, 38], [east, 38], [east, 39], [west, 39], [west, 38]];
+  await context.route('**/data/states.json', (route) => load(() => route.fulfill({ json: { Kansas: [strip(-100, -97)], Colorado: [strip(-97, -95)] } })));
+  await page.getByRole('button', { name: 'Leaving now' }).tap();
+  await page.getByLabel('Leaving').fill('2027-01-12T11:00');
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  const slider = page.getByRole('slider', { name: 'When to leave' });
+  await expect(slider).toHaveValue('22');
+  // Within a day from now, though the slider is for tomorrow.
+  await slider.press('ArrowLeft');
+  await slider.evaluate((input) => {
+    input.value = 16;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  (await isAsked)();
+  await expect(page.locator('#road')).toContainText('Into Colorado');
+  await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
+  await expect(slider).toHaveValue('16');
+});
+
 test('sets a time to leave and a time to arrive', async ({ page }) => {
   await page.getByRole('button', { name: 'Leaving now' }).tap();
   await page.getByLabel('Leaving').fill('2027-01-12T08:00');
