@@ -322,7 +322,12 @@ test('shows the drive for the time on the slider, which stays in place', async (
     for (const { hourly } of places) hourly.weather_code = hourly.weather_code.map((code, i) => (hourly.time[i] >= dryFrom ? 1 : code));
     return route.fulfill({ json: places });
   });
+  // An alert that is over by midnight.
+  const properties = { id: '1', event: 'Wind Advisory', messageType: 'Alert', severity: 'Moderate', senderName: 'NWS Example', onset: '2027-01-11T12:00:00Z', ends: '2027-01-11T23:00:00Z', description: 'Made up.' };
+  await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.fulfill({ json: { features: new URL(route.request().url()).searchParams.has('point') ? [{ properties }] : [] } }));
   await showTrip(page);
+  await expect(page.locator('#alert-first')).toContainText('Wind Advisory');
+  await expect(page.locator('#strip .levels [data-level="1"]').first()).toBeVisible();
   const slider = page.getByRole('slider', { name: 'When to leave' });
   await expect(slider).toHaveValue('0');
   await expect(slider).toHaveAttribute('aria-valuetext', /^Mon\s9:00\sAM, Take care$/);
@@ -334,13 +339,15 @@ test('shows the drive for the time on the slider, which stays in place', async (
     input.value = 30;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     const text = (id) => document.getElementById(id).textContent;
-    return { by: top() - before, leave: text('leave'), verdict: text('verdict'), road: text('road'), isLaterHidden: document.getElementById('leave-later').hidden };
+    return { by: top() - before, leave: text('leave'), verdict: text('verdict'), road: text('road'), isLaterHidden: document.getElementById('leave-later').hidden, isAlertHidden: document.getElementById('alert-first').hidden, rough: document.querySelectorAll('#strip .levels [data-level="1"]').length };
   });
   expect(moved.by).toBe(0);
   expect(moved.leave).toMatch(/Leave Tue 12:00\sAM/);
   expect(moved.verdict).toBe('No rough weather expected');
   expect(moved.road).toContain('12:00');
   expect(moved.isLaterHidden).toBe(true);
+  expect(moved.isAlertHidden).toBe(true);
+  expect(moved.rough).toBe(0);
   await expect(slider).toHaveAttribute('aria-valuetext', /^Tue\s12:00\sAM, Fine$/);
   // Once it rests, everything else follows.
   await expect(page.locator('#leave-table [aria-pressed="true"]')).toHaveAttribute('aria-label', /^Leave Tue\s12:00\sAM: Fine$/);
@@ -362,6 +369,8 @@ test('keeps the knob in place on a later day, also when a list loads while it mo
   await expect(slider).toHaveValue('22');
   // Within a day from now, though the slider is for tomorrow.
   await slider.press('ArrowLeft');
+  await expect(slider).toHaveValue('21');
+  await expect(page.locator('#leave')).toContainText('Leave Tue 10:30 AM');
   await slider.evaluate((input) => {
     input.value = 16;
     input.dispatchEvent(new Event('input', { bubbles: true }));
