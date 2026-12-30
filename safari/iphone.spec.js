@@ -163,6 +163,46 @@ test('shows a danger without a tap, and folds the rest', async ({ page, context 
   expect([await mark(1), await mark(2)]).toEqual(['"!"', '"!!"']);
 });
 
+test('folds the rules of a state, and keeps two times into one state apart', async ({ page, context }) => {
+  // Made-up outlines: the drive goes into Colorado twice.
+  const strip = (west, east) => [[west, 38], [east, 38], [east, 39], [west, 39], [west, 38]];
+  await context.route('**/data/states.json', (route) => route.fulfill({ json: {
+    Kansas: [strip(-100, -98.5), strip(-97.5, -96.5)],
+    Colorado: [strip(-98.5, -97.5), strip(-96.5, -95)],
+  } }));
+  await showTrip(page);
+  const lines = page.locator('#road > li', { hasText: 'Into Colorado' });
+  await expect(lines).toHaveCount(2);
+  await expect(lines.first().locator('.rules')).toBeHidden();
+  await expect(lines.last().locator('.rules')).toBeHidden();
+  await lines.first().locator('summary').tap();
+  await expect(lines.first().locator('.rules')).toBeVisible();
+  // The road is drawn again with a stop on it.
+  await showWaffles(page);
+  await expect(page.locator('#road')).toContainText('Waffle House');
+  await expect(lines.first().locator('.rules')).toBeVisible();
+  await expect(lines.last().locator('.rules')).toBeHidden();
+});
+
+test('goes on to the folded link when the last saved trip is removed', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.evaluate(() => { sessionStorage.clear(); });
+  await page.goto('about:blank');
+  await page.goto('./');
+  await page.locator('#saved-list .remove').tap();
+  await expect(page.getByRole('button', { name: 'Type a link' })).toBeFocused();
+});
+
+test('goes on to the link in sight when the last saved trip is removed during a change', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.locator('#saved-list .remove').tap();
+  await expect(page.getByLabel('Google Maps directions link')).toBeFocused();
+});
+
 test('keeps the time in sight after a link that does not work', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'Change' }).tap();

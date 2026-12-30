@@ -124,5 +124,6 @@ test('names the wind that makes a place rough, once', () => {
   assert.deepEqual(nameDangers(calm, units), []);
   assert.deepEqual(nameDangers({ ...calm, gusts: 95 }, units), ['gusts to 95 km/h']);
   assert.deepEqual(nameDangers({ ...calm, gusts: 95, sideGusts: 90 }, units), ['gusts of 90 km/h from the side']);
+  assert.deepEqual(nameDangers({ ...calm, gusts: 65, sideGusts: 55 }, units), ['gusts of 55 km/h from the side']);
   assert.deepEqual(nameDangers({ ...calm, gusts: 95, sideGusts: 55 }, units), ['gusts to 95 km/h', 'gusts of 55 km/h from the side']);
 });

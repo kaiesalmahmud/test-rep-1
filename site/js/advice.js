@@ -37,7 +37,7 @@ export function nameHazards({ sideGusts, visibility, newSnow }, units) {
 // What makes a place rough besides its weather, which its row always shows.
 export function nameDangers(point, units) {
   // Wind from the side tells enough, unless the gusts as a whole are graver.
-  const isTold = point.sideGusts >= SIDE && riskLevel({ code: 0, gusts: point.sideGusts }) === riskLevel({ code: 0, gusts: point.gusts });
+  const isTold = point.sideGusts >= SIDE && riskLevel({ code: 0, gusts: point.sideGusts, sideGusts: point.sideGusts }) === riskLevel({ code: 0, gusts: point.gusts });
   return [...(point.gusts >= WINDY && !isTold ? [`gusts to ${units.speed(point.gusts)}`] : []), ...nameHazards(point, units)];
 }
 
