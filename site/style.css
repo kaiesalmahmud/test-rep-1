@@ -261,8 +261,8 @@ body:has(#map.full) { overflow: hidden; }
 .weather-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .625rem; }
 .weather-line .icon { width: 2.5rem; height: 2.5rem; margin-left: -.1875rem; }
 .weather-line .label { flex: 1 0 100%; }
-/* Small enough for a range such as “-25 to -10°C” to stay beside the icon. */
-.temperature { white-space: nowrap; font-size: clamp(1.375rem, calc((100vw - 13.9rem) * .165), 1.75rem); line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+/* Small enough for a range such as “100 to 108°F” to stay beside the icon. */
+.temperature { white-space: nowrap; font-size: clamp(1.25rem, calc((100vw - 13.9rem) * .165), 1.75rem); line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .weather .when { padding-top: 1.25rem; }
 .weather .lane { padding-top: 1.125rem; }
 .when .distance { font-size: .875rem; }

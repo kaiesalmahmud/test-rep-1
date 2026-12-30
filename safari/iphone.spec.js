@@ -155,9 +155,9 @@ test('says what to expect at a better time to leave', async ({ page, context }) 
 test('keeps a long range of temperatures beside the icon', async ({ page }) => {
   await showTrip(page);
   const line = page.locator('#road > .weather .weather-line').nth(1);
-  for (const width of [320, 353, 360, 375, 390]) {
+  for (const width of [320, 327, 352, 353, 355, 360, 375, 390]) {
     await page.setViewportSize({ width, height: 700 });
-    for (const range of ['98 to 104°F', '-25 to -10°C']) {
+    for (const range of ['100 to 108°F', '-25 to -10°C']) {
       await line.locator('.temperature').evaluate((item, text) => { item.textContent = text; }, range);
       const [icon, temperature] = [await line.locator('.icon').boundingBox(), await line.locator('.temperature').boundingBox()];
       expect(temperature.x, `${range} at ${width}`).toBeGreaterThan(icon.x + icon.width);
@@ -248,7 +248,7 @@ test('makes an official alert stand out, also on the map', async ({ page, contex
   await page.getByLabel('Google Maps directions link').fill(FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   const alert = page.getByRole('button', { name: /^Winter Storm Warning/ });
-  await expect(alert).toContainText(/^Winter Storm Warning \d stretches from 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM\s*$/);
+  await expect(alert).toContainText(/^Winter Storm Warning 3 stretches from 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM\s*$/);
   await expect(alert).toHaveCSS('background-color', 'rgb(179, 35, 26)');
   // The verdict is about the same alert, so one button is enough.
   await expect(page.locator('#show-worst')).toBeHidden();
