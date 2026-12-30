@@ -3,55 +3,76 @@
 Paste a Google Maps directions link and see the weather along the drive, at the
 time you would reach each part of it: <https://weathermile.com/>
 
-<img src="docs/weathermile.png" alt="A made-up trip on a phone: a green road sign with the trip, a warning about freezing rain, and a road with the weather at each time and mile" width="320">
+It is free, and has no accounts, ads or visitor tracking.
+
+<img src="docs/weathermile.png" alt="A drive from Nashville to Asheville with made-up weather, on a phone: a green road sign with the trip, the whole drive in a small picture, a slider for the time to leave, a warning about heavy snow, and a road with the weather at each time and mile" width="320">
+
+## How to use it
+
+1. In Google Maps, get directions, then tap Share and Copy.
+2. Open [weathermile.com](https://weathermile.com/) and press **Paste link and show
+   weather**, or tap **Type a link**. Some browsers show the field for the link at once.
+3. Slide **When to leave** to see how the drive changes over the next 24 hours.
+
+On a phone, you can add it to the Home Screen from the browser's menu.
 
 ## What it shows
 
-The drive is a road from start to finish, under the sky you would have there.
-Along it, in the order you meet them:
+**At the top:**
 
-- the forecast, taken about every half hour. Weather that goes on is told once, and
-  the row unfolds to each forecast. A warning sign shows where the weather is rough,
-  you cannot see far, new snow may lie, or wind hits the side. The chance of rain and the
-  wind unfold with the row
+- the worst weather on the drive, and when and where you meet it
+- a better time to leave in the next 24 hours, if there is one, by day where it can
+- the gravest official alert. Tap it to go to its place on the road
+- the whole drive in one small picture, on a phone. Tap it to go to that place
+
+**On the road, in the order you meet them:**
+
+- the forecast, about every half hour, or further apart on drives over 11 hours.
+  Weather that goes on is told once, and unfolds to each forecast. A notable chance
+  of rain or wind unfolds too
+- warning signs for rough weather, poor sight, new snow, strong gusts and side wind
 - official alerts, in the United States only
 - sunrise, sunset, dark stretches, and stretches with a low sun straight ahead
-- state lines, with the driving rules that change there, and time zone changes
+- time zone changes, and state lines in the United States, with the driving rules
+  that change there
 - Waffle Houses close to the road, if you switch them on, with the detour to each
 - up to six scenic stops, if you switch them on: well-known parks, and viewpoints
   with an open view, in the United States without Alaska and Hawaii. It says when
   you would reach one shortly before a clear sunrise or sunset
 
-The page has the sky of the place and time you leave, bright by day and dark by night.
-
-Above the road it says what the worst danger is, and offers a better time to
-leave in the next 24 hours if there is one, by day where it can. The gravest official
-alert stands there too, and a tap goes to its place on the road. Slide **When to leave**
-to see the drive change for each half hour of the next day. **Other times** opens a
-table that compares leaving every three hours over the next week. On a phone, a small picture shows the
-whole drive at once. Tap it to go to that place on the road.
-
 ## What you can do
 
-- Paste a full or a short link with one button, on a phone or a computer. Until
-  then the page shows a road into the sunrise, which goes on as an example drive. The time
-  to leave and a field for the link unfold on a tap. A link that starts from “Your location”
-  can use your current position, and so can a link to one place.
-- Pick another route if Google Maps shows a different one. Links that avoid tolls
-  or highways are followed where possible.
-- Tap **Stops** to choose which kinds of places the road shows.
-- Tick Waffle Houses and scenic stops to stop at, and open the trip with them in
-  Google Maps. Tap a Waffle House on the map to copy its address.
-- Say when you need to arrive, and get the time to leave.
-- Set how long you stay at each stop. Everything after it moves along.
-- Share the trip as a link. Anyone who has the link can see the places in it.
-- Save a trip on your device. It opens with one tap, also without a signal, with its
-  last forecast. On a phone, add the app to the Home Screen from the browser's menu.
-- Press Change for another link, start time or units.
+- **Compare times.** Other times opens a table with a departure every three hours
+  over the next week. Or say when you need to arrive, and get the time to leave.
+- **Pick another route** if Google Maps shows a different one. Links that avoid
+  tolls or highways are followed where possible.
+- **Start from where you are.** A link that starts from “Your location”, or a link to
+  one place, can use your current position.
+- **Plan stops.** Tap Stops to show places, tick the ones to stop at, and set how long
+  you stay. Everything after a stop moves along. Then open the trip with its stops
+  in Google Maps. Tap a Waffle House on the map to copy its address.
+- **Save a trip** on your device. It opens with one tap, also without a signal, with
+  its last forecast.
+- **Share a trip** as a link. Anyone who has the link can see the places and
+  times in it, and your position if you started from it.
+- **Change** the link, the start time or the units.
+
+## What to keep in mind
+
+- Forecasts can be wrong, or miss weather between the points shown. Check road
+  conditions before you leave, and do not use the app while driving.
+- Times leave out traffic, and the road can differ from the one Google picked.
+- The forecast reaches about two weeks ahead.
+- Every trip is treated as a drive, also when the link is for walking or transit.
+- A link can hold at most 20 places.
+- To show the weather, your browser sends parts of your trip to free public services,
+  and a short link to a small helper that this project runs.
+  The [privacy page](https://weathermile.com/privacy.html) says which ones, and what
+  they receive.
 
 ## Colors of the route on the map
 
-The map has a key with the ones your trip needs.
+The map has a key with the ones your trip needs. Official alerts color the line too.
 
 | On the line | Meaning |
 | --- | --- |
@@ -66,6 +87,9 @@ The map has a key with the ones your trip needs.
 - **What it is and is not:** [docs/PROJECT.md](docs/PROJECT.md)
 - **How Claude Code and Antigravity build it:** [docs/PIPELINE.md](docs/PIPELINE.md)
 
+It is plain HTML, CSS and JavaScript in `site/`, with no build step and no API keys. The
+services and data it uses are listed in the first of these.
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org) 22 or later.
@@ -74,7 +98,11 @@ You need [Node.js](https://nodejs.org) 22 or later.
 npx http-server site
 ```
 
-Open the address it prints. Run the tests with `node --test`.
+Open the address it prints. Paste a full Google Maps link there, because the helper
+for short links answers only the published site.
+
+Run the tests with `node --test`. `scripts/check.ps1` runs them in PowerShell and also
+checks the task files in `backlog/`.
 
 ## Test it in Safari's engine
 
@@ -96,7 +124,8 @@ tell that a real service has changed. Try those on an iPhone.
 
 ## Publishing
 
-Every change merged to `main` is published to GitHub Pages once its checks pass.
+Every change merged to `main` is published to GitHub Pages once the `check` job
+passes. It does not wait for the Safari tests.
 
 ## Publish the short link helper
 
@@ -110,3 +139,9 @@ npx wrangler@4 deploy --config worker/wrangler.toml
 It prints the helper's address, which belongs in `HELPER` in
 `site/js/short-link.js`. If the site moves to another host, add it to
 `ALLOWED_ORIGINS` in `worker/wrangler.toml` and publish the helper first.
+
+## License
+
+The code is under the [MIT License](LICENSE). The data in `site/data/` keeps the
+licenses of its sources, named in [docs/PROJECT.md](docs/PROJECT.md) and in the
+scripts in `tools/` that make it.
