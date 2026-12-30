@@ -1,10 +1,13 @@
 // Gets the forecast for each point at the time the driver reaches it, and looks
 // for a better time to leave.
 
+import { sunAt, DARK } from './sun.js';
 import { offsetAt } from './zones.js';
 
 const HOUR = 3600;
-const MAX_WAIT_HOURS = 12;
+const MOST_HOURS = { later: 24, earlier: 12 }; // A day later, so that there is a morning to compare.
+const HOURS_PER_POINT = 6; // Of waiting, to be worth one point fewer that needs care.
+const DARK_HOUR = 0.5; // How much an hour more in the dark counts, next to a point that needs care.
 const SNOW_HOURS = 12; // How long new snow is likely to matter.
 export const FORECAST_DAYS = 14;
 
@@ -36,18 +39,26 @@ export function forecastsAt(samples, places, departure) {
   return forecasts.every((point) => point.known) ? forecasts : null;
 }
 
-// Finds the closest later departure with the least risk, or an earlier one that
-// is not before `notBefore`. `better` is null if none beats the given one, and
-// `hoursCompared` is how far the forecast or the clock allowed.
+// Finds a later departure with less risk, or an earlier one that is not before
+// `notBefore`. Hazards count first. Then more driving in the dark and a longer wait
+// count against one. `better` is null if none beats the given one, and says how many
+// hours of its drive are `dark`, and how many `moreDark` than now. `hoursCompared` is
+// how far the forecast or the clock allowed.
 export function compareTimes(samples, places, departure, { isEarlier = false, notBefore = -Infinity } = {}) {
-  let best = { risk: totalRisk(forecastsAt(samples, places, departure)) };
+  const now = forecastsAt(samples, places, departure);
+  const [riskNow, darkNow] = [totalRisk(now), hoursInDark(now)];
+  let best = { cost: Infinity };
   let hoursCompared = 0;
-  for (let hours = 1; hours <= MAX_WAIT_HOURS; hours++) {
+  for (let hours = 1; hours <= MOST_HOURS[isEarlier ? 'earlier' : 'later']; hours++) {
     const other = departure + (isEarlier ? -hours : hours) * HOUR;
     const forecasts = other < notBefore ? null : forecastsAt(samples, places, other);
     if (!forecasts) break;
     hoursCompared = hours;
-    if (totalRisk(forecasts) < best.risk) best = { hours, isEarlier, departure: other, forecasts, risk: totalRisk(forecasts) };
+    const dark = hoursInDark(forecasts);
+    const moreDark = Math.max(0, dark - darkNow);
+    const risk = totalRisk(forecasts) + moreDark * DARK_HOUR;
+    const cost = risk + hours / HOURS_PER_POINT;
+    if (risk < riskNow && cost < best.cost) best = { hours, isEarlier, departure: other, forecasts, dark, moreDark, cost };
   }
   return { better: best.hours ? best : null, hoursCompared };
 }
@@ -55,6 +66,16 @@ export function compareTimes(samples, places, departure, { isEarlier = false, no
 // One hazardous point outweighs any number that only need care.
 function totalRisk(forecasts) {
   return forecasts.reduce((total, { level }) => total + [0, 1, 1000][level], 0);
+}
+
+// Hours at the wheel between two points, without the time at a stop.
+export function hoursDriven(from, to) {
+  return ((to.drive ?? to.arrival) - (from.drive ?? from.arrival)) / HOUR;
+}
+
+function hoursInDark(forecasts) {
+  const isDark = forecasts.map((point) => sunAt(point, point.arrival).height < DARK);
+  return forecasts.slice(1).reduce((total, point, i) => total + ((isDark[i] + isDark[i + 1]) / 2) * hoursDriven(forecasts[i], point), 0);
 }
 
 function pickHour({ hourly, timezone: zone, utc_offset_seconds: usual }, arrival, heading) {
@@ -108,4 +129,12 @@ export function riskLevel({ code, gusts, sideGusts = 0, visibility = Infinity, n
   if ([48, 56, 57, 65, 66, 67, 82].includes(code) || (code >= 71 && code <= 77) || code >= 85 || gusts >= 80 || visibility < POOR_VIEW / 4 || newSnow >= 5) return 2;
   if (code >= 45 || gusts >= 60 || sideGusts >= SIDE || visibility < POOR_VIEW || newSnow >= SNOWY) return 1;
   return 0;
+}
+
+// Tells apart points of the same level: the higher, the more it matters to a driver.
+// Ice comes first, since it is hard to see and to drive on, and dangers add up.
+export function gravity({ code, gusts, visibility = Infinity, newSnow = 0 }) {
+  const of = (codes) => codes.includes(code);
+  const weather = of([56, 57, 66, 67]) ? 4 : of([75, 86, 96, 99]) ? 3 : of([48, 71, 73, 77, 85, 95]) ? 2 : of([45, 65, 82]) ? 1 : 0;
+  return weather + (gusts >= 80 ? 2 : 0) + (visibility < POOR_VIEW / 4 ? 2 : visibility < POOR_VIEW ? 1 : 0) + (newSnow >= 5 ? 2 : newSnow >= SNOWY ? 1 : 0);
 }

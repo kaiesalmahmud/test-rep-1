@@ -4,7 +4,7 @@ import { headingFrom } from './route.js';
 
 const STEP = 60; // Seconds between the places looked at.
 const SUNSET = -0.833; // Degrees, when the top of the sun meets the horizon.
-const DARK = -6; // Civil twilight ends, and unlit roads need headlights to be seen.
+export const DARK = -6; // Civil twilight ends, and unlit roads need headlights to be seen.
 const LOW = 15; // Above this, a sun visor does the job.
 const AHEAD = 25; // Degrees to either side of the way the road goes.
 const SHORTEST = 300; // Seconds of glare worth telling.

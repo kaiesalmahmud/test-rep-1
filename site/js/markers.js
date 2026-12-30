@@ -30,13 +30,32 @@ export function visibleMarkers(points, project, minGap = MIN_MARKER_GAP) {
 
 const COLORS = ['fine', 'care', 'hazard'];
 
-// The level of each part of the line, between one forecast and the next.
-export function lineLevels(forecasts) {
-  return forecasts.slice(1).map(({ level }, i) => Math.max(forecasts[i].level, level));
+// The pieces of the line with their level, from one place to the next. A rough forecast
+// counts up to the ones before and after it, and an official alert where it covers the
+// road.
+export function lineStretches(forecasts, alerts = []) {
+  const covers = alerts.flatMap(({ level, stretches }) => stretches.map(({ from, to }) => ({ level, from, to })));
+  const isInside = ({ time }) => time > forecasts[0].time && time < forecasts.at(-1).time;
+  const ends = [...forecasts, ...covers.flatMap(({ from, to }) => [from, to]).filter(isInside)].sort((a, b) => a.time - b.time);
+  const pieces = [];
+  ends.slice(1).forEach((to, i) => {
+    const from = ends[i];
+    if (to.time === from.time) return;
+    const next = forecasts.findIndex(({ time }) => time >= to.time);
+    // An alert known only for one place has no length, so it counts like a rough
+    // forecast there: up to the forecasts around it.
+    const isCovered = (alert) => (alert.from.time === alert.to.time
+      ? alert.from.time >= forecasts[next - 1].time && alert.from.time <= forecasts[next].time
+      : alert.from.time < to.time && alert.to.time > from.time);
+    const level = Math.max(forecasts[next - 1].level, forecasts[next].level, ...covers.filter(isCovered).map((alert) => alert.level));
+    if (pieces.at(-1)?.level === level) pieces.at(-1).to = to;
+    else pieces.push({ from, to, level });
+  });
+  return pieces;
 }
 
 // The names of the colors that the line has on this trip.
-export function lineKey(forecasts, { dark, glare }) {
-  const levels = lineLevels(forecasts);
+export function lineKey(pieces, { dark, glare }) {
+  const levels = pieces.map(({ level }) => level);
   return [...COLORS.filter((_, level) => levels.includes(level)), ...(glare.length ? ['glare'] : []), ...(dark.length ? ['night'] : [])];
 }

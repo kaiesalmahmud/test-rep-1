@@ -4,7 +4,7 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
 import { leaveTable, departureFor } from './leave.js';
 import { getAlerts, alertsAt, describeAlerts } from './alerts.js';
-import { worstOf, nameRisk, nameHazards, nameDetails, gravestOf, advise } from './advice.js';
+import { worstOf, nameWorst, nameHazards, nameDetails, gravestOf, advise } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
@@ -12,11 +12,12 @@ import { loadStates, stateLines, rulesChanged } from './states.js';
 import { markZones, nameZone, offsetAt } from './zones.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, tripId, readShareLink, chooseDeparture } from './share.js';
-import { listTrips, saveTrip, updateTrip, removeTrip, snapshotOf } from './saved.js';
+import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, snapshotOf } from './saved.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { loadScenic, scenicNear, pickScenic, lightAt } from './scenic.js';
-import { visibleMarkers, lineLevels, lineKey, MARKER_SIZE } from './markers.js';
+import { visibleMarkers, lineStretches, lineKey, MARKER_SIZE } from './markers.js';
 import { roadRows } from './road.js';
+import { stripOf } from './strip.js';
 import { example } from './example.js';
 import { drawIcon, weatherIcon } from './icons.js';
 
@@ -73,6 +74,7 @@ $('arrival').addEventListener('submit', (event) => {
 $('use-position').addEventListener('click', usePosition);
 $('share').addEventListener('click', share);
 $('show-worst').addEventListener('click', showWorst);
+$('strip').addEventListener('click', goAlong);
 $('save').addEventListener('click', toggleSaved);
 $('open-map').addEventListener('click', () => {
   resizeMap(true);
@@ -143,6 +145,14 @@ function setDeparture(seconds) {
 function openShared() {
   const shared = readShareLink(location.hash);
   if (shared) open(shared);
+  return Boolean(shared);
+}
+
+// Phones load a page again after a while in another app, which must not lose the trip.
+function openLast() {
+  const last = lastTrip(tabStorage);
+  const shared = last && readShareLink(last.hash);
+  if (shared) open(shared, last);
 }
 
 function open(shared, saved) {
@@ -159,13 +169,15 @@ function open(shared, saved) {
 window.addEventListener('hashchange', openShared);
 
 // Storage is not there at all in some private windows.
-const storage = (() => {
+function storageNamed(name) {
   try {
-    return window.localStorage;
+    return window[name];
   } catch {
     return null;
   }
-})();
+}
+const storage = storageNamed('localStorage');
+const tabStorage = storageNamed('sessionStorage'); // Ends with the browser tab.
 
 // The link and its start are what makes it the same trip.
 const idOf = ({ link, stops: [start] }) => tripId(link, start.name === 'Your location' ? start : undefined);
@@ -205,9 +217,15 @@ function showSaveButton() {
 
 // What changed since is kept too. Nothing is said if there is no more room.
 function keepSaved(shown) {
+  if (shown.isOffline) return;
+  try {
+    keepLast(tabStorage, entryOf(shown));
+  } catch {
+    // Loading the page again then starts from the first page.
+  }
   // Chosen places are known only once their list has loaded.
   const isWaiting = ($('show-waffles').checked && !shown.route.waffles) || ($('show-scenic').checked && !shown.route.scenic);
-  if (shown.isOffline || isWaiting || !isSaved(shown)) return;
+  if (isWaiting || !isSaved(shown)) return;
   try {
     updateTrip(storage, entryOf(shown));
   } catch {
@@ -604,7 +622,7 @@ function showVerdict(shown, units) {
   const start = alert?.stretches[0].from;
   if (level === 0) $('verdict').textContent = 'The forecast shows no rough weather at the points checked.';
   else if (alert) $('verdict').textContent = `${RISK[level]}: ${alert.event} ${start.time === 0 ? 'where you start' : `from about ${formatTime(localTime(start, shown.forecasts))}, ${units.distance(start.distance)} in`}.`;
-  else $('verdict').textContent = `${RISK[level]}: ${nameRisk(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
+  else $('verdict').textContent = `${RISK[level]}: ${nameWorst(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
   $('verdict-sign').dataset.level = level;
   $('show-worst').hidden = level === 0;
 }
@@ -625,13 +643,25 @@ function localTime({ time }, forecasts) {
 function showWorst() {
   const { worst, alert } = gravestOf(trip.forecasts, alertsFor(trip, trip.forecasts));
   const line = alert ? [...$('road').querySelectorAll('.alert summary')].find(({ dataset }) => dataset.key === `alert ${alert.event}`) : placeLines.get(worst);
-  const row = line.closest('li');
+  goTo(line.closest('li'));
+}
+
+// Goes to the weather closest to where the small picture of the drive was tapped.
+function goAlong({ clientX }) {
+  const { left, width } = $('strip').getBoundingClientRect();
+  const distance = ((clientX - left) / width) * trip.route.distance;
+  const closest = trip.forecasts.reduce((a, b) => (Math.abs(b.distance - distance) < Math.abs(a.distance - distance) ? b : a));
+  goTo(placeLines.get(closest).closest('li'));
+}
+
+function goTo(row) {
   row.tabIndex = -1;
   row.focus({ preventScroll: true });
   row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
 
 function showAlerts({ official, forecasts, isOffline }, alerts) {
+  $('alerts-status').classList.toggle('found', alerts.length > 0);
   $('alerts-status').textContent = describeAlerts(alerts, { ...official, isAbroad: official.outside === forecasts.length, isOffline });
 }
 
@@ -827,6 +857,30 @@ function drawRoad(shown, waffles, scenic, units) {
     return item;
   });
   keepScroll(() => keepOpen(() => $('road').replaceChildren(...items)));
+  drawStrip(stripOf(rows, lineStretches(forecasts, alerts)), forecasts, units);
+}
+
+function drawStrip({ sky, road, levels, icons }, forecasts, units) {
+  const [skyBand, surfaceBand, levelBand] = ['.sky', '.surface', '.levels'].map((name) => $('strip').querySelector(name));
+  skyBand.style.background = `linear-gradient(90deg, ${sky.map(([color, at]) => `${color} ${at}%`).join(', ')})`;
+  skyBand.replaceChildren(...icons.map(({ icon, isDay, at }) => {
+    const item = add(null, 'span');
+    item.dataset.tone = isDay ? 'day' : 'night';
+    item.innerHTML = weatherIcon(icon);
+    // Whole, also at the two ends.
+    item.style.left = `clamp(.875rem, ${at}%, 100% - .875rem)`;
+    return item;
+  }));
+  const band = (parts, name) => parts.map((part) => {
+    const item = add(null, 'span');
+    item.dataset[name] = part[name];
+    item.style.left = `${part.from}%`;
+    item.style.width = `${part.to - part.from}%`;
+    return item;
+  });
+  surfaceBand.replaceChildren(...band(road, 'surface'));
+  levelBand.replaceChildren(...band(levels, 'level'));
+  [forecasts[0], forecasts.at(-1)].forEach((point, i) => { $('strip').querySelectorAll('.ends span')[i].textContent = `${units.temperature(point.temperature)}, ${point.label.toLowerCase()}`; });
 }
 
 // One row of the road, with nothing said yet about what is there.
@@ -1071,7 +1125,7 @@ function show(shown) {
   if (!isOffline) showLeaveTable(shown);
   const light = lightAlong(road, forecasts);
   $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;
-  draw(road, forecasts, light, route);
+  draw(road, forecasts, light, route, lineStretches(forecasts, alerts));
   showPlaces(shown);
   // Changing a stop takes the forecast of other hours.
   if (isOffline) $('road').querySelectorAll('select, input').forEach((control) => { control.disabled = true; });
@@ -1090,7 +1144,7 @@ function routeButton(option, chosen, units) {
   return button;
 }
 
-function draw(points, forecasts, light, route) {
+function draw(points, forecasts, light, route, pieces) {
   // The library may not have loaded. The road says it all without the map.
   $('open-map').hidden = !window.L;
   if (!window.L) return;
@@ -1118,12 +1172,11 @@ function draw(points, forecasts, light, route) {
       L.polyline([from, ...between, to].map(({ lat, lon }) => [lat, lon]), { color, weight: 14, lineCap: 'butt' }).addTo(layer);
     }
   }
-  lineLevels(forecasts).forEach((level, i) => {
-    const [from, to] = [forecasts[i], forecasts[i + 1]];
-    const line = points.filter((point) => point.time >= from.time && point.time <= to.time).map((point) => [point.lat, point.lon]);
-    L.polyline(line, { color: [colors.fine, colors.care, colors.hazard][level], weight: 6 }).addTo(layer);
+  pieces.forEach(({ from, to, level }) => {
+    const between = points.filter(({ time }) => time > from.time && time < to.time);
+    L.polyline([from, ...between, to].map(({ lat, lon }) => [lat, lon]), { color: [colors.fine, colors.care, colors.hazard][level], weight: 6 }).addTo(layer);
   });
-  showKey(lineKey(forecasts, light), colors);
+  showKey(lineKey(pieces, light), colors);
   const bounds = layer.getBounds();
   for (const point of forecasts) bounds.extend([point.lat, point.lon]);
   // The same route keeps the view that the viewer chose.
@@ -1286,5 +1339,5 @@ function formatDuration(seconds) {
 // Last, once everything it is written with is there.
 drawExample();
 showSaved();
-openShared();
+if (!openShared()) openLast();
 navigator.serviceWorker?.register('sw.js').catch(() => {});
