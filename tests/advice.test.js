@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise, nameBetter } from '../site/js/advice.js';
+import { skyAt } from '../site/js/road.js';
 
 const units = { speed: (k) => `${k} km/h` };
 const point = (level, label = 'Fog', gusts = 10) => ({ level, label, gusts });
@@ -52,7 +53,7 @@ test('never sounds carefree while an official alert covers the drive', () => {
 });
 
 test('says when waiting does not help', () => {
-  assert.equal(advise(point(0), 12), 'The forecast gives no reason to wait.');
+  assert.equal(advise(point(0), 12), '');
   assert.equal(advise(point(1), 5), 'Waiting up to 5 h would not improve the weather.');
   assert.equal(advise(point(1), 0), 'There is no forecast yet for leaving later.');
 });
@@ -70,7 +71,7 @@ test('tells the rain and the wind only where they matter', () => {
 
 test('looks at leaving earlier for a trip planned by its arrival', () => {
   const say = (worst, hours) => advise(worst, hours, false, true);
-  assert.equal(say(point(0), 12), 'The forecast gives no reason to leave earlier.');
+  assert.equal(say(point(0), 12), '');
   assert.equal(say(point(1), 5), 'Leaving up to 5 h earlier would not improve the weather.');
   assert.equal(say(point(1), 0), 'It is too late to leave earlier.');
 });
@@ -82,7 +83,11 @@ test('keeps text readable in both themes', async () => {
   const linear = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   const luminance = (hex) => linear(hex).reduce((total, c, i) => total + c * [0.2126, 0.7152, 0.0722][i], 0);
   const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
-  for (const theme of [light, { ...light, ...dark }]) {
+  // With a trip, the page is any of the colors that the sky can have.
+  const over = (start) => Object.fromEntries([...css.match(new RegExp(`\\[data-start="${start}"\\] \\{([^}]*)`))[1].matchAll(/--([\w-]+): (#[0-9a-fA-F]{6})/g)].map(([, name, colour]) => [name, colour]));
+  const skies = (isDay) => [...new Set([0, 1, 3, 63].flatMap((code) => Array.from({ length: 50 }, (_, i) => skyAt(isDay ? i : i - 49, code, isDay))))];
+  const themes = [true, false].flatMap((isDay) => skies(isDay).map((page) => ({ ...light, ...over(isDay ? 'day' : 'night'), page })));
+  for (const theme of [light, { ...light, ...dark }, ...themes]) {
     for (const ground of ['page', 'card']) {
       assert.ok(contrast(theme.text, theme[ground]) >= 4.5, `text on ${ground}`);
       assert.ok(contrast(theme.quiet, theme[ground]) >= 4.5, `quiet on ${ground}`);

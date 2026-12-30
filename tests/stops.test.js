@@ -50,3 +50,13 @@ test('calls a stop that is only a position after a town close to it', () => {
   assert.equal(nameTrip([{ name: 'the old mill' }, known]), 'the old mill to near Springfield');
   for (const name of ['Your location', '12 Main St, 30303', '30, Main St']) assert.equal(nameStop({ name, town: 'Springfield' }), name);
 });
+
+test('shortens an address to its town where the names stay different', () => {
+  const trip = (...names) => nameTrip(names.map((name) => ({ name })), true);
+  assert.equal(trip('100 Main St, Springfield, MO 65806', 'Shelbyville, TN'), 'Springfield to Shelbyville');
+  assert.equal(trip('Example Tower, 1 Front St, Toronto, ON M5V 2T6, Canada', 'Midway, KS 67501-1234, USA'), 'Toronto to Midway');
+  assert.equal(trip('Springfield, MO', 'Springfield, IL'), 'Springfield, MO to Springfield, IL');
+  assert.equal(trip('1 Main St, Midway, KS', '9 Oak St, Midway, KS'), '1 Main St, Midway, KS to 9 Oak St, Midway, KS');
+  for (const name of ['Your location', 'The Old Mill, Example Park', '10 Example Rd, London NW1 6XE', 'KS']) assert.equal(trip(name, 'Z'), `${name} to Z`);
+  assert.equal(nameTrip([{ name: '100 Main St, Springfield, MO 65806' }, { name: 'B' }]), '100 Main St, Springfield, MO 65806 to B');
+});

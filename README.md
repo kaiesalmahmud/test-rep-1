@@ -12,7 +12,8 @@ Along it, in the order you meet them:
 
 - the forecast, taken about every half hour. Weather that goes on is told once, and
   the row unfolds to each forecast. A warning sign shows where the weather is rough,
-  you cannot see far, new snow may lie, or wind hits the side
+  you cannot see far, new snow may lie, or wind hits the side. The chance of rain and the
+  wind unfold with the row
 - official alerts, in the United States only
 - sunrise, sunset, dark stretches, and stretches with a low sun straight ahead
 - state lines, with the driving rules that change there, and time zone changes
@@ -20,6 +21,8 @@ Along it, in the order you meet them:
 - up to six scenic stops, if you switch them on: well-known parks, and viewpoints
   with an open view, in the United States without Alaska and Hawaii. It says when
   you would reach one shortly before a clear sunrise or sunset
+
+The page has the sky of the place and time you leave, bright by day and dark by night.
 
 Above the road it says what the worst danger is, and offers a better time to
 leave in the next 24 hours if there is one, by day where it can. The gravest official
@@ -30,7 +33,8 @@ whole drive at once. Tap it to go to that place on the road.
 ## What you can do
 
 - Paste a full or a short link with one button, on a phone or a computer. Until
-  then the page shows an example drive. A link that starts from “Your location”
+  then the page shows a road into the sunrise, which goes on as an example drive. The time
+  to leave and a field for the link unfold on a tap. A link that starts from “Your location”
   can use your current position, and so can a link to one place.
 - Pick another route if Google Maps shows a different one. Links that avoid tolls
   or highways are followed where possible.

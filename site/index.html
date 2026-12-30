@@ -8,7 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌦️</text></svg>">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <meta name="theme-color" content="#0b5d3b">
+  <meta name="theme-color" content="#10142f">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
   <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -18,27 +18,66 @@
 <body>
   <main>
     <div id="start">
+      <div id="scene" aria-hidden="true">
+        <svg class="stars" viewBox="0 0 1440 340" preserveAspectRatio="xMidYMin slice"><path stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7" d="M991 178h.1M1308 83h.1M478 24h.1M1264 6h.1M1331 130h.1M992 302h.1M1264 15h.1M1180 9h.1M586 24h.1M854 21h.1M1327 278h.1M1282 278h.1M1307 225h.1M397 1h.1M358 9h.1M2 168h.1M1288 17h.1M705 0h.1M1315 175h.1M1328 1h.1M1296 32h.1M1395 148h.1M978 52h.1M813 5h.1M1108 201h.1M1028 124h.1M47 15h.1M1323 19h.1M991 282h.1M1240 327h.1M1374 227h.1M1048 277h.1M1432 174h.1M1256 293h.1M1362 119h.1M37 61h.1M1041 59h.1M618 9h.1M1113 251h.1M1318 289h.1M981 311h.1M36 226h.1M1293 3h.1M196 10h.1M156 10h.1M14 163h.1M1362 33h.1M972 46h.1M1115 90h.1M600 7h.1M1403 24h.1M1333 128h.1M868 28h.1M453 0h.1M9 96h.1M1331 232h.1M1100 104h.1M1231 313h.1M1153 185h.1M1039 186h.1M1274 261h.1M1423 104h.1M1404 78h.1M1271 204h.1"/></svg>
+        <span class="sun"></span>
+        <svg class="shower" viewBox="0 0 200 140"><path fill="url(#rain)" d="M44 30h112l-28 110H16z"/><path fill="url(#rain)" d="M36 30h128l-28 110H8z"/><g fill="url(#cloud)"><ellipse cx="100" cy="30" rx="98" ry="22"/><ellipse cx="66" cy="22" rx="46" ry="20"/><ellipse cx="126" cy="20" rx="58" ry="20"/></g></svg>
+        <svg class="hills" viewBox="0 0 1440 310" preserveAspectRatio="xMidYMax slice">
+          <defs>
+            <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a3f6b"/><stop offset="0.35" stop-color="#352c5c"/><stop offset="1" stop-color="#10142f"/></linearGradient>
+            <linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f2855" stop-opacity="0.6"/><stop offset="1" stop-color="#10142f"/></linearGradient>
+            <linearGradient id="nearer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1c42" stop-opacity="0.6"/><stop offset="1" stop-color="#10142f"/></linearGradient>
+            <linearGradient id="asphalt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2b0"/><stop offset="0.15" stop-color="#d3949a"/><stop offset="0.5" stop-color="#6a668a"/><stop offset="1" stop-color="#191c2c"/></linearGradient>
+            <linearGradient id="rain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#40386d" stop-opacity="0.45"/><stop offset="1" stop-color="#40386d" stop-opacity="0"/></linearGradient>
+            <radialGradient id="cloud"><stop offset="0.55" stop-color="#40386d" stop-opacity="0.9"/><stop offset="1" stop-color="#40386d" stop-opacity="0"/></radialGradient>
+            <radialGradient id="lights"><stop offset="0" stop-color="#ff7a5c" stop-opacity="0.6"/><stop offset="1" stop-color="#ff7a5c" stop-opacity="0"/></radialGradient>
+          </defs>
+          <path fill="#b4636f" d="M0 310V45.5Q20 42 30 40.5Q40 39 50 35.8Q60 32.5 70 30.5Q80 28.5 90 27.8Q100 27 110 29.5Q120 32 130 38.3Q140 44.5 150 47.8Q160 51 170 51.3Q180 51.5 190 51.3Q200 51 210 49.3Q220 47.5 230 49.5Q240 51.5 250 54Q260 56.5 270 55.3Q280 54 290 54Q300 54 310 54.3Q320 54.5 330 55Q340 55.5 350 59.3Q360 63 370 62.3Q380 61.5 390 55.8Q400 50 410 46.3Q420 42.5 430 37.8Q440 33 450 30.8Q460 28.5 470 31.3Q480 34 490 32.5Q500 31 510 30.3Q520 29.5 530 34Q540 38.5 550 41.3Q560 44 570 48.8Q580 53.5 590 58.3Q600 63 610 59Q620 55 630 52.8Q640 50.5 650 52.3Q660 54 670 52.5Q680 51 690 53.8Q700 56.5 710 58Q720 59.5 730 55Q740 50.5 750 51.5Q760 52.5 770 54.8Q780 57 790 54Q800 51 810 50.5Q820 50 830 45.3Q840 40.5 850 32.5Q860 24.5 870 25.8Q880 27 890 29.3Q900 31.5 910 31.8Q920 32 930 37Q940 42 950 43Q960 44 970 44.8Q980 45.5 990 53Q1000 60.5 1010 62.3Q1020 64 1030 62Q1040 60 1050 59.5Q1060 59 1070 54.3Q1080 49.5 1090 48.3Q1100 47 1110 51.8Q1120 56.5 1130 55.5Q1140 54.5 1150 53Q1160 51.5 1170 51.8Q1180 52 1190 48.3Q1200 44.5 1210 44.8Q1220 45 1230 45.8Q1240 46.5 1250 41Q1260 35.5 1270 31.8Q1280 28 1290 27.3Q1300 26.5 1310 26.8Q1320 27 1330 33.3Q1340 39.5 1350 44.8Q1360 50 1370 50.5Q1380 51 1390 53.8Q1400 56.5 1410 58.3Q1420 60 1430 61V310z"/>
+          <path fill="#874f78" d="M0 310V69Q20 68 30 71.3Q40 74.5 50 77Q60 79.5 70 82.5Q80 85.5 90 83Q100 80.5 110 73.3Q120 66 130 63.5Q140 61 150 59Q160 57 170 59.5Q180 62 190 59.8Q200 57.5 210 58.5Q220 59.5 230 61Q240 62.5 250 63Q260 63.5 270 62.8Q280 62 290 59Q300 56 310 60.8Q320 65.5 330 68.3Q340 71 350 75Q360 79 370 78Q380 77 390 77.5Q400 78 410 79.5Q420 81 430 77.3Q440 73.5 450 69Q460 64.5 470 58Q480 51.5 490 53.3Q500 55 510 56.3Q520 57.5 530 59.5Q540 61.5 550 61.3Q560 61 570 61.8Q580 62.5 590 65.3Q600 68 610 65.8Q620 63.5 630 64Q640 64.5 650 64.5Q660 64.5 670 71Q680 77.5 690 79.8Q700 82 710 80.8Q720 79.5 730 77.3Q740 75 750 72.5Q760 70 770 69.8Q780 69.5 790 63.3Q800 57 810 54.5Q820 52 830 51Q840 50 850 54.5Q860 59 870 62Q880 65 890 64.5Q900 64 910 65.5Q920 67 930 67Q940 67 950 69.3Q960 71.5 970 68.8Q980 66 990 68Q1000 70 1010 73.3Q1020 76.5 1030 79.5Q1040 82.5 1050 81.5Q1060 80.5 1070 74Q1080 67.5 1090 65.5Q1100 63.5 1110 60.5Q1120 57.5 1130 57.3Q1140 57 1150 53.5Q1160 50 1170 51.3Q1180 52.5 1190 57Q1200 61.5 1210 64.8Q1220 68 1230 70Q1240 72 1250 69.5Q1260 67 1270 69.5Q1280 72 1290 71.8Q1300 71.5 1310 72Q1320 72.5 1330 71.3Q1340 70 1350 71.8Q1360 73.5 1370 77Q1380 80.5 1390 77.5Q1400 74.5 1410 70.3Q1420 66 1430 59V310z"/>
+          <path fill="url(#ground)" d="M0 310V94.5Q20 96 30 95.3Q40 94.5 50 92Q60 89.5 70 90.3Q80 91 90 90Q100 89 110 86Q120 83 130 82.3Q140 81.5 150 79.8Q160 78 170 77.5Q180 77 190 79.3Q200 81.5 210 82.8Q220 84 230 83.8Q240 83.5 250 82.5Q260 81.5 270 81Q280 80.5 290 80.3Q300 80 310 80.8Q320 81.5 330 83.3Q340 85 350 84.3Q360 83.5 370 83.8Q380 84 390 86.5Q400 89 410 89.8Q420 90.5 430 92.8Q440 95 450 97.3Q460 99.5 470 96.5Q480 93.5 490 91.8Q500 90 510 88.8Q520 87.5 530 85Q540 82.5 550 82.5Q560 82.5 570 82Q580 81.5 590 79.5Q600 77.5 610 77Q620 76.5 630 77.5Q640 78.5 650 80Q660 81.5 670 82.8Q680 84 690 85Q700 86 710 85Q720 84 730 82Q740 80 750 81.3Q760 82.5 770 83.5Q780 84.5 790 85Q800 85.5 810 88Q820 90.5 830 90Q840 89.5 850 89.3Q860 89 870 92Q880 95 890 95Q900 95 910 94.5Q920 94 930 93.5Q940 93 950 89Q960 85 970 82.3Q980 79.5 990 79.3Q1000 79 1010 78.8Q1020 78.5 1030 78.3Q1040 78 1050 78.3Q1060 78.5 1070 78.5Q1080 78.5 1090 78.8Q1100 79 1110 81Q1120 83 1130 85.5Q1140 88 1150 87Q1160 86 1170 86Q1180 86 1190 85.5Q1200 85 1210 83.5Q1220 82 1230 84.5Q1240 87 1250 89.3Q1260 91.5 1270 91Q1280 90.5 1290 91.8Q1300 93 1310 92.5Q1320 92 1330 91.3Q1340 90.5 1350 91.8Q1360 93 1370 92Q1380 91 1390 88Q1400 85 1410 82.5Q1420 80 1430 77.8V310z"/>
+          <path fill="url(#near)" d="M0 310V161.5Q20 161 30 159Q40 157 50 157.5Q60 158 70 158Q80 158 90 158.5Q100 159 110 157.3Q120 155.5 130 152.8Q140 150 150 149Q160 148 170 146.3Q180 144.5 190 144Q200 143.5 210 141.8Q220 140 230 140.3Q240 140.5 250 143Q260 145.5 270 146.3Q280 147 290 148Q300 149 310 147.3Q320 145.5 330 145.5Q340 145.5 350 145.8Q360 146 370 145Q380 144 390 144Q400 144 410 143.3Q420 142.5 430 144.3Q440 146 450 147Q460 148 470 147.8Q480 147.5 490 146.8Q500 146 510 145.3Q520 144.5 530 146.3Q540 148 550 149Q560 150 570 151Q580 152 590 153.8Q600 155.5 610 157.5Q620 159.5 630 162.5Q640 165.5 650 164.8Q660 164 670 162.8Q680 161.5 690 160Q700 158.5 710 157.5Q720 156.5 730 156.5Q740 156.5 750 154Q760 151.5 770 151Q780 150.5 790 149.5Q800 148.5 810 148.5Q820 148.5 830 147.5Q840 146.5 850 143.5Q860 140.5 870 139.8Q880 139 890 138.8Q900 138.5 910 140Q920 141.5 930 142.3Q940 143 950 143.3Q960 143.5 970 145.8Q980 148 990 148.5Q1000 149 1010 149.8Q1020 150.5 1030 148.5Q1040 146.5 1050 145Q1060 143.5 1070 144.3Q1080 145 1090 145.3Q1100 145.5 1110 146.8Q1120 148 1130 147.5Q1140 147 1150 148.3Q1160 149.5 1170 150.8Q1180 152 1190 152.3Q1200 152.5 1210 152.8Q1220 153 1230 151.8Q1240 150.5 1250 152.8Q1260 155 1270 157Q1280 159 1290 160.3Q1300 161.5 1310 162.3Q1320 163 1330 162Q1340 161 1350 161.8Q1360 162.5 1370 160.5Q1380 158.5 1390 156Q1400 153.5 1410 150.8Q1420 148 1430 146.3V310z"/>
+          <path fill="url(#nearer)" d="M0 310V225Q20 222 30 221.3Q40 220.5 50 219.5Q60 218.5 70 216Q80 213.5 90 212.5Q100 211.5 110 212.3Q120 213 130 212.8Q140 212.5 150 211.3Q160 210 170 209Q180 208 190 206.3Q200 204.5 210 201.8Q220 199 230 198.3Q240 197.5 250 198.8Q260 200 270 200.5Q280 201 290 201.5Q300 202 310 203.5Q320 205 330 206Q340 207 350 207.8Q360 208.5 370 210.8Q380 213 390 216Q400 219 410 219.5Q420 220 430 219.8Q440 219.5 450 219.3Q460 219 470 217.8Q480 216.5 490 215.5Q500 214.5 510 215.3Q520 216 530 217.5Q540 219 550 218.8Q560 218.5 570 218.3Q580 218 590 218.8Q600 219.5 610 219.8Q620 220 630 220Q640 220 650 221.8Q660 223.5 670 224.5Q680 225.5 690 224Q700 222.5 710 221.3Q720 220 730 220Q740 220 750 219.5Q760 219 770 219.5Q780 220 790 222.3Q800 224.5 810 226.3Q820 228 830 227.8Q840 227.5 850 227.5Q860 227.5 870 228.5Q880 229.5 890 229.3Q900 229 910 228.5Q920 228 930 228Q940 228 950 226.3Q960 224.5 970 221Q980 217.5 990 214.8Q1000 212 1010 211Q1020 210 1030 208.8Q1040 207.5 1050 207Q1060 206.5 1070 207.3Q1080 208 1090 207.3Q1100 206.5 1110 204.8Q1120 203 1130 202.8Q1140 202.5 1150 203Q1160 203.5 1170 203.3Q1180 203 1190 203.3Q1200 203.5 1210 204Q1220 204.5 1230 203.8Q1240 203 1250 202Q1260 201 1270 202.3Q1280 203.5 1290 206.3Q1300 209 1310 210.8Q1320 212.5 1330 214.8Q1340 217 1350 219.3Q1360 221.5 1370 221.8Q1380 222 1390 221.8Q1400 221.5 1410 222.5Q1420 223.5 1430 224.5V310z"/>
+        </svg>
+        <svg class="way narrow" viewBox="0 0 300 216" width="300" height="216">
+          <path fill="url(#asphalt)" d="M268.1 0.5L268 0.8L268.1 1.1L268.4 1.4L268.7 1.7L269 2.2L269.2 2.6L269.4 3.1L269.3 3.7L269.1 4.2L268.6 4.9L267.7 5.5L266.6 6.2L265 7L263.1 7.8L260.8 8.6L258 9.5L254.8 10.5L251.2 11.4L247.2 12.4L242.8 13.5L238.1 14.6L232.9 15.7L227.5 16.9L221.8 18.2L215.9 19.4L209.8 20.8L203.5 22.1L197.1 23.5L190.7 25L184.3 26.5L178 28L171.8 29.6L165.7 31.2L159.9 32.9L154.3 34.6L149 36.3L144 38.1L139.4 39.9L135.1 41.8L131.3 43.7L128 45.7L125 47.7L122.6 49.8L120.6 51.9L119 54L117.9 56.2L117.3 58.4L117 60.7L117.2 63L117.7 65.3L118.6 67.7L119.7 70.2L121.1 72.7L122.7 75.2L124.6 77.8L126.5 80.4L128.5 83L130.6 85.7L132.7 88.5L134.8 91.3L136.8 94.1L138.6 97L140.3 99.9L141.9 102.8L143.2 105.8L144.3 108.9L145.2 112L145.7 115.1L146.1 118.3L146.1 121.5L145.8 124.8L145.3 128.1L144.5 131.4L143.5 134.8L142.2 138.2L140.7 141.7L139 145.2L137.1 148.8L135.1 152.4L133 156.1L130.8 159.8L128.6 163.5L126.4 167.3L124.2 171.1L122.1 175L120.1 178.9L118.2 182.8L116.5 186.8L114.9 190.9L113.5 194.9L112.4 199.1L111.4 203.2L110.7 207.4L110.3 211.7L110 216L134 216L134 211.7L134.2 207.4L134.6 203.2L135.3 199.1L136.2 194.9L137.2 190.9L138.5 186.8L140 182.8L141.6 178.9L143.4 175L145.2 171.1L147.2 167.3L149.1 163.5L151 159.8L153 156.1L154.8 152.4L156.5 148.8L158.1 145.2L159.6 141.7L160.8 138.2L161.8 134.8L162.6 131.4L163.2 128.1L163.4 124.8L163.4 121.5L163.2 118.3L162.6 115.1L161.8 112L160.6 108.9L159.3 105.8L157.7 102.8L155.9 99.9L154 97L151.8 94.1L149.6 91.3L147.3 88.5L145 85.7L142.6 83L140.4 80.4L138.2 77.8L136.1 75.2L134.2 72.7L132.6 70.2L131.2 67.7L130.1 65.3L129.4 63L129 60.7L129 58.4L129.4 56.2L130.3 54L131.6 51.9L133.4 49.8L135.6 47.7L138.3 45.7L141.4 43.7L145 41.8L149 39.9L153.4 38.1L158.2 36.3L163.3 34.6L168.6 32.9L174.3 31.2L180.1 29.6L186.1 28L192.3 26.5L198.5 25L204.6 23.5L210.8 22.1L216.9 20.8L222.8 19.4L228.5 18.2L234 16.9L239.2 15.7L244.1 14.6L248.7 13.5L252.9 12.4L256.7 11.4L260.1 10.5L263.1 9.5L265.7 8.6L267.9 7.8L269.6 7L271 6.2L272 5.5L272.6 4.9L273 4.2L273 3.7L272.9 3.1L272.6 2.6L272.2 2.2L271.7 1.7L271.3 1.4L270.9 1.1L270.7 0.8L270.6 0.5z"/>
+          <path fill="#fff" d="M269.2 0.5L269.2 0.8L269.4 1.1L269.7 1.4L270.1 1.7L270.4 2.2L270.8 2.6L271.1 2.6L270.7 2.2L270.3 1.7L270 1.4L269.6 1.1L269.5 0.8L269.5 0.5zM268.6 6.2L267.1 7L265.3 7.8L265.7 7.8L267.5 7L269 6.2zM139.6 41.8L135.9 43.7L136.8 43.7L140.5 41.8zM127.5 49.8L125.6 51.9L124.2 54L125.2 54L126.6 51.9L128.5 49.8zM123.4 65.3L124.3 67.7L125.6 70.2L127.1 72.7L128.3 72.7L126.7 70.2L125.5 67.7L124.5 65.3zM135 83L137.2 85.7L139.4 88.5L140.7 88.5L138.4 85.7L136.2 83zM147.4 99.9L149.1 102.8L150.5 105.8L151.7 108.9L153.2 108.9L152 105.8L150.5 102.8L148.8 99.9zM153.9 124.8L153.4 128.1L152.8 131.4L154.4 131.4L155 128.1L155.4 124.8zM145.9 148.8L144.1 152.4L142.1 156.1L143.9 156.1L145.8 152.4L147.7 148.8zM131.8 175L129.9 178.9L128.1 182.8L130.1 182.8L131.8 178.9L133.7 175zM122 203.2L121.4 207.4L121 211.7L120.9 216L123.1 216L123.2 211.7L123.5 207.4L124.1 203.2z"/>
+          <circle cx="135.7" cy="178.9" r="18" fill="url(#lights)"/><path stroke="#ff5a4a" stroke-width="3.5" stroke-linecap="round" d="M133.2 178.9h.1m5 0h.1"/>
+          <g class="pin-far"><path stroke="#fff" d="M196.3 26.5v-38"/><circle cx="196.3" cy="26.5" r="2" fill="#fff"/><g transform="translate(184.3 -41.5) scale(1)"></g><text x="212.3" y="-27.5"></text><text x="212.3" y="-11.5"></text></g>
+          <g class="pin-near"><path stroke="#fff" d="M163.6 141.7v-38"/><circle cx="163.6" cy="141.7" r="2" fill="#fff"/><g transform="translate(151.6 73.7) scale(1)"></g><text x="179.6" y="87.7"></text><text x="179.6" y="103.7"></text></g>
+        </svg>
+        <svg class="way broad" viewBox="0 0 1000 300" width="1000" height="300">
+          <path fill="url(#asphalt)" d="M912.4 0.8L906 1.1L900.1 1.5L894.6 1.9L889.3 2.4L884.1 3L878.8 3.6L873.2 4.3L867.3 5.1L860.9 5.9L853.8 6.8L846.1 7.7L837.5 8.7L828.1 9.7L817.7 10.8L806.4 12L794.1 13.2L780.7 14.5L766.4 15.9L751.1 17.3L734.9 18.8L717.8 20.3L699.9 21.9L681.2 23.5L661.9 25.2L642.1 27L621.9 28.8L601.4 30.7L580.7 32.7L559.9 34.7L539.2 36.8L518.7 38.9L498.6 41.1L478.8 43.3L459.7 45.6L441.3 48L423.6 50.4L406.8 52.9L391 55.5L376.2 58.1L362.5 60.8L350 63.5L338.7 66.3L328.5 69.1L319.6 72L311.8 75L305.3 78L299.8 81.1L295.5 84.3L292.2 87.5L289.9 90.8L288.5 94.1L287.9 97.5L288 100.9L288.8 104.4L290 108L291.6 111.6L293.5 115.3L295.6 119.1L297.8 122.9L300 126.8L302 130.7L303.8 134.7L305.3 138.7L306.4 142.8L307.1 147L307.2 151.2L306.8 155.5L305.8 159.9L304.2 164.3L302 168.8L299.1 173.3L295.6 177.9L291.5 182.5L286.8 187.2L281.6 192L275.9 196.8L269.9 201.7L263.5 206.7L256.8 211.7L250 216.8L243 221.9L236.1 227.1L229.2 232.3L222.5 237.6L216.1 243L209.9 248.4L204.2 253.9L199 259.5L194.3 265.1L190.2 270.8L186.8 276.5L184 282.3L181.9 288.1L180.6 294L180 300L212 300L212.3 294L213.3 288.1L215.1 282.3L217.5 276.5L220.6 270.8L224.4 265.1L228.8 259.5L233.7 253.9L239.1 248.4L244.9 243L251 237.6L257.4 232.3L264 227.1L270.6 221.9L277.3 216.8L283.8 211.7L290.1 206.7L296.2 201.7L302 196.8L307.3 192L312.2 187.2L316.6 182.5L320.4 177.9L323.6 173.3L326.1 168.8L328.1 164.3L329.4 159.9L330.1 155.5L330.2 151.2L329.7 147L328.7 142.8L327.3 138.7L325.5 134.7L323.4 130.7L321.1 126.8L318.6 122.9L316.1 119.1L313.7 115.3L311.5 111.6L309.5 108L308 104.4L307 100.9L306.6 97.5L306.9 94.1L308 90.8L310 87.5L312.9 84.3L316.9 81.1L322.1 78L328.3 75L335.7 72L344.4 69.1L354.2 66.3L365.3 63.5L377.5 60.8L390.9 58.1L405.4 55.5L420.9 52.9L437.4 50.4L454.7 48L472.9 45.6L491.7 43.3L511.1 41.1L531 38.9L551.2 36.8L571.6 34.7L592 32.7L612.4 30.7L632.7 28.8L652.6 27L672.1 25.2L691.1 23.5L709.4 21.9L727.1 20.3L743.9 18.8L759.8 17.3L774.8 15.9L788.8 14.5L801.9 13.2L813.9 12L825 10.8L835 9.7L844.2 8.7L852.4 7.7L859.9 6.8L866.7 5.9L872.8 5.1L878.4 4.3L883.7 3.6L888.8 3L893.7 2.4L898.7 1.9L903.9 1.5L909.5 1.1L915.7 0.8z"/>
+          <path fill="#fff" d="M849 7.7L840.5 8.7L841.1 8.7L849.5 7.7zM704.2 21.9L685.7 23.5L686.6 23.5L705.1 21.9zM626.8 28.8L606.4 30.7L585.8 32.7L586.9 32.7L607.4 30.7L627.8 28.8zM413.2 52.9L397.5 55.5L398.8 55.5L414.5 52.9zM335.7 69.1L326.9 72L328.4 72L337.2 69.1zM312.9 78L307.6 81.1L309.2 81.1L314.4 78zM296.4 97.5L296.7 100.9L297.5 104.4L299.2 104.4L298.4 100.9L298.1 97.5zM307.3 122.9L309.6 126.8L311.7 130.7L313.7 130.7L311.5 126.8L309.1 122.9zM317.7 151.2L317.4 155.5L316.6 159.9L315.1 164.3L317.2 164.3L318.7 159.9L319.5 155.5L319.7 151.2zM302.9 182.5L298.4 187.2L293.3 192L295.6 192L300.7 187.2L305.2 182.5zM275.6 206.7L269.1 211.7L271.5 211.7L278 206.7zM242.1 232.3L235.5 237.6L238.1 237.6L244.6 232.3zM212.6 259.5L208 265.1L210.7 265.1L215.2 259.5zM195 294L194.6 300L197.4 300L197.9 294z"/>
+          <circle cx="319.5" cy="168.8" r="24.3" fill="url(#lights)"/><path stroke="#ff5a4a" stroke-width="3.5" stroke-linecap="round" d="M317 168.8h.1m5 0h.1"/>
+          <g class="pin-far"><path stroke="#fff" d="M476.9 45.6v-54.1"/><circle cx="476.9" cy="45.6" r="2" fill="#fff"/><g transform="translate(460.7 -46.2) scale(1.35)"></g><text x="498.5" y="-27.3"></text><text x="498.5" y="-5.7"></text></g>
+          <g class="pin-near"><path stroke="#fff" d="M325.1 126.8v-54.1"/><circle cx="325.1" cy="126.8" r="2" fill="#fff"/><g transform="translate(308.9 35) scale(1.35)"></g><text x="346.7" y="53.9"></text><text x="346.7" y="75.5"></text></g>
+        </svg>
+      </div>
       <header>
         <h1>Weathermile</h1>
-        <p>Drive it here first. See the weather at each mile, at the time you would reach it.</p>
+        <p>The weather at each mile, as you reach it.</p>
       </header>
       <form id="trip" tabindex="-1">
-        <div class="wide">
+        <div id="link-part" class="wide" hidden>
           <label for="link">Google Maps directions link</label>
           <div id="link-row">
             <input id="link" type="text" inputmode="url" autocomplete="off" required placeholder="https://maps.app.goo.gl/…" aria-describedby="link-help">
             <button id="paste" type="button" hidden>Paste new</button>
           </div>
-          <p id="paste-status" class="error" role="status"></p>
         </div>
-        <button id="check">Show weather</button>
-        <label>Leaving
-          <input id="departure" type="datetime-local" required>
-        </label>
-        <label>Units
-          <select id="units"><option value="imperial">°F, miles</option><option value="metric">°C, km</option></select>
-        </label>
-        <p id="link-help" class="wide note">Get the link in Google Maps with Share, then Copy.</p>
+        <p id="paste-status" class="wide error" role="status"></p>
+        <button id="check">Paste link and show weather</button>
+        <p id="link-help" class="wide">In Google Maps, tap Share, then Copy.</p>
+        <div id="options" class="wide">
+          <button id="set-leaving" type="button">Leaving now</button>
+          <label id="leaving-part" hidden>Leaving
+            <input id="departure" type="datetime-local" required>
+          </label>
+          <label id="units-part"><span class="unseen">Units</span>
+            <select id="units"><option value="imperial">°F, miles</option><option value="metric">°C, km</option></select>
+          </label>
+          <button id="type-link" type="button">Type a link</button>
+        </div>
       </form>
       <p id="status" role="status"></p>
       <p id="progress" role="status"></p>
@@ -56,8 +95,8 @@
       <div id="panel">
         <div id="sign">
           <h2 id="places" tabindex="-1"></h2>
-          <p id="times"><span id="leave"></span> <span id="arrive"></span></p>
-          <p id="totals"></p>
+          <p id="times"><span id="leave"></span> <span id="totals"></span> <span id="arrive"></span></p>
+          <p id="extras"></p>
         </div>
         <div id="strip" aria-hidden="true" title="Tap to go there on the road">
           <div class="sky"></div>
@@ -68,13 +107,15 @@
         <div id="answer">
           <span id="verdict-sign" class="mark level" aria-hidden="true"></span>
           <p id="verdict"></p>
-          <p id="advice"></p>
-          <button id="show-worst" type="button" hidden>Show it on the road</button>
+          <button id="show-worst" type="button" aria-label="Show it on the road" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+          <div id="about">
+            <p id="worst-at"></p>
+            <p id="alerts-status"></p>
+            <p id="advice"></p>
+          </div>
           <button id="leave-later" type="button" hidden></button>
         </div>
         <button id="alert-first" type="button" hidden><span><strong></strong> <span></span> <span></span></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
-        <p id="alerts-status"></p>
-        <p id="caution">Forecasts can be wrong. Do not use this while driving.</p>
         <div id="choices">
           <button id="open-times" type="button" aria-expanded="false" aria-controls="times-to-leave">Other times</button>
           <button id="open-routes" type="button" aria-expanded="false" aria-controls="routes"></button>
@@ -124,8 +165,11 @@
         <div id="notes">
           <p id="caution-more">Forecasts can be wrong, or miss weather between the points shown. Check road conditions before you leave. Do not use this while driving.</p>
           <p id="light"></p>
-          <p id="rules-note" hidden>At a state line, only the rules that change are shown, as of December 2026. Signs and state law come first. From the <a href="https://www.ghsa.org/state-laws-issues/distracted-driving">Governors Highway Safety Association</a> (phones), the <a href="https://www.iihs.org/research-areas/speed/speed-limit-laws">Insurance Institute for Highway Safety</a> (speeds), and state laws (headlights).</p>
-          <p>The road turns white where the forecast has snow or ice, or where new snow may still lie. Times are local to each place. They leave out traffic, and count only the stops you give a time. The road taken can differ from the one Google picked.</p>
+          <details class="more">
+            <summary>How times and rules are worked out</summary>
+            <p id="rules-note" hidden>At a state line, only the rules that change are shown, as of December 2026. Signs and state law come first. From the <a href="https://www.ghsa.org/state-laws-issues/distracted-driving">Governors Highway Safety Association</a> (phones), the <a href="https://www.iihs.org/research-areas/speed/speed-limit-laws">Insurance Institute for Highway Safety</a> (speeds), and state laws (headlights).</p>
+            <p>The road turns white where the forecast has snow or ice, or where new snow may still lie. Times are local to each place. They leave out traffic, and count only the stops you give a time. The road taken can differ from the one Google picked.</p>
+          </details>
         </div>
       </div>
     </section>

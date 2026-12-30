@@ -71,7 +71,18 @@ export function nameStop({ name, lat, lon, town }) {
   return town ? `near ${town}` : `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
 }
 
-export function nameTrip(stops) {
-  const name = stops.map(nameStop).join(' to ');
+// The town alone out of an American or Canadian address, which is long to read.
+function nameTown(name) {
+  const parts = name.split(/,\s*/).filter((part) => !/^(USA|United States|Canada)$/.test(part));
+  const state = parts.findIndex((part) => /^[A-Z]{2}(\s+(\d{5}(-\d{4})?|[A-Z]\d[A-Z]\s?\d[A-Z]\d))?$/.test(part));
+  return state > 0 && state === parts.length - 1 ? parts[state - 1] : name;
+}
+
+// The names of a trip's stops in a row. `isShort` leaves out streets and states, unless
+// two of the towns would then have the same name.
+export function nameTrip(stops, isShort = false) {
+  const full = stops.map(nameStop);
+  const short = full.map(nameTown);
+  const name = (isShort && new Set(short).size === short.length ? short : full).join(' to ');
   return isPositionOnly(stops[0]) ? name.charAt(0).toUpperCase() + name.slice(1) : name;
 }

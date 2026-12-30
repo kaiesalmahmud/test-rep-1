@@ -46,6 +46,10 @@ let detourLines = new Map();
 let request = 0;
 let waffleRequest = 0;
 let scenicRequest = 0;
+let isPasting = false;
+// What was unfolded on the first page.
+let isTyping = false;
+let isTiming = false;
 
 $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => {
@@ -88,8 +92,10 @@ $('open-map').addEventListener('click', () => {
 });
 $('change').addEventListener('click', () => {
   showSaved();
-  document.body.classList.remove('has-trip');
+  document.body.classList.add('is-changing');
+  fitForm();
   $('trip').focus();
+  scrollTo(0, 0);
 });
 
 // Some browsers let a page read the clipboard, after asking.
@@ -102,7 +108,6 @@ $('check').addEventListener('click', (event) => {
 $('paste').addEventListener('click', pasteLink);
 $('link').addEventListener('input', showLink);
 
-let isPasting = false;
 async function pasteLink() {
   // A second tap must not make the phone ask twice.
   if (isPasting) return;
@@ -116,6 +121,8 @@ async function pasteLink() {
     $('trip').requestSubmit();
     return;
   }
+  isTyping = true;
+  fitForm();
   $('link').focus();
   $('paste-status').textContent = 'Nothing was pasted. Touch and hold the link field, or right-click it, then choose Paste.';
 }
@@ -126,7 +133,28 @@ function showLink() {
   const { pastes, label } = mainAction($('link').value, canPaste);
   $('check').textContent = label;
   $('paste').hidden = !canPaste || pastes;
+  fitForm();
 }
+
+// The first page keeps the link and the time to leave folded until they are needed.
+function fitForm() {
+  const isChanging = document.body.classList.contains('is-changing');
+  const [hasLink, hasTime] = [isTyping || isChanging || !canPaste || Boolean($('link').value), isTiming || isChanging];
+  $('link-part').hidden = !hasLink;
+  $('type-link').hidden = hasLink;
+  $('leaving-part').hidden = !hasTime;
+  $('set-leaving').hidden = hasTime;
+}
+$('type-link').addEventListener('click', () => {
+  isTyping = true;
+  fitForm();
+  $('link').focus();
+});
+$('set-leaving').addEventListener('click', () => {
+  isTiming = true;
+  fitForm();
+  $('departure').focus();
+});
 showLink();
 $('open-stops').addEventListener('click', () => showStopKinds($('stop-kinds').hidden));
 $('stop-kinds').addEventListener('change', nameStopsButton);
@@ -276,7 +304,7 @@ function showOffline({ snapshot, checked }) {
   $('status').classList.remove('error');
   $('status').textContent = `No new forecast could be loaded. This one is from ${new Date(checked * 1000).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`;
   $('result').hidden = false;
-  document.body.classList.add('has-trip');
+  showTripPage();
   show(trip);
   $('places').focus();
 }
@@ -483,13 +511,13 @@ async function check(found, position, shared, saved) {
     // Alerts keep to the driving times, since the stops can change.
     const [{ forecasts, places, better, hoursCompared }, official] = await Promise.all([getForecasts(timed.samples, departure), getAlerts(route.points, samplePoints(route.points, route.duration))]);
     if (id !== request) return;
-    say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', explainRoute(mode, route)].join(' ').trim());
+    say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`].join(' ').trim());
     trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
     $('arrival-status').textContent = '';
     $('result').hidden = false;
     $('result').inert = false;
     const wasFormOpen = isFormOpen();
-    document.body.classList.add('has-trip');
+    showTripPage();
     show(trip);
     keepFocus(used, isUpdate, wasFormOpen);
     const shown = trip;
@@ -530,7 +558,26 @@ function hideResult() {
   $('result').hidden = true;
   $('result').inert = false;
   showChoice(null);
-  document.body.classList.remove('has-trip');
+  document.body.classList.remove('has-trip', 'is-changing');
+  fitForm();
+  paintPage(example.rows);
+}
+
+function showTripPage() {
+  document.body.classList.add('has-trip');
+  document.body.classList.remove('is-changing');
+  fitForm();
+}
+
+// The page above the road has the sky of its start, and the page below that of its end.
+function paintPage(rows) {
+  const [first, last] = [rows[0], rows.at(-1)];
+  const { dataset, style } = document.body;
+  dataset.start = first.isDay ? 'day' : 'night';
+  dataset.end = last.isDay ? 'day' : 'night';
+  style.setProperty('--start-sky', first.sky);
+  style.setProperty('--end-sky', last.skyAfter);
+  document.querySelector('meta[name="theme-color"]').content = first.sky;
 }
 
 // The browser asks for permission here, so only a click may lead to it.
@@ -571,21 +618,13 @@ async function findRoutes(say, position, shared) {
   return { link, stops, routes, route, mode, avoid };
 }
 
-// Says where the route differs from what the link asks for.
-function explainRoute(mode, { unavoided }) {
-  const notes = [];
-  if (mode !== 'driving') notes.push(`The link is for ${mode}, but only driving is supported, so this shows the drive.`);
-  if (unavoided.length > 0) notes.push(`Your link avoids ${unavoided.join(' and ')}, but this route may still use them.`);
-  return notes.join(' ');
-}
-
 // Fills in town names once the list around each point has loaded.
 function addTowns(shown, isShown) {
   const { forecasts, stops } = shown;
   const worst = worstOf(forecasts);
   const naming = nameTowns(stops.filter(isPositionOnly), (stop, town) => {
     stop.town = town;
-    $('places').textContent = nameTrip(stops);
+    $('places').textContent = nameTrip(stops, true);
     // Only the stops on the way have a row.
     if (placeLines.has(stop)) placeLines.get(stop).textContent = `Stop: ${nameStop(stop)}`;
     // The stops stay the same for another time to leave.
@@ -628,10 +667,12 @@ function nameClock({ change, isExact }) {
 // An official alert speaks first when it is graver than the forecast.
 function showVerdict(shown, units) {
   const { level, worst, alert } = gravestOf(shown.forecasts, alertsFor(shown, shown.forecasts));
-  const start = alert?.stretches[0].from;
-  if (level === 0) $('verdict').textContent = 'The forecast shows no rough weather at the points checked.';
-  else if (alert) $('verdict').textContent = `${RISK[level]}: ${alert.event} ${start.time === 0 ? 'where you start' : `from about ${formatTime(localTime(start, shown.forecasts))}, ${units.distance(start.distance)} in`}.`;
-  else $('verdict').textContent = `${RISK[level]}: ${nameWorst(worst, units)} around ${formatTime(worst)}, ${units.distance(worst.distance)} in${nearTown(worst)}.`;
+  const weather = nameWorst(worst, units);
+  if (level === 0) $('verdict').textContent = 'No rough weather expected';
+  else if (alert) $('verdict').textContent = 'Official alert on this drive';
+  else $('verdict').textContent = `${weather.charAt(0).toUpperCase()}${weather.slice(1)}${worst.town ? ` near ${worst.town}` : ''}`;
+  if (level === 0) $('worst-at').textContent = '';
+  else $('worst-at').textContent = alert ? RISK[level] : `${RISK[level]}, ${formatTime(worst)}, ${units.distance(worst.distance)} in`;
   $('verdict-sign').dataset.level = level;
   // The alert has a button of its own.
   $('show-worst').hidden = level === 0 || Boolean(alert);
@@ -727,21 +768,18 @@ function nameStretch({ from, to }, forecasts, units) {
 // The town of a point, in its row and in the list that the row may hold.
 function namePoint(point, units) {
   const { points, line } = placeLines.get(point);
-  line.textContent = placeName(points);
+  fillPlace(line, points);
   if (pointLines.has(point)) pointLines.get(point).textContent = pointText(point, units);
 }
 
-// Says how serious the weather is, and where it is once the towns are known.
-function placeName(points) {
+// Says where the weather is, once the towns are known. How serious it is shows on its
+// sign, which a screen reader does not tell.
+function fillPlace(line, points) {
   const { level } = points[0];
   const towns = points.map(({ town }) => town).filter(Boolean);
   const [from, to] = [towns[0], towns.at(-1)];
-  const words = [level ? RISK[level] : '', from ? `near ${from}${to === from ? '' : ` to ${to}`}` : ''].filter(Boolean).join(', ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-function nearTown({ town }) {
-  return town ? `, near ${town}` : '';
+  const hidden = [level ? RISK[level] : '', from ? 'near ' : ''].filter(Boolean).join(', ');
+  line.replaceChildren(add(null, 'span', 'unseen', hidden.charAt(0).toUpperCase() + hidden.slice(1)), from ? `${from}${to === from ? '' : ` to ${to}`}` : '');
 }
 
 function chosenUnits() {
@@ -917,6 +955,7 @@ function drawRoad(shown, waffles, scenic, units) {
     if (i === rows.length - 1) item.classList.add('end');
     return item;
   });
+  paintPage(rows);
   keepScroll(() => keepOpen(() => $('road').replaceChildren(...items)));
   drawStrip(stripOf(rows, lineStretches(forecasts, alerts)), forecasts, units);
 }
@@ -941,7 +980,7 @@ function drawStrip({ sky, road, levels, icons }, forecasts, units) {
   });
   surfaceBand.replaceChildren(...band(road, 'surface'));
   levelBand.replaceChildren(...band(levels, 'level'));
-  [forecasts[0], forecasts.at(-1)].forEach((point, i) => { $('strip').querySelectorAll('.ends span')[i].textContent = `${units.temperature(point.temperature)}, ${point.label.toLowerCase()}`; });
+  [forecasts[0], forecasts.at(-1)].forEach((point, i) => { $('strip').querySelectorAll('.ends span')[i].textContent = units.temperature(point.temperature); });
 }
 
 // One row of the road, with nothing said yet about what is there.
@@ -989,6 +1028,15 @@ function drawExample() {
   });
   items.at(-1).classList.add('end');
   $('example-road').replaceChildren(...items);
+  // The road in the picture leads to the same places.
+  for (const [name, forecast] of [['near', forecasts[1]], ['far', forecasts[2]]]) {
+    for (const pin of document.querySelectorAll(`#scene .pin-${name}`)) {
+      // A drawing within a drawing has no size of its own in every browser, so only its lines go in.
+      pin.querySelector('g').innerHTML = weatherIcon(forecast.icon).replace(/<\/?svg[^>]*>/g, '');
+      [units.temperature(forecast.temperature), units.distance(forecast.distance)].forEach((text, i) => { pin.querySelectorAll('text')[i].textContent = text; });
+    }
+  }
+  if ($('result').hidden) paintPage(rows);
 }
 
 function addWeather(what, forecast, units, points = [forecast]) {
@@ -1004,20 +1052,23 @@ function fillRow(what, row, forecasts, units, shown) {
   if (row.kind === 'weather') {
     const { points } = row;
     addWeather(what, row.forecast, units, points);
-    const line = add(what, 'p', 'place', placeName(points));
+    const line = add(what, 'p', 'place');
+    fillPlace(line, points);
     for (const point of points) placeLines.set(point, { points, line });
     const forecast = worstValues(points);
-    const tell = (name, className) => {
+    const tell = (parent, name, className) => {
       const text = name(forecast, units);
       const isSame = points.every((point) => [].concat(name(point, units)).join() === [].concat(text).join());
       const words = `${isSame ? '' : 'at worst '}${[].concat(text).join(', ')}`;
-      if (text.length) add(what, 'p', className, words.charAt(0).toUpperCase() + words.slice(1));
+      if (text.length) add(parent, 'p', className, words.charAt(0).toUpperCase() + words.slice(1));
     };
-    tell(nameHazards, 'hazards');
-    tell(nameDetails, 'detail');
-    if (points.length > 1) {
-      const more = add(what, 'details', 'points');
-      add(more, 'summary', '', `Until ${until(points.at(-1))}`).dataset.key = `weather ${Math.round(row.distance)}`;
+    tell(what, nameHazards, 'hazards');
+    const isLong = points.length > 1;
+    if (!isLong && !nameDetails(forecast, units)) return;
+    const more = add(what, 'details', 'more');
+    add(more, 'summary', '', isLong ? `Until ${formatClock(localTime(points.at(-1), forecasts))}` : 'Rain and wind').dataset.key = `weather ${Math.round(row.distance)}`;
+    tell(more, nameDetails, 'detail');
+    if (isLong) {
       const list = add(more, 'ul');
       for (const point of points) pointLines.set(point, add(list, 'li', '', pointText(point, units)));
     }
@@ -1033,9 +1084,12 @@ function fillRow(what, row, forecasts, units, shown) {
   } else if (row.kind === 'state') {
     add(what, 'strong', 'label', `Into ${row.line.to}`);
     const { from, to, zone } = row.line;
-    const rules = [...(zone ? [`${nameZone(zone, 'longGeneric') || 'New time zone'}: ${nameClock(zone)}`] : []), ...rulesChanged(from, to, units)];
+    if (zone) add(what, 'p', 'detail', `${nameZone(zone, 'longGeneric') || 'New time zone'}: ${nameClock(zone)}`);
+    const rules = rulesChanged(from, to, units);
     if (rules.length) {
-      const list = add(what, 'ul', 'rules');
+      const more = add(what, 'details', 'more');
+      add(more, 'summary', '', rules.length === 1 ? '1 rule changes' : `${rules.length} rules change`).dataset.key = `state ${row.line.to}`;
+      const list = add(more, 'ul', 'rules');
       for (const rule of rules) add(list, 'li', '', rule);
     }
   } else if (row.kind === 'zone') {
@@ -1183,13 +1237,20 @@ function show(shown) {
   const { lines } = linesOf(shown);
   const [start, end] = [forecasts[0], forecasts.at(-1)];
   // Which clock, if there are two.
-  const zoneOf = (point) => (start.offset === end.offset ? '' : `\u00a0${nameZone(point, 'short')}`);
+  const zoneOf = (point) => (start.offset === end.offset ? '' : nameZone(point, 'short'));
+  const fillTime = (id, name, point) => $(id).replaceChildren(add(null, 'small', '', `${name} ${formatDay(point)}`), ' ', add(null, 'strong', '', formatClock(point)), ' ', add(null, 'small', 'zone', zoneOf(point)));
   $('rules-note').hidden = lines.length === 0;
   $('share-status').textContent = '';
-  $('places').textContent = nameTrip(stops);
-  $('leave').textContent = `Leave ${formatTime(start)}${zoneOf(start)}`;
-  $('arrive').textContent = `Arrive ${formatTime(end)}${zoneOf(end)}`;
-  $('totals').textContent = `${units.distance(route.distance)}, about ${formatDuration(route.duration)} of driving${route.tolls ? ', with tolls' : ''}${pauses.length ? `, and ${formatDuration(pauses.reduce((total, { seconds }) => total + seconds, 0))} for stops` : ''}`;
+  $('places').textContent = nameTrip(stops, true);
+  fillTime('leave', 'Leave', start);
+  fillTime('arrive', 'Arrive', end);
+  $('totals').replaceChildren(add(null, 'span', '', formatDuration(route.duration)), add(null, 'span', 'unseen', ' of driving, '), add(null, 'span', '', units.distance(route.distance)));
+  const extras = [
+    pauses.length && `${formatDuration(pauses.reduce((total, { seconds }) => total + seconds, 0))} more for stops`,
+    route.tolls && !route.unavoided?.includes('tolls') && 'has tolls',
+    route.unavoided?.length && `may use ${route.unavoided.join(' and ')}, which your link avoids`,
+  ].filter(Boolean).join(', ');
+  $('extras').textContent = extras.charAt(0).toUpperCase() + extras.slice(1);
   $('open-routes').hidden = routes.length < 2;
   $('open-routes').textContent = routes.length === 2 ? 'Another route' : `${routes.length - 1} other routes`;
   if (routes.length < 2 && !$('routes').hidden) showChoice(null);

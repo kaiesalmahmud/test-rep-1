@@ -44,9 +44,9 @@ export function nameDetails({ rainChance, wind, gusts }, units) {
 
 // Whether to wait, or to leave earlier if `isEarlier`, for a trip planned by its
 // arrival, when no other departure is better. `hasAlerts` says if official alerts
-// cover the drive.
+// cover the drive. Nothing is said where there is no reason to change the time.
 export function advise(worst, hoursCompared, hasAlerts = false, isEarlier = false) {
-  if (worst.level === 0) return hasAlerts ? 'Read the official alerts before you leave.' : isEarlier ? 'The forecast gives no reason to leave earlier.' : 'The forecast gives no reason to wait.';
+  if (worst.level === 0) return hasAlerts ? 'Read the official alerts before you leave.' : '';
   if (isEarlier) return hoursCompared === 0 ? 'It is too late to leave earlier.' : `Leaving up to ${hoursCompared} h earlier would not improve the weather.`;
   if (hoursCompared === 0) return 'There is no forecast yet for leaving later.';
   return `Waiting up to ${hoursCompared} h would not improve the weather.`;
