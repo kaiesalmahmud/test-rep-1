@@ -29,6 +29,10 @@ const KEY = { fine: RISK[0], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahe
 const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km`, view: (m) => (m < 1000 ? `${Math.round(m / 100) * 100 || 50} m` : `${(m / 1000).toFixed(1)} km`), snow: (cm) => `${Math.round(cm)} cm` };
 const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi`, view: (m) => `${Math.max(0.1, m / 1609).toFixed(1)} mi`, snow: (cm) => `${(cm / 2.54).toFixed(1)} in` };
 
+// Where the map lies on a computer. On a phone, a small one stands before the choices.
+const isWide = matchMedia('(min-width: 60rem)');
+const mapPlace = $('map-space').previousElementSibling;
+let mapOpener;
 let map;
 let layer;
 let markerLayer;
@@ -91,10 +95,8 @@ $('alert-first').addEventListener('click', () => goToAlert(alertsFor(trip, trip.
 for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
 $('strip').addEventListener('click', goAlong);
 $('save').addEventListener('click', toggleSaved);
-$('open-map').addEventListener('click', () => {
-  resizeMap(true);
-  $('map-size').focus();
-});
+$('open-map').addEventListener('click', openMap);
+$('peek').addEventListener('click', openMap);
 $('change').addEventListener('click', () => {
   showSaved();
   document.body.classList.add('is-changing');
@@ -221,7 +223,8 @@ function openKept(entry) {
 window.addEventListener('popstate', () => { if (!location.hash) startOver(); });
 $('samples').addEventListener('click', ({ target }) => {
   // The same address again is no change, but may be another try.
-  if (target.hash && target.hash === location.hash) openShared();
+  const hash = target.closest('a')?.hash;
+  if (hash && hash === location.hash) openShared();
 });
 $('new-trip').addEventListener('click', startOver);
 $('go-back').addEventListener('click', () => openKept(left));
@@ -1469,8 +1472,11 @@ function routeButton(option, chosen, units) {
 function draw(points, forecasts, light, route, pieces) {
   // The library may not have loaded. The road says it all without the map.
   $('open-map').hidden = !window.L;
+  $('map-space').hidden = !window.L;
   if (!window.L) return;
   if (!map) {
+    placeMap();
+    isWide.addEventListener('change', placeMap);
     map = L.map('map', { scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -1508,9 +1514,11 @@ function draw(points, forecasts, light, route, pieces) {
 }
 
 function fitMap() {
-  // The buttons lie along the top and the key along the bottom, so the route is
-  // fitted between them.
-  map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], animate: false });
+  // The small map has only its button at the top.
+  if ($('map').inert) map.fitBounds(fitted.bounds, { paddingTopLeft: [28, 64], paddingBottomRight: [28, 28], animate: false });
+  // The buttons of the large one lie along the top and the key along the bottom, so
+  // the route is fitted between them.
+  else map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], animate: false });
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
 }
 
@@ -1562,14 +1570,35 @@ function showKey(names, colors) {
   }));
 }
 
+function placeMap() {
+  const space = $('map-space');
+  if (isWide.matches) mapPlace.after(space);
+  else $('choices').before(space);
+  lockMap();
+}
+
+// The small map is only a picture that opens the large one, so that a finger that
+// scrolls the page does not move it.
+function lockMap() {
+  $('map').inert = !isWide.matches && !$('map').classList.contains('full');
+}
+
+function openMap({ currentTarget }) {
+  mapOpener = currentTarget;
+  resizeMap(true);
+  $('map-size').focus();
+}
+
 function resizeMap(isFull) {
   $('map-size').textContent = isFull ? 'Close map' : 'Full screen';
   if ($('map').classList.contains('full') === isFull) return;
   const isWhole = isRouteFitted();
+  const isUsed = $('map').contains(document.activeElement);
   $('map').classList.toggle('full', isFull);
-  refitMap(isWhole);
-  // On a phone, the map is only there while it is open.
-  if (!isFull && $('open-map').offsetParent && $('map').contains(document.activeElement)) $('open-map').focus();
+  lockMap();
+  // The small map always has the whole route.
+  refitMap(isWhole || $('map').inert);
+  if (!isFull && isUsed && mapOpener?.offsetParent) mapOpener.focus({ preventScroll: true });
   map.scrollWheelZoom[isFull ? 'enable' : 'disable']();
 }
 
