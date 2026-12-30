@@ -122,12 +122,13 @@ export function describe(code, isDay = true) {
 export const SIDE = 50;
 export const POOR_VIEW = 1609; // A mile.
 export const SNOWY = 1;
+export const WINDY = 60;
 
 // 0 is fine, 1 needs care, 2 is hazardous. Gusts are in km/h, visibility in metres
 // and new snow in cm. The Weather Service calls fog dense under a quarter mile.
 export function riskLevel({ code, gusts, sideGusts = 0, visibility = Infinity, newSnow = 0 }) {
   if ([48, 56, 57, 65, 66, 67, 82].includes(code) || (code >= 71 && code <= 77) || code >= 85 || gusts >= 80 || visibility < POOR_VIEW / 4 || newSnow >= 5) return 2;
-  if (code >= 45 || gusts >= 60 || sideGusts >= SIDE || visibility < POOR_VIEW || newSnow >= SNOWY) return 1;
+  if (code >= 45 || gusts >= WINDY || sideGusts >= SIDE || visibility < POOR_VIEW || newSnow >= SNOWY) return 1;
   return 0;
 }
 

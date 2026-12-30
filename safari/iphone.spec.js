@@ -22,6 +22,11 @@ async function showTrip(page) {
   await expect(page.locator('#verdict')).toContainText('Take care: rain');
 }
 
+async function showWaffles(page) {
+  await page.getByRole('button', { name: /^Stops/ }).tap();
+  await page.getByText('Waffle Houses', { exact: true }).tap();
+}
+
 async function expectNoSidewaysScroll(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'pixels too wide').toBeLessThanOrEqual(0);
 }
@@ -37,24 +42,64 @@ test('shows the weather for a short link that was copied as a link', async ({ pa
   await page.getByRole('button', { name: 'Paste link and show weather' }).tap();
   await expect(page.locator('#verdict')).toContainText('Take care: rain');
   await expect(page.locator('#totals')).toContainText('200 mi, about 3 h of driving');
-  await expect(page.locator('#road > .weather')).toHaveCount(7);
+  await expect(page.locator('#road > .weather')).toHaveCount(4);
 });
 
 test('fits the screen, before and after there is a trip', async ({ page }) => {
   await expect(page.locator('#example-road > li').first()).toBeVisible();
   await expectNoSidewaysScroll(page);
   await showTrip(page);
-  await page.getByText('Waffle Houses', { exact: true }).tap();
+  await showWaffles(page);
   await page.getByText('Other times to leave, or when to arrive').tap();
   await expect(page.locator('#leave-table')).toBeVisible();
   await expect(page.locator('#road > .waffle')).toContainText('+5 min detour'.replaceAll(' ', '\u00a0'));
   await expectNoSidewaysScroll(page);
 });
 
+test('tells the same weather once, and unfolds to each forecast', async ({ page }) => {
+  await showTrip(page);
+  const rain = page.locator('#road > .weather').nth(1);
+  await expect(rain).toContainText('Take care, near');
+  await expect(rain.locator('.temperature')).toHaveText('46 to 50°F');
+  await expect(rain.locator('.detail')).toContainText('At worst 60% chance');
+  await expect(rain.locator('li').first()).toBeHidden();
+  await expect(rain.locator('summary')).toHaveText(/^Until\s\d+\smi,\s\d+:\d\d\s[AP]M$/);
+  await rain.locator('summary').tap();
+  await expect(rain.locator('li')).toHaveCount(3);
+  await expect(rain.locator('li').first()).toContainText('46°F');
+  await expectNoSidewaysScroll(page);
+});
+
+test('groups the kinds of stops, and shows that one is on when folded', async ({ page }) => {
+  await showTrip(page);
+  const button = page.getByRole('button', { name: /^Stops/ });
+  const waffles = page.getByRole('switch', { name: /Waffle Houses/ });
+  const color = () => button.evaluate((item) => getComputedStyle(item).backgroundColor);
+  await expect(waffles).toBeHidden();
+  const off = await color();
+  await showWaffles(page);
+  await expect(waffles).toBeChecked();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expectNoSidewaysScroll(page);
+  await button.tap();
+  await expect(waffles).toBeHidden();
+  expect(await color()).not.toBe(off);
+  await expect(button).toHaveAccessibleName('Stops, 1 on');
+  await expect(page.locator('#road > .waffle')).toHaveCount(1);
+});
+
+test('says that a kind of stop is on, also when its list does not load', async ({ page, context }) => {
+  await context.route('**/data/waffle-houses.json', (route) => route.abort());
+  await showTrip(page);
+  await showWaffles(page);
+  await expect(page.locator('#waffle-status')).toContainText('did not load');
+  await expect(page.locator('#open-stops')).toHaveAccessibleName('Stops, 1 on');
+});
+
 test('has fields large enough that an iPhone does not zoom in on them', async ({ page }) => {
   await showTrip(page);
   // A stop brings a field of its own.
-  await page.getByText('Waffle Houses', { exact: true }).tap();
+  await showWaffles(page);
   await page.locator('#road').getByRole('checkbox').tap();
   await expect(page.getByLabel('Time here')).toBeVisible();
   const sizes = await page.evaluate(() => [...document.querySelectorAll('input:not([type="checkbox"]), select, textarea')]
@@ -75,7 +120,7 @@ test('sets a time to leave and a time to arrive', async ({ page }) => {
 
 test('opens the map over the whole screen, and copies an address from it', async ({ page }) => {
   await showTrip(page);
-  await page.getByText('Waffle Houses', { exact: true }).tap();
+  await showWaffles(page);
   // The map leaves out a place that lies close to the weather, unless it is a stop.
   await page.locator('#road').getByRole('checkbox').tap();
   await page.getByRole('button', { name: 'Map', exact: true }).tap();
@@ -115,7 +160,9 @@ test('keeps the trip when the page loads again, also without a signal', async ({
   await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
   await page.reload();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
-  await expect(page.locator('#road > .weather')).toHaveCount(7);
+  await expect(page.locator('#open-stops')).toBeHidden();
+  await expect(page.locator('#stop-kinds')).toBeHidden();
+  await expect(page.locator('#road > .weather')).toHaveCount(4);
 });
 
 test('shows the whole drive on the first screen, and goes to where it is tapped', async ({ page }) => {
@@ -155,12 +202,14 @@ test('opens a saved trip without a signal', async ({ page, context }) => {
   await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   await page.reload();
   // The trip comes back by itself, and the saved ones are on the first page.
-  await expect(page.locator('#road > .weather')).toHaveCount(7);
+  await expect(page.locator('#road > .weather')).toHaveCount(4);
   await page.getByRole('button', { name: 'Change' }).tap();
   await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
   await page.locator('#saved-list .open').tap();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
-  await expect(page.locator('#road > .weather')).toHaveCount(7);
+  await expect(page.locator('#open-stops')).toBeHidden();
+  await expect(page.locator('#stop-kinds')).toBeHidden();
+  await expect(page.locator('#road > .weather')).toHaveCount(4);
 });
 
 test.describe('without a connection', () => {

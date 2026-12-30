@@ -61,14 +61,16 @@ export function forecast(query, midway = 63) {
   const first = Date.parse('2027-01-10T06:00:00Z') / 1000;
   const time = Array.from({ length: 17 * 24 }, (_, i) => first + i * HOUR);
   const all = (value) => time.map(() => value);
-  return query.get('longitude').split(',').map((lon) => ({
+  const isMidway = (lon) => Math.abs(lon - MIDDLE.lon) < 0.5;
+  // After its first point, the same weather is a little warmer and more certain.
+  return query.get('longitude').split(',').map((lon, i, lons) => ({ lon, isLater: isMidway(lon) && isMidway(lons[i - 1]) })).map(({ lon, isLater }) => ({
     timezone: 'America/Chicago',
     utc_offset_seconds: -6 * HOUR,
     hourly: {
       time,
-      temperature_2m: all(8),
-      precipitation_probability: all(20),
-      weather_code: all(Math.abs(lon - MIDDLE.lon) < 0.5 ? midway : 1),
+      temperature_2m: all(isLater ? 10 : 8),
+      precipitation_probability: all(isLater ? 60 : 20),
+      weather_code: all(isMidway(lon) ? midway : 1),
       wind_speed_10m: all(10),
       wind_gusts_10m: all(15),
       wind_direction_10m: all(270),

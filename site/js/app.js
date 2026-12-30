@@ -16,7 +16,8 @@ import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, snapsh
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { loadScenic, scenicNear, pickScenic, lightAt } from './scenic.js';
 import { visibleMarkers, lineStretches, lineKey, MARKER_SIZE } from './markers.js';
-import { roadRows } from './road.js';
+import { roadRows, skiesOf } from './road.js';
+import { worstValues, nameTemperatures } from './stretches.js';
 import { stripOf } from './strip.js';
 import { example } from './example.js';
 import { drawIcon, weatherIcon } from './icons.js';
@@ -38,6 +39,7 @@ let opened;
 let fitted;
 // The lines on the road that are filled in later, by forecast point or Waffle House.
 let placeLines = new Map();
+let pointLines = new Map();
 let detourLines = new Map();
 let request = 0;
 let waffleRequest = 0;
@@ -122,6 +124,8 @@ function showLink() {
   $('paste').hidden = !canPaste || pastes;
 }
 showLink();
+$('open-stops').addEventListener('click', () => showStopKinds($('stop-kinds').hidden));
+$('stop-kinds').addEventListener('change', nameStopsButton);
 $('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
 $('show-scenic').addEventListener('change', () => trip && addScenic(trip));
 
@@ -584,7 +588,7 @@ function addTowns(shown, isShown) {
   return Promise.all([naming, nameTowns(forecasts, (point, town) => {
     point.town = town;
     const units = chosenUnits();
-    placeLines.get(point).textContent = placeName(point);
+    namePoint(point, units);
     if (point === worst) showVerdict(shown, units);
   }, isShown)]);
 }
@@ -642,7 +646,7 @@ function localTime({ time }, forecasts) {
 // Goes to the row of what the verdict names.
 function showWorst() {
   const { worst, alert } = gravestOf(trip.forecasts, alertsFor(trip, trip.forecasts));
-  const line = alert ? [...$('road').querySelectorAll('.alert summary')].find(({ dataset }) => dataset.key === `alert ${alert.event}`) : placeLines.get(worst);
+  const line = alert ? [...$('road').querySelectorAll('.alert summary')].find(({ dataset }) => dataset.key === `alert ${alert.event}`) : placeLines.get(worst).line;
   goTo(line.closest('li'));
 }
 
@@ -651,10 +655,12 @@ function goAlong({ clientX }) {
   const { left, width } = $('strip').getBoundingClientRect();
   const distance = ((clientX - left) / width) * trip.route.distance;
   const closest = trip.forecasts.reduce((a, b) => (Math.abs(b.distance - distance) < Math.abs(a.distance - distance) ? b : a));
-  goTo(placeLines.get(closest).closest('li'));
+  goTo(placeLines.get(closest).line.closest('li'));
 }
 
 function goTo(row) {
+  // The unfolded choice of stops would cover the row.
+  showStopKinds(false);
   row.tabIndex = -1;
   row.focus({ preventScroll: true });
   row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -687,9 +693,19 @@ function nameStretch({ from, to }, forecasts, units) {
   return `${range((point) => units.distance(point.distance))}, ${range((point) => formatTime(localTime(point, forecasts)))}`;
 }
 
-// Says how serious the weather is, and where it is once the town is known.
-function placeName({ level, town }) {
-  const words = [level ? RISK[level] : '', town ? `near ${town}` : ''].filter(Boolean).join(', ');
+// The town of a point, in its row and in the list that the row may hold.
+function namePoint(point, units) {
+  const { points, line } = placeLines.get(point);
+  line.textContent = placeName(points);
+  if (pointLines.has(point)) pointLines.get(point).textContent = pointText(point, units);
+}
+
+// Says how serious the weather is, and where it is once the towns are known.
+function placeName(points) {
+  const { level } = points[0];
+  const towns = points.map(({ town }) => town).filter(Boolean);
+  const [from, to] = [towns[0], towns.at(-1)];
+  const words = [level ? RISK[level] : '', from ? `near ${from}${to === from ? '' : ` to ${to}`}` : ''].filter(Boolean).join(', ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -801,6 +817,18 @@ function changeStop(place, change) {
   noteShare('There is no forecast that far ahead, so this stop stays as it was.');
 }
 
+// Unfolds the kinds of stops to choose from, or folds them.
+function showStopKinds(isOpen) {
+  $('stop-kinds').hidden = !isOpen;
+  $('open-stops').setAttribute('aria-expanded', isOpen);
+}
+
+// Says how many kinds are on, as the color of the button does.
+function nameStopsButton() {
+  const kinds = $('stop-kinds').querySelectorAll(':checked').length;
+  $('open-stops').setAttribute('aria-label', kinds ? `Stops, ${kinds} on` : 'Stops');
+}
+
 // Draws the road again, with or without the Waffle Houses and scenic stops.
 function showPlaces(shown) {
   const { route, forecasts } = shown;
@@ -817,6 +845,7 @@ function showPlaces(shown) {
   const isMeasuring = route.scenic?.some(({ detour }) => detour === undefined) && !shown.isOffline;
   if (route.scenic || !hasScenic) $('scenic-status').textContent = !hasScenic ? '' : isMeasuring ? LOOKING : scenic.length ? '' : 'No scenic stops stand out close to this route. The list covers the United States without Alaska and Hawaii.';
   $('scenic-note').textContent = scenic.length ? 'Scenic stops are well-known parks, or viewpoints with an open view. Check for closures, fees and reservations before you go. Tick the ones to stop at.' : '';
+  nameStopsButton();
   drawRoad(shown, waffles, scenic, units);
   showPlan(shown);
   drawMarkers(forecasts, waffles, scenic, units);
@@ -842,6 +871,7 @@ function drawRoad(shown, waffles, scenic, units) {
     stops: stops.slice(1, -1).map((place, i) => ({ ...shift(route.via[i], pauses), place })),
   });
   placeLines = new Map();
+  pointLines = new Map();
   detourLines = new Map();
   let day;
   const items = rows.map((row, i) => {
@@ -888,8 +918,8 @@ function roadItem(row, forecasts, units) {
   const item = add(null, 'li', row.kind);
   item.dataset.tone = row.isDay ? 'day' : 'night';
   item.dataset.surface = row.surface;
-  item.style.setProperty('--sky', row.sky);
-  item.style.setProperty('--sky-after', row.skyAfter);
+  item.dataset.distance = row.distance;
+  item.style.setProperty('--skies', skiesOf(row));
   const when = add(item, 'div', 'when');
   add(when, 'span', 'time', formatClock(localTime(row, forecasts)));
   add(when, 'span', 'distance', units.distance(row.distance));
@@ -926,24 +956,36 @@ function drawExample() {
   $('example-road').replaceChildren(...items);
 }
 
-function addWeather(what, forecast, units) {
+function addWeather(what, forecast, units, points = [forecast]) {
   const line = add(what, 'p', 'weather-line');
   line.innerHTML = weatherIcon(forecast.icon);
   add(line, 'strong', 'label', forecast.label);
-  add(line, 'strong', 'temperature', units.temperature(forecast.temperature));
+  add(line, 'strong', 'temperature', nameTemperatures(points, units));
 }
 
 function fillRow(what, row, forecasts, units, shown) {
   const until = (point) => `${units.distance(point.distance)}, ${formatClock(localTime(point, forecasts))}`;
   const last = forecasts.at(-1);
   if (row.kind === 'weather') {
-    const { forecast } = row;
-    addWeather(what, forecast, units);
-    placeLines.set(forecast, add(what, 'p', 'place', placeName(forecast)));
-    const hazards = nameHazards(forecast, units).join(', ');
-    if (hazards) add(what, 'p', 'hazards', hazards.charAt(0).toUpperCase() + hazards.slice(1));
-    const details = nameDetails(forecast, units);
-    if (details) add(what, 'p', 'detail', details.charAt(0).toUpperCase() + details.slice(1));
+    const { points } = row;
+    addWeather(what, row.forecast, units, points);
+    const line = add(what, 'p', 'place', placeName(points));
+    for (const point of points) placeLines.set(point, { points, line });
+    const forecast = worstValues(points);
+    const tell = (name, className) => {
+      const text = name(forecast, units);
+      const isSame = points.every((point) => [].concat(name(point, units)).join() === [].concat(text).join());
+      const words = `${isSame ? '' : 'at worst '}${[].concat(text).join(', ')}`;
+      if (text.length) add(what, 'p', className, words.charAt(0).toUpperCase() + words.slice(1));
+    };
+    tell(nameHazards, 'hazards');
+    tell(nameDetails, 'detail');
+    if (points.length > 1) {
+      const more = add(what, 'details', 'points');
+      add(more, 'summary', '', `Until ${until(points.at(-1))}`).dataset.key = `weather ${Math.round(row.distance)}`;
+      const list = add(more, 'ul');
+      for (const point of points) pointLines.set(point, add(list, 'li', '', pointText(point, units)));
+    }
   } else if (row.kind === 'turn') {
     add(what, 'strong', 'label', row.name);
   } else if (row.kind === 'dark') {
@@ -980,6 +1022,12 @@ function fillRow(what, row, forecasts, units, shown) {
   }
 }
 
+// One of the forecasts that a row stands for.
+function pointText(point, units) {
+  const about = [nameTemperatures([point], units), ...(point.town ? [`near ${point.town}`] : []), ...nameHazards(point, units), nameDetails(point, units)];
+  return `${formatClock(point)}, ${units.distance(point.distance)}: ${about.filter(Boolean).join(', ')}`;
+}
+
 function add(parent, tag, className = '', text = '') {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -1002,12 +1050,13 @@ function keepOpen(change) {
 
 // Rows come and go above the one being read, so the page moves along with it.
 function keepScroll(change) {
-  const placeOf = (i) => $('road').querySelectorAll('.weather')[i]?.getBoundingClientRect().top;
-  const all = [...$('road').querySelectorAll('.weather')];
-  const read = $('road').getBoundingClientRect().top < 0 ? all.findIndex((item) => item.getBoundingClientRect().bottom > $('tools').offsetHeight) : -1;
-  const before = placeOf(read);
+  const all = () => [...$('road').querySelectorAll('.weather')];
+  const topOf = (item) => item?.getBoundingClientRect().top;
+  const read = $('road').getBoundingClientRect().top < 0 ? all().find((item) => item.getBoundingClientRect().bottom > $('bar').offsetHeight) : undefined;
+  const before = topOf(read);
   change();
-  const after = placeOf(read);
+  // Another time to leave can join other forecasts into a row.
+  const after = read && topOf(all().findLast(({ dataset }) => Number(dataset.distance) <= Number(read.dataset.distance)));
   if (before !== undefined && after !== undefined) window.scrollBy({ top: after - before, behavior: 'instant' });
 }
 
@@ -1120,8 +1169,8 @@ function show(shown) {
   // What was asked for stays, though the drive can end a minute before it.
   if (!isByArrival) $('arrive-by').value = toField(forecasts.at(-1));
   $('times-to-leave').hidden = isOffline;
-  $('waffle-option').hidden = isOffline;
-  $('scenic-option').hidden = isOffline;
+  $('open-stops').hidden = isOffline;
+  if (isOffline) showStopKinds(false);
   if (!isOffline) showLeaveTable(shown);
   const light = lightAlong(road, forecasts);
   $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;

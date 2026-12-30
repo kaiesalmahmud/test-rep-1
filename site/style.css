@@ -162,11 +162,18 @@ body:has(#result:not([hidden])) #example { display: none; }
 #bar p { padding: .25rem .75rem .625rem; }
 #tools { display: flex; gap: .25rem; padding: .25rem; }
 #tools > * { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; min-width: max-content; min-height: 3.5rem; padding: .375rem .125rem; font-size: .875rem; font-weight: 600; white-space: nowrap; color: var(--text); background: none; border-radius: .5rem; cursor: pointer; }
-#tools :is(#scenic-option, #waffle-option) { position: relative; }
 #save[aria-pressed="true"] .icon { fill: currentColor; }
-:is(#scenic-option, #waffle-option):has(:checked) { background: var(--service); color: #fff; }
-:is(#scenic-option, #waffle-option):has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
-:is(#show-scenic, #show-waffles) { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+/* Says that some are on, also while the choice is folded. */
+#bar:has(#stop-kinds :checked) #open-stops { background: var(--service); color: #fff; }
+#stop-kinds { padding: 0 .75rem .25rem; }
+#stop-kinds label { display: flex; align-items: center; gap: .75rem; min-height: 3.25rem; margin: 0; padding: .375rem 0; border-top: 1px solid color-mix(in srgb, var(--text) 15%, transparent); line-height: 1.25; cursor: pointer; }
+#stop-kinds span { flex: 1; }
+#stop-kinds :is(strong, small) { display: block; }
+#stop-kinds small { font-size: .875rem; font-weight: 400; }
+#stop-kinds input { appearance: none; flex: none; position: relative; width: 3.125rem; height: 1.875rem; min-height: 0; margin: 0; padding: 0; border: 2px solid var(--quiet); border-radius: 1rem; background: none; cursor: pointer; }
+#stop-kinds input::after { content: ""; position: absolute; inset: .25rem auto .25rem .25rem; aspect-ratio: 1; border-radius: 50%; background: var(--quiet); }
+#stop-kinds input:checked { background: var(--service); border-color: var(--service); }
+#stop-kinds input:checked::after { inset: .25rem .25rem .25rem auto; background: #fff; }
 #share-status { overflow-wrap: anywhere; }
 #alerts-status.found { font-weight: 700; color: var(--text); }
 #alerts-status:empty, #share-status:empty, #scenic-status:empty, #scenic-note:empty, #waffle-status:empty, #waffle-note:empty, #advice:empty, #light:empty { display: none; }
@@ -193,7 +200,7 @@ body:has(#map.full) { overflow: hidden; }
 /* The road. Its colors follow the sky at each place, not the device's theme. */
 #road-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .road { list-style: none; margin: 0; padding: 0; }
-.road > li { display: grid; grid-template-columns: 4.75rem 3rem minmax(0, 1fr); column-gap: .625rem; padding-inline: 1rem; background: linear-gradient(var(--sky), var(--sky-after)); color: #0e1a22; }
+.road > li { display: grid; grid-template-columns: 4.75rem 3rem minmax(0, 1fr); column-gap: .625rem; padding-inline: 1rem; background: linear-gradient(var(--skies)); color: #0e1a22; }
 .road > [data-tone] { --text: #0e1a22; }
 .road > [data-tone="night"] { --text: #fff; color: #fff; }
 .road > .weather:first-child { padding-top: .75rem; }
@@ -235,7 +242,10 @@ body:has(#map.full) { overflow: hidden; }
 .what .label { font-size: 1.1875rem; line-height: 1.25; }
 .weather-line { display: flex; align-items: center; gap: .5rem; }
 .weather-line .label { flex: 1; min-width: 0; }
-.temperature { font-size: 1.1875rem; font-variant-numeric: tabular-nums; }
+.temperature { white-space: nowrap; font-size: 1.1875rem; font-variant-numeric: tabular-nums; }
+/* What a row stands for, when the same weather goes on. */
+.points summary { font-size: .9375rem; }
+.points ul { margin: 0; padding: 0 0 .25rem 1.125rem; font-size: .9375rem; line-height: 1.4; }
 .hazards { font-weight: 600; font-size: .9375rem; }
 .place { min-height: 1.45em; font-weight: 600; font-size: .9375rem; }
 .detail { font-size: .9375rem; line-height: 1.4; }

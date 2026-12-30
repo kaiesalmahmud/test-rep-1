@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roadRows, surfaceFor, skyAt } from '../site/js/road.js';
+import { roadRows, surfaceFor, skyAt, skiesOf } from '../site/js/road.js';
 
 const at = (text) => Date.parse(text) / 1000;
 const HOUR = 3600;
@@ -115,4 +115,43 @@ test('draws the road white where new snow may lie', () => {
   const forecasts = [0, 1, 0].map((newSnow, i) => ({ ...point(i), arrival: at('2026-03-20T10:00:00Z') + i * HOUR, code: 0, level: 0, newSnow }));
   const rows = roadRows({ forecasts, light: { dark: [], glare: [], turns: [], startsLight: true }, alerts: [], waffles: [] });
   assert.deepEqual(rows.map(({ surface }) => surface), ['dry', 'white', 'dry']);
+});
+
+test('tells weather that goes on only once, under the sky of the whole stretch', () => {
+  const rows = trip({ start: '2026-03-20T06:30:00Z', codes: Array(11).fill(0), stops: [{ ...point(3.5) }] });
+  assert.deepEqual(kinds(rows), ['weather', 'weather', 'stop', 'weather']);
+  assert.equal(rows[1].time, HOUR);
+  assert.equal(rows[1].points.length, 9);
+  assert.deepEqual(rows[1].skyBetween.map(({ distance }) => distance), [100000, 150000]);
+  // A morning glow turns into a blue noon.
+  assert.notEqual(rows[2].skyBetween.at(-2).sky, rows[0].sky);
+});
+
+test('folds the Waffle Houses of a stretch with the same weather together', () => {
+  const rows = trip({ codes: Array(6).fill(0), waffles: [1.2, 1.8, 2.5, 3.5, 3.8].map(point) });
+  assert.deepEqual(kinds(rows), ['weather', 'weather', 'waffles', 'weather']);
+});
+
+test('places the colors of the sky between a row and the next one', () => {
+  const rows = trip({ codes: Array(6).fill(0), stops: [point(3.5)] });
+  const percents = (row) => [...skiesOf(row).matchAll(/ ([\d.]+)%/g)].map(([, percent]) => Number(percent));
+  assert.deepEqual(kinds(rows), ['weather', 'weather', 'stop', 'weather']);
+  assert.deepEqual(percents(rows[1]), [40, 80]);
+  assert.deepEqual(percents(rows[2]), [33]);
+});
+
+test('keeps the row of a sunset by day, and gives the strip the night after it', () => {
+  const rows = trip({ start: '2026-03-20T15:20:00Z', codes: Array(8).fill(0), light: { turns: [{ name: 'Sunset', at: point(2.9) }] } });
+  const sunset = rows.find(({ name }) => name === 'Sunset');
+  assert.doesNotMatch(skiesOf(sunset), /%/);
+  assert.deepEqual(sunset.skyBetween.map(({ distance }) => distance), [150000, 200000, 250000, 300000]);
+  assert.ok(sunset.skyBetween.every(({ sky }) => luminance(sky) < luminance(sunset.sky)));
+});
+
+test('lets the sky brighten until the sunrise, without turning back to night', () => {
+  const rows = trip({ start: '2026-03-20T02:00:00Z', codes: Array(8).fill(0), light: { startsLight: false, turns: [{ name: 'Sunrise', at: point(4.9) }] } });
+  const night = rows[rows.findIndex(({ name }) => name === 'Sunrise') - 1];
+  assert.ok(night.skyBetween.length > 0);
+  assert.equal(night.skyAfter, night.skyBetween.at(-1).sky);
+  assert.ok(luminance(night.skyAfter) > luminance(night.sky));
 });

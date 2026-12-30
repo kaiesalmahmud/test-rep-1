@@ -2,6 +2,7 @@
 
 import { sunAt } from './sun.js';
 import { SNOWY } from './weather.js';
+import { weatherStretches } from './stretches.js';
 
 const MOST_WAFFLES = 3; // In a row, before they fold into one line.
 const ORDER = ['weather', 'stop', 'state', 'zone', 'turn', 'alert', 'dark', 'glare', 'scenic', 'waffle']; // For things at the same moment.
@@ -13,12 +14,15 @@ const GLOW = [[0, '#ee8a4e'], [5, '#f5ba5c'], [10, '#f5d58c'], [18, '#d5e2e6'], 
 const NIGHT = [[-12, '#10142f'], [-6, '#232757'], [0, '#45407a']];
 
 // The rows from start to finish. Each has the time and distance of the moment,
-// `isDay`, the colors of the `sky` at its top and bottom, and the road's `surface`.
+// `isDay`, the colors of the `sky` at its top and bottom, those `skyBetween` at the
+// forecasts before the next row (`down` is how far down the row, in percent), and the road's `surface`. A row of weather holds all
+// the `points` with the same forecast, and stands where the first one is.
 export function roadRows({ forecasts, light, alerts, waffles, scenic = [], stops = [], lines = [], zones = [] }) {
   const [first, last] = [forecasts[0], forecasts.at(-1)];
   const on = ({ time, distance, lat, lon }) => ({ time, distance, lat, lon });
+  const weather = (points) => ({ kind: 'weather', forecast: points[0], points, ...on(points[0]) });
   const events = [
-    ...forecasts.slice(1, -1).map((forecast) => ({ kind: 'weather', forecast, ...on(forecast) })),
+    ...weatherStretches(forecasts).slice(1, -1).map(weather),
     ...stops.map((stop) => ({ kind: 'stop', stop, ...on(stop) })),
     ...lines.map((line) => ({ kind: 'state', line, ...on(line) })),
     ...zones.map((zone) => ({ kind: 'zone', zone, ...on(zone) })),
@@ -28,7 +32,7 @@ export function roadRows({ forecasts, light, alerts, waffles, scenic = [], stops
     ...scenic.map((stop) => ({ kind: 'scenic', stop, ...on(stop) })),
     ...waffles.map((waffle) => ({ kind: 'waffle', waffle, ...on(waffle) })),
   ].sort((a, b) => a.time - b.time || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
-  const rows = foldWaffles([{ kind: 'weather', forecast: first, ...on(first) }, ...events, { kind: 'weather', forecast: last, ...on(last) }]);
+  const rows = foldWaffles([weather([first]), ...events, weather([last])]);
 
   let isDay = light.startsLight;
   let current = first;
@@ -42,9 +46,26 @@ export function roadRows({ forecasts, light, alerts, waffles, scenic = [], stops
   }
   rows.forEach((row, i) => {
     const next = rows[i + 1];
-    row.skyAfter = next && next.isDay === row.isDay ? next.sky : row.sky;
+    const isDayAfter = row.kind === 'turn' ? row.name === 'Sunrise' : row.isDay;
+    row.skyBetween = !next ? [] : forecasts
+      .filter(({ time }) => time > row.time && time < next.time)
+      .map((point) => ({
+        distance: point.distance,
+        down: (100 * (point.distance - row.distance)) / (next.distance - row.distance || 1),
+        sky: skyAt(sunAt(point, first.arrival + point.time).height, point.code, isDayAfter),
+      }));
+    // The next row is not in the same light across a horizon, so the sky stays as it was.
+    if (next?.isDay === row.isDay) row.skyAfter = next.sky;
+    else row.skyAfter = (row.kind !== 'turn' && row.skyBetween.at(-1)?.sky) || row.sky;
   });
   return rows;
+}
+
+// The colors from the top of a row to its bottom, for a gradient in CSS. The row of a
+// sunrise or sunset keeps the light of the day, so that it stays easy to read.
+export function skiesOf({ kind, sky, skyBetween, skyAfter }) {
+  const between = kind === 'turn' ? [] : skyBetween.map((point) => `${point.sky} ${Math.round(point.down)}%`);
+  return [sky, ...between, skyAfter].join(', ');
 }
 
 function foldWaffles(rows) {
