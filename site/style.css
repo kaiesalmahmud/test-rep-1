@@ -117,13 +117,22 @@ body:has(#result:not([hidden])) #example { display: none; }
 #verdict-sign { grid-row: span 2; }
 #verdict, #advice { grid-column: 2; }
 #advice { padding-top: .25rem; }
-#leave-later { grid-column: 1 / -1; margin-top: .75rem; min-height: 3rem; font-size: 1.0625rem; }
+#leave-later { grid-column: 1 / -1; margin-top: .75rem; min-height: 3rem; font-size: 1.0625rem; line-height: 1.3; }
+#leave-later span { display: block; font-size: .9375rem; font-weight: 500; }
+/* The gravest official alert. A tap goes to its place on the road. */
+#alert-first { display: flex; align-items: center; gap: .75rem; width: auto; padding: .625rem 1rem; text-align: left; font-weight: 400; line-height: 1.3; color: #0e1a22; background: #ffc21a; }
+#alert-first[data-level="2"] { color: #fff; background: #b3231a; }
+#alert-first > span { flex: 1; min-width: 0; }
+#alert-first span > * { display: block; }
+#alert-first strong { font-size: 1.125rem; }
+#choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; }
+#choices button { grid-column: auto; min-height: 2.75rem; padding: .25rem .5rem; color: var(--text); background: none; border: 1.5px solid var(--quiet); }
+#choices [aria-expanded="true"] { background: var(--card); border-color: var(--text); }
+#choices:not(:has(:not([hidden]))) { display: none; }
 #show-worst { grid-column: 2; justify-self: start; width: auto; min-height: 2.75rem; padding: 0; font-weight: 600; text-decoration: underline; color: var(--text); background: none; }
 /* Clear of the tools, which stay on top. */
 #road > li { scroll-margin-top: 6rem; }
-#routes summary { font-weight: 700; }
 /* Times to leave, one row for each day. */
-#times-to-leave > summary { font-weight: 700; }
 #arrival { grid-template-columns: minmax(0, 1fr) 5rem; padding: .25rem 0 .5rem; }
 #arrival button { grid-column: auto; }
 #arrive-by { -webkit-appearance: none; appearance: none; min-width: 0; }
@@ -175,7 +184,6 @@ body:has(#result:not([hidden])) #example { display: none; }
 #stop-kinds input:checked { background: var(--service); border-color: var(--service); }
 #stop-kinds input:checked::after { inset: .25rem .25rem .25rem auto; background: #fff; }
 #share-status { overflow-wrap: anywhere; }
-#alerts-status.found { font-weight: 700; color: var(--text); }
 #alerts-status:empty, #share-status:empty, #scenic-status:empty, #scenic-note:empty, #waffle-status:empty, #waffle-note:empty, #advice:empty, #light:empty { display: none; }
 
 /* Out of sight, but laid out, so the map knows its size before it opens. */
@@ -208,9 +216,18 @@ body:has(#map.full) { overflow: hidden; }
 /* A line across the road where the state changes. */
 .road > .state { border-top: 2px dashed currentColor; }
 .rules { margin: .125rem 0 0; padding-left: 1.125rem; font-size: .9375rem; line-height: 1.4; }
-/* The horizon, where day meets night. */
-.road > .turn[data-tone="day"]:has(+ [data-tone="night"]) { border-bottom: 3px solid #ffe9a8; }
-.road > [data-tone="night"] + .turn { border-top: 3px solid #ffe9a8; }
+/* The horizon, where day meets night: a low sun behind the edge of the dark. */
+.road > .turn { position: relative; overflow: hidden; }
+.road > .turn > * { z-index: 1; }
+.road > .turn::before, .road > .turn::after { content: ""; position: absolute; }
+.road > .turn::before { inset: 0; background: radial-gradient(ellipse 85% 85% at 50% var(--edge), #fff3c4 0 12%, #ffd06a 34%, rgb(255 154 76 / .6) 62%, transparent 88%); }
+.road > .turn::after { inset-inline: -12%; height: 2.5rem; background: var(--night-sky); box-shadow: 0 0 .75rem .125rem #fff1b8; }
+.road > .sunset { --edge: 100%; }
+.road > .sunset::after { bottom: -1px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
+.road > .sunset :is(.when, .what) { padding-bottom: 4.75rem; }
+.road > .sunrise { --edge: 0%; }
+.road > .sunrise::after { top: -1px; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+.road > .sunrise :is(.when, .what) { padding-top: 4rem; }
 .when { padding-block: .875rem; font-size: .9375rem; line-height: 1.35; }
 .when span { display: block; white-space: nowrap; }
 .when .day, .when .time { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -240,9 +257,15 @@ body:has(#map.full) { overflow: hidden; }
 .what { min-width: 0; padding-block: .875rem 1.25rem; }
 .what p { margin: 0; }
 .what .label { font-size: 1.1875rem; line-height: 1.25; }
-.weather-line { display: flex; align-items: center; gap: .5rem; }
-.weather-line .label { flex: 1; min-width: 0; }
-.temperature { white-space: nowrap; font-size: 1.1875rem; font-variant-numeric: tabular-nums; }
+/* The icon and the temperature are what to see at a glance. */
+.weather-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .625rem; }
+.weather-line .icon { width: 2.5rem; height: 2.5rem; margin-left: -.1875rem; }
+.weather-line .label { flex: 1 0 100%; }
+/* Small enough for a range such as “100 to 108°F” to stay beside the icon. */
+.temperature { white-space: nowrap; font-size: clamp(1.25rem, calc((100vw - 13.9rem) * .165), 1.75rem); line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.weather .when { padding-top: 1.25rem; }
+.weather .lane { padding-top: 1.125rem; }
+.when .distance { font-size: .875rem; }
 /* What a row stands for, when the same weather goes on. */
 .points summary { font-size: .9375rem; }
 .points ul { margin: 0; padding: 0 0 .25rem 1.125rem; font-size: .9375rem; line-height: 1.4; }
@@ -276,7 +299,10 @@ body:has(#map.full) { overflow: hidden; }
 #notes p { max-width: 45rem; margin-bottom: .5rem; }
 
 @media (max-width: 22rem) { #tools { gap: 0; } #tools > * { font-size: .75rem; } }
-@media (max-width: 22rem) { .road > li { grid-template-columns: 4.25rem 2.25rem minmax(0, 1fr); } }
+@media (max-width: 22rem) {
+  .road > li { grid-template-columns: 4.25rem 2.25rem minmax(0, 1fr); }
+  .weather-line .icon { width: 2rem; height: 2rem; }
+}
 @media (min-width: 40rem) {
   #start { padding-inline: 1rem; }
   .has-trip #start { padding: 0; }

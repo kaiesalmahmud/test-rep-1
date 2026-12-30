@@ -21,6 +21,8 @@ test('the privacy page names every service that the app contacts', async () => {
 test('the main page links to the privacy page and warns about the forecast', async () => {
   const page = await read('index.html');
   assert.match(page, /href="privacy\.html"/);
-  const [, caution] = page.match(/id="caution">([^<]*)/);
+  const [, short] = page.match(/id="caution">([^<]*)/);
+  for (const part of [/can be wrong/, /not use this while driving/]) assert.match(short, part);
+  const [, caution] = page.match(/id="caution-more">([^<]*)/);
   for (const part of [/can be wrong/, /miss weather between the points/, /Check road conditions before you leave/, /not use this while driving/]) assert.match(caution, part);
 });

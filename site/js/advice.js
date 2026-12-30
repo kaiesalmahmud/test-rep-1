@@ -43,30 +43,27 @@ export function nameDetails({ rainChance, wind, gusts }, units) {
 }
 
 // Whether to wait, or to leave earlier if `isEarlier`, for a trip planned by its
-// arrival. `better` is such a departure with less risk, if there is one.
-// `alerts` says if official alerts cover the drive `now`, and the `later` one.
-export function advise(worst, better, hoursCompared, units, alerts = {}, isEarlier = false) {
-  if (better) {
-    const forecast = [compare(worst, better, units), nameDark(better)].filter(Boolean).join(' ');
-    return alerts.later ? `${forecast} Official alerts cover that drive${alerts.now ? ' too' : ''}.` : forecast;
-  }
-  if (worst.level === 0) return alerts.now ? 'Read the official alerts before you leave.' : isEarlier ? 'The forecast gives no reason to leave earlier.' : 'The forecast gives no reason to wait.';
+// arrival, when no other departure is better. `hasAlerts` says if official alerts
+// cover the drive.
+export function advise(worst, hoursCompared, hasAlerts = false, isEarlier = false) {
+  if (worst.level === 0) return hasAlerts ? 'Read the official alerts before you leave.' : isEarlier ? 'The forecast gives no reason to leave earlier.' : 'The forecast gives no reason to wait.';
   if (isEarlier) return hoursCompared === 0 ? 'It is too late to leave earlier.' : `Leaving up to ${hoursCompared} h earlier would not improve the weather.`;
   if (hoursCompared === 0) return 'There is no forecast yet for leaving later.';
   return `Waiting up to ${hoursCompared} h would not improve the weather.`;
+}
+
+// What to expect at a `better` departure. `hasAlerts` says if official alerts cover
+// that drive.
+export function nameBetter(worst, better, units, hasAlerts = false) {
+  const then = worstOf(better.forecasts);
+  const weather = then.level === 0 ? 'no rough weather' : then.level === worst.level ? 'less rough weather' : `${nameRisk(then, units)} at worst`;
+  const text = [weather, nameDark(better), hasAlerts && 'official alerts'].filter(Boolean).join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // Tired drivers and dark roads are a danger of their own.
 function nameDark({ dark = 0, moreDark = 0, forecasts }) {
   if (moreDark < 0.5) return '';
   const whole = hoursDriven(forecasts[0], forecasts.at(-1));
-  return `${dark >= whole * 0.95 ? 'All' : dark >= whole / 2 ? 'Most' : 'More'} of that drive is in the dark.`;
-}
-
-function compare(worst, better, units) {
-  const then = worstOf(better.forecasts);
-  const start = `Leaving ${better.hours} h ${better.isEarlier ? 'earlier' : 'later'} looks better, with`;
-  if (then.level === 0) return `${start} no rough weather.`;
-  if (then.level === worst.level) return `${start} less rough weather on the way.`;
-  return `${start} ${nameRisk(then, units)} at worst.`;
+  return `${dark >= whole * 0.95 ? 'all' : dark >= whole / 2 ? 'mostly' : 'more'} in the dark`;
 }

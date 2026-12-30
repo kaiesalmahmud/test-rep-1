@@ -15,7 +15,8 @@ const NIGHT = [[-12, '#10142f'], [-6, '#232757'], [0, '#45407a']];
 
 // The rows from start to finish. Each has the time and distance of the moment,
 // `isDay`, the colors of the `sky` at its top and bottom, those `skyBetween` at the
-// forecasts before the next row (`down` is how far down the row, in percent), and the road's `surface`. A row of weather holds all
+// forecasts before the next row (`down` is how far down the row, in percent), the
+// `night` beyond a sunrise or sunset, and the road's `surface`. A row of weather holds all
 // the `points` with the same forecast, and stands where the first one is.
 export function roadRows({ forecasts, light, alerts, waffles, scenic = [], stops = [], lines = [], zones = [] }) {
   const [first, last] = [forecasts[0], forecasts.at(-1)];
@@ -57,6 +58,13 @@ export function roadRows({ forecasts, light, alerts, waffles, scenic = [], stops
     // The next row is not in the same light across a horizon, so the sky stays as it was.
     if (next?.isDay === row.isDay) row.skyAfter = next.sky;
     else row.skyAfter = (row.kind !== 'turn' && row.skyBetween.at(-1)?.sky) || row.sky;
+    // The night on the other side of the horizon.
+    if (row.kind === 'turn') {
+      const beyond = row.name === 'Sunrise' ? rows[i - 1] : next;
+      // In a short northern night, that can be the other horizon, which is by day.
+      if (beyond.kind === 'turn') row.night = skyAt(sunAt(row, first.arrival + row.time).height, 0, false);
+      else row.night = row.name === 'Sunrise' ? beyond.skyAfter : beyond.sky;
+    }
   });
   return rows;
 }

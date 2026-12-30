@@ -22,8 +22,9 @@ Along it, in the order you meet them:
   you would reach one shortly before a clear sunrise or sunset
 
 Above the road it says what the worst danger is, and offers a better time to
-leave in the next 24 hours if there is one, by day where it can. A table compares
-leaving every three hours over the next week. On a phone, a small picture shows the
+leave in the next 24 hours if there is one, by day where it can. The gravest official
+alert stands there too, and a tap goes to its place on the road. **Other times** opens a
+table that compares leaving every three hours over the next week. On a phone, a small picture shows the
 whole drive at once. Tap it to go to that place on the road.
 
 ## What you can do
