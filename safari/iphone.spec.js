@@ -676,6 +676,12 @@ test('opens a sample trip with one tap, and keeps the way back to an own trip', 
   await expect(page.locator('#go-back')).toContainText('Great Bend');
 });
 
+// The name alone is not enough: it is still there, unseen, while a trip opens.
+async function expectOwnTrip(page) {
+  await expect(page.locator('#places')).toBeVisible();
+  await expect(page.locator('#places')).toContainText('Great Bend');
+}
+
 test('keeps the trip that was opened after a sample when the page loads again', async ({ page, context }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'New trip' }).tap();
@@ -686,9 +692,9 @@ test('keeps the trip that was opened after a sample when the page loads again', 
   await expect(page.locator('#status')).toHaveClass('error');
   await context.unroute(isForecast, fail);
   await page.getByRole('button', { name: 'Back to this trip' }).tap();
-  await expect(page.locator('#places')).toContainText('Great Bend');
+  await expectOwnTrip(page);
   await page.reload();
-  await expect(page.locator('#places')).toContainText('Great Bend');
+  await expectOwnTrip(page);
   // The same goes for a saved one.
   await page.getByRole('button', { name: 'Save' }).tap();
   await page.getByRole('button', { name: 'New trip' }).tap();
@@ -696,10 +702,30 @@ test('keeps the trip that was opened after a sample when the page loads again', 
   await expect(page.locator('#places')).toHaveText('Miami to Key West');
   await page.getByRole('button', { name: 'Change' }).tap();
   await page.locator('#saved-list .open').tap();
-  await expect(page.locator('#places')).toContainText('Great Bend');
+  await expectOwnTrip(page);
   await page.reload();
-  await expect(page.locator('#places')).toContainText('Great Bend');
+  await expectOwnTrip(page);
 });
+
+for (const [way, button] of [['one that was left', '#go-back'], ['a saved one', '#saved-list .open']]) {
+  test(`keeps a trip when the page loads again before it has opened: ${way}`, async ({ page, context }) => {
+    await showTrip(page);
+    if (way === 'a saved one') await page.getByRole('button', { name: 'Save' }).tap();
+    await page.getByRole('button', { name: 'New trip' }).tap();
+    // An answer that does not come before the page is gone.
+    const isForecast = (url) => url.hostname === 'api.open-meteo.com';
+    const wait = () => {};
+    await context.route(isForecast, wait);
+    const asked = page.waitForRequest((request) => isForecast(new URL(request.url())));
+    await page.locator(button).tap();
+    await asked;
+    await expect(page.locator('#places')).toBeHidden();
+    await page.reload();
+    await context.unroute(isForecast, wait);
+    await page.reload();
+    await expectOwnTrip(page);
+  });
+}
 
 test('tries a sample again after it did not load', async ({ page, context }) => {
   const isForecast = (url) => url.hostname === 'api.open-meteo.com';
@@ -777,6 +803,7 @@ test('says when the forecast was fetched, also after changes to the trip', async
   await page.clock.setFixedTime(NOW.getTime() + 3 * 3600000);
   await context.route('https://api.open-meteo.com/**', (route) => route.abort());
   await showWaffles(page);
+  await page.locator('#road > .waffle').getByRole('checkbox').check();
   await page.locator('#units').selectOption('metric', { force: true });
   await page.locator('#slide').press('ArrowRight');
   await page.getByRole('button', { name: 'Save' }).tap();
