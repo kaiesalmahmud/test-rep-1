@@ -54,17 +54,28 @@ export function nameDetails({ rainChance, wind, gusts }, units) {
 // cover the drive. Nothing is said where there is no reason to change the time.
 export function advise(worst, hoursCompared, hasAlerts = false, isEarlier = false) {
   if (worst.level === 0) return hasAlerts ? 'Read the official alerts before you leave.' : '';
-  if (isEarlier) return hoursCompared === 0 ? 'It is too late to leave earlier.' : `Leaving up to ${hoursCompared} h earlier would not improve the weather.`;
+  if (isEarlier) return hoursCompared === 0 ? 'It is too late to leave earlier.' : `Leaving up to ${hoursCompared} h earlier would not help.`;
   if (hoursCompared === 0) return 'There is no forecast yet for leaving later.';
-  return `Waiting up to ${hoursCompared} h would not improve the weather.`;
+  return `Waiting up to ${hoursCompared} h would not help.`;
 }
 
-// What to expect at a `better` departure. `hasAlerts` says if official alerts cover
-// that drive.
-export function nameBetter(worst, better, units, hasAlerts = false) {
+// What to expect at a `better` departure than one with this `worst` point. `alerts` are
+// the official ones on that drive, `alertsNow` those on this one, and `isUnknown` says
+// if some could not be checked.
+export function nameBetter(worst, better, units, { alerts = [], alertsNow = [], isUnknown = false } = {}) {
   const then = worstOf(better.forecasts);
-  const weather = then.level === 0 ? 'no rough weather' : then.level === worst.level ? 'less rough weather' : `${nameRisk(then, units)} at worst`;
-  const text = [weather, nameDark(better), hasAlerts && 'official alerts'].filter(Boolean).join(', ');
+  const missed = alertsNow.find(({ event }) => alerts.every((other) => other.event !== event));
+  const isMilder = ({ event, level }) => alertsNow.some((other) => other.event === event && other.level > level);
+  // The same weather as now is no reason to change, but an alert that it misses is.
+  const weather = then.level === 0 ? 'no rough weather' : then.level === worst.level && !missed && !alerts.some(isMilder) ? 'less rough weather' : `${nameRisk(then, units)} at worst`;
+  const text = [
+    weather,
+    missed && `misses the ${missed.event}`,
+    nameDark(better),
+    alerts.length > 0 && `but with ${alerts.map((alert) => `${isMilder(alert) ? 'a milder ' : ''}${alert.event}`).join(' and ')}`,
+    gravestOf(better.forecasts, alerts).level === 2 && 'still hazardous',
+    isUnknown && 'official alerts not known',
+  ].filter(Boolean).join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

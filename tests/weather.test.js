@@ -71,7 +71,8 @@ const forecast = async (codes) => {
     requests++;
     return { ok: true, status: 200, json: async () => [place(codes), place(codes)] };
   };
-  const result = await getForecasts(trip, 0, fetchFn);
+  const { places } = await getForecasts(trip, 0, fetchFn);
+  const result = compareTimes(trip, places, 0);
   assert.equal(requests, 1);
   return result;
 };
@@ -110,6 +111,73 @@ test('looks at earlier departures, but not before now', async () => {
   assert.deepEqual([better.hours, better.isEarlier, better.departure, hoursCompared], [4, true, hour, 5]);
   assert.deepEqual([look(2 * hour).better.hours, look(2 * hour).hoursCompared], [3, 3]);
   assert.deepEqual(look(5 * hour), { better: null, hoursCompared: 0 });
+});
+
+// Leaves at 0 and arrives an hour later. The alert is at the arrival, between two hours.
+const compareWith = (codes, { level = 2, from, to, at = hour }, options) => compareTimes(trip, [place(codes), place(codes)], 0, {
+  ...options,
+  alertsFor: ([{ arrival: departure }]) => (departure + at >= from * hour && departure + at <= to * hour ? [{ event: 'Made up', level, stretches: [{ from: { time: at }, to: { time: at } }] }] : []),
+});
+const rainThenClear = [61, 61, ...Array(28).fill(0)];
+
+test('never suggests a dry drive into a graver official alert', () => {
+  assert.equal(compareWith(rainThenClear, { from: 90, to: 99 }).better.hours, 2, 'without the alert');
+  assert.equal(compareWith(rainThenClear, { from: 2, to: 5 }).better.hours, 5, 'waits until the alert is over');
+  assert.equal(compareWith(rainThenClear, { from: 2, to: 99 }).better, null, 'no drive is better');
+  // A storm between two points counts too.
+  assert.equal(compareWith(rainThenClear, { from: 1, to: 99, at: hour / 2 }).better, null);
+});
+
+test('counts a storm between two points also when a point is as rough', () => {
+  const codes = [75, 75, 75, 0, 0, 0];
+  const storm = (from) => [{ event: 'Made up', level: 2, stretches: [{ from: { time: from }, to: { time: from } }] }];
+  const three = [...trip, { lat: 3, lon: 3, time: 2 * hour }];
+  const look = (alertsFor) => compareTimes(three, three.map((_, i) => place(i ? Array(30).fill(0) : codes)), 0, { alertsFor }).better;
+  // It snows at the start either way until the fourth hour, so only the storm differs.
+  assert.equal(look(() => []).hours, 3);
+  assert.equal(look(([{ arrival }]) => (arrival === 3 * hour ? storm(1.5 * hour) : [])).hours, 4);
+  const snow = Array(30).fill(75);
+  const { better } = compareTimes(three, three.map((_, i) => place(i ? Array(30).fill(0) : snow)), 0, { alertsFor: ([{ arrival }]) => (arrival < 2 * hour ? storm(1.5 * hour) : []) });
+  assert.equal(better.hours, 2);
+  // One warning can meet the road twice. Its part at the first point must not hide the other.
+  const twice = ([{ arrival }]) => [{ event: 'Made up', level: 2, stretches: [0, ...(arrival < 2 * hour ? [1.5 * hour] : [])].map((time) => ({ from: { time }, to: { time } })) }];
+  assert.equal(compareTimes(three, three.map((_, i) => place(i ? Array(30).fill(0) : snow)), 0, { alertsFor: twice }).better.hours, 2);
+});
+
+test('suggests a drive that misses the official alert on this one', () => {
+  const clear = Array(30).fill(0);
+  assert.equal(compareWith(clear, { from: 0, to: 3 }).better.hours, 3);
+  assert.equal(compareWith(clear, { level: 1, from: 0, to: 3 }).better.hours, 3);
+  // Some rain is better than a warning.
+  assert.equal(compareWith(Array(30).fill(61), { from: 0, to: 3 }).better.hours, 3);
+});
+
+test('keeps to the level of this drive or below for every mix of weather and alerts', () => {
+  const worst = (forecasts, alerts) => Math.max(...forecasts.map(({ level }) => level), ...alerts.map(({ level }) => level));
+  let suggested = 0;
+  for (let mix = 0; mix < 300; mix++) {
+    const pick = (i, of) => of[(mix * 7 + i * i * 3 + ((mix * i) % 5)) % of.length];
+    const codes = Array.from({ length: 30 }, (_, i) => pick(i, [0, 61, 0, 75, 3]));
+    const alertsFor = ([{ arrival }]) => {
+      const level = pick(arrival / hour + 1, [0, 2, 1, 0]);
+      return level ? [{ event: 'Made up', level, stretches: [{ from: { time: 0 }, to: { time: hour } }] }] : [];
+    };
+    const places = [place(codes), place(codes)];
+    const now = forecastsAt(trip, places, 0);
+    const { better } = compareTimes(trip, places, 0, { alertsFor });
+    if (!better) continue;
+    suggested++;
+    assert.ok(worst(better.forecasts, alertsFor(better.forecasts)) <= worst(now, alertsFor(now)), `mix ${mix}`);
+  }
+  assert.ok(suggested > 50, `${suggested} suggestions`);
+});
+
+test('looks at alerts for an earlier departure too', () => {
+  const codes = [0, 0, 0, 0, 0, 61, 61];
+  const look = (alertsFor) => compareTimes(trip, [place(codes), place(codes)], 5 * hour, { isEarlier: true, notBefore: 0, alertsFor }).better.departure;
+  assert.equal(look(() => []), 3 * hour);
+  const alert = [{ event: 'Made up', level: 2, stretches: [{ from: { time: 0 }, to: { time: hour } }] }];
+  assert.equal(look(([{ arrival }]) => (arrival >= 2 * hour && arrival < 5 * hour ? alert : [])), hour);
 });
 
 test('gives the forecast of another departure without asking again', async () => {

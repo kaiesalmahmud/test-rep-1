@@ -311,6 +311,80 @@ test('says what to expect at a better time to leave', async ({ page, context }) 
   await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
 });
 
+// Rain halfway until 11 AM, and a warning at the finish from 1:30 to 5 PM.
+async function standInStorm(context, features) {
+  const dryFrom = Date.parse('2027-01-11T17:00:00Z') / 1000;
+  await context.route((url) => url.hostname === 'api.open-meteo.com', (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const { hourly } of places) hourly.weather_code = hourly.weather_code.map((code, i) => (hourly.time[i] >= dryFrom ? 1 : code));
+    return route.fulfill({ json: places });
+  });
+  await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.fulfill({ json: { features: new URL(route.request().url()).searchParams.get('point') === '38.5000,-95.4000' ? features : [] } }));
+}
+const STORM = { properties: { id: '1', event: 'Winter Storm Warning', messageType: 'Alert', severity: 'Severe', senderName: 'NWS Example', onset: '2027-01-11T19:30:00Z', ends: '2027-01-11T23:00:00Z', description: 'Made up.' } };
+
+test('does not suggest a dry drive that ends in an official warning', async ({ page, context }) => {
+  await standInStorm(context, [STORM]);
+  await showTrip(page);
+  // Leaving at 10 AM would miss the rain and arrive half an hour before the warning.
+  await page.getByRole('button', { name: /^Leave Mon\s4:00\sPM instead No rough weather, more in the dark$/ }).tap();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 4:00 PM');
+  await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
+});
+
+test('looks for a better time again after another time was chosen', async ({ page, context }) => {
+  await standInStorm(context, [STORM]);
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: /^Leave Mon\s12:00\sPM: Hazardous$/ }).tap();
+  await expect(page.locator('#verdict')).toHaveText('Official alert on this drive');
+  await expect(page.locator('#leave-later')).toHaveText(/^Leave Mon\s4:00\sPM instead No rough weather, misses the Winter Storm Warning, more in the dark$/);
+  // The same goes for a trip planned by its arrival, which can only leave earlier.
+  await page.locator('#arrive-by').fill('2027-01-11T14:00');
+  await page.getByRole('button', { name: 'Set', exact: true }).tap();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 11:00 AM');
+  await expect(page.locator('#leave-later')).toHaveText(/^Leave Mon\s9:00\sAM instead Rain at worst, misses the Winter Storm Warning$/);
+});
+
+// 35 minutes there move the arrival into the warning, and at 3 PM out of it again.
+const AFTER_STOP = /^Leave Mon\s3:00\sPM instead No rough weather, misses the Winter Storm Warning, more in the dark$/;
+
+test('counts the time at a stop that is added when it looks for a better time', async ({ page, context }) => {
+  await standInStorm(context, [STORM]);
+  await showTrip(page);
+  await showWaffles(page);
+  await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
+  await expect(page.locator('#arrive')).toContainText('12:35 PM');
+  await expect(page.locator('#leave-later')).toHaveText(AFTER_STOP);
+});
+
+test('counts the time at a stop of the link in the first suggestion', async ({ page, context }) => {
+  await standInStorm(context, [STORM]);
+  await context.route((url) => url.href.startsWith('https://valhalla1.openstreetmap.de/route'), (route) => route.fulfill({ json: drive(true) }));
+  const link = FULL_LINK.replace('/38.5,-95.4', '/38.5,-97.2/38.5,-95.4');
+  await page.goto(`./#${new URLSearchParams({ link, leave: NOW / 1000, stays: 35, units: 'imperial' })}`);
+  await expect(page.locator('#arrive')).toContainText('12:35 PM');
+  await expect(page.locator('#leave-later')).toHaveText(AFTER_STOP);
+});
+
+test('does not call alerts unknown where there are none to know', async ({ page, context }) => {
+  await standInStorm(context, []);
+  // Outside the United States, and the one question about storms gets no answer.
+  await context.route((url) => url.hostname === 'api.weather.gov', (route) => (new URL(route.request().url()).searchParams.has('point')
+    ? route.fulfill({ status: 400, json: { detail: 'point is out of bounds' } })
+    : route.abort()));
+  await showTrip(page);
+  await expect(page.locator('#alerts-status')).toHaveText('Official alerts cover the United States only.');
+  await expect(page.locator('#leave-later')).toHaveText(/instead No rough weather$/);
+});
+
+test('says when the official alerts of a better time are not known', async ({ page, context }) => {
+  await standInStorm(context, []);
+  await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.abort());
+  await showTrip(page);
+  await expect(page.locator('#leave-later')).toContainText('No rough weather, official alerts not known');
+});
+
 test('keeps a long range of temperatures beside the icon', async ({ page }) => {
   await showTrip(page);
   const line = page.locator('#road > .weather .weather-line').nth(1);

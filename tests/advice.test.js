@@ -48,13 +48,28 @@ test('says what to expect at a better time to leave', () => {
 
 test('never sounds carefree while an official alert covers the drive', () => {
   assert.equal(advise(point(0), 12, true), 'Read the official alerts before you leave.');
-  assert.equal(nameBetter(point(1), later(point(0)), units, true), 'No rough weather, official alerts');
-  assert.equal(nameBetter(point(1), later(point(0)), units, false), 'No rough weather');
+  const [advisory, watch, warning] = [{ event: 'Wind Advisory', level: 1 }, { event: 'Flood Watch', level: 1 }, { event: 'Ice Storm Warning', level: 2 }];
+  const say = (more, then = point(0)) => nameBetter(point(1, 'Rain'), later(then), units, more);
+  assert.equal(say({ alerts: [advisory] }), 'No rough weather, but with Wind Advisory');
+  assert.equal(say({ alerts: [advisory, watch] }), 'No rough weather, but with Wind Advisory and Flood Watch');
+  assert.equal(say({ alerts: [warning], alertsNow: [warning] }), 'No rough weather, but with Ice Storm Warning, still hazardous');
+  assert.equal(say({ isUnknown: true }), 'No rough weather, official alerts not known');
+  assert.equal(say({}), 'No rough weather');
+  assert.equal(nameBetter(point(2, 'Snow'), later(point(2, 'Snow')), units), 'Less rough weather, still hazardous');
+});
+
+test('names the alert that a better time to leave misses', () => {
+  const alertsNow = [{ event: 'Ice Storm Warning', level: 2 }];
+  assert.equal(nameBetter(point(0), later(point(0)), units, { alertsNow }), 'No rough weather, misses the Ice Storm Warning');
+  // The weather is no less rough here, so that must not be the reason.
+  assert.equal(nameBetter(point(1, 'Rain'), later(point(1, 'Rain')), units, { alertsNow }), 'Rain at worst, misses the Ice Storm Warning');
+  // One of the same name can be less severe.
+  assert.equal(nameBetter(point(1, 'Rain'), later(point(1, 'Rain')), units, { alertsNow, alerts: [{ event: 'Ice Storm Warning', level: 1 }] }), 'Rain at worst, but with a milder Ice Storm Warning');
 });
 
 test('says when waiting does not help', () => {
   assert.equal(advise(point(0), 12), '');
-  assert.equal(advise(point(1), 5), 'Waiting up to 5 h would not improve the weather.');
+  assert.equal(advise(point(1), 5), 'Waiting up to 5 h would not help.');
   assert.equal(advise(point(1), 0), 'There is no forecast yet for leaving later.');
 });
 
@@ -72,7 +87,7 @@ test('tells the rain and the wind only where they matter', () => {
 test('looks at leaving earlier for a trip planned by its arrival', () => {
   const say = (worst, hours) => advise(worst, hours, false, true);
   assert.equal(say(point(0), 12), '');
-  assert.equal(say(point(1), 5), 'Leaving up to 5 h earlier would not improve the weather.');
+  assert.equal(say(point(1), 5), 'Leaving up to 5 h earlier would not help.');
   assert.equal(say(point(1), 0), 'It is too late to leave earlier.');
 });
 
