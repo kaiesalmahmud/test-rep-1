@@ -92,7 +92,7 @@ export function describeAlerts(alerts, { missing, outside, isAbroad, isOffline }
   const notes = [];
   if (isAbroad) notes.push('Official alerts cover the United States only.');
   else if (missing || (isOffline && !alerts.length)) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
-  else if (!alerts.length) notes.push('No official alerts are out for the times you pass. New ones can come at any time.');
+  else if (!alerts.length) notes.push('No official alerts for now.');
   if (outside && !isAbroad) notes.push('Alerts cover only the part in the United States.');
   return notes.join(' ');
 }

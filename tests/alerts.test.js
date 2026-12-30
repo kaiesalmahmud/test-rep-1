@@ -161,7 +161,7 @@ test('joins forecast points across a stop, but not two storms on either side of 
 
 test('says what is not known about alerts', () => {
   const say = (alerts, more) => describeAlerts(alerts, { missing: 0, outside: 0, ...more });
-  assert.match(say([], {}), /^No official alerts are out/);
+  assert.match(say([], {}), /^No official alerts for now/);
   assert.match(say([], { isOffline: true }), /^Official alerts could not be checked/);
   assert.match(say([{ event: 'Flood Watch' }], { missing: 1 }), /^Some alerts could not be checked/);
   assert.equal(say([{ event: 'Flood Watch' }], {}), '', 'the alert itself is on a button');

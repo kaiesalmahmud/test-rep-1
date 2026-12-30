@@ -16,10 +16,22 @@ const test = base.extend({
   },
 });
 
+// The first page keeps the field folded where it can paste.
+async function typeLink(page, link) {
+  const unfold = page.getByRole('button', { name: 'Type a link' });
+  if (await unfold.isVisible()) await unfold.tap();
+  await page.getByLabel('Google Maps directions link').fill(link);
+}
+
+async function expectRain(page) {
+  await expect(page.locator('#verdict')).toHaveText(/^Rain/);
+  await expect(page.locator('#worst-at')).toHaveText(/^Take care, Mon\s\d+:\d\d\s[AP]M, \d+ mi in$/);
+}
+
 async function showTrip(page) {
-  await page.getByLabel('Google Maps directions link').fill(FULL_LINK);
+  await typeLink(page, FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
-  await expect(page.locator('#verdict')).toContainText('Take care: rain');
+  await expectRain(page);
 }
 
 async function showWaffles(page) {
@@ -40,8 +52,8 @@ test('shows the weather for a short link that was copied as a link', async ({ pa
   }, SHORT_LINK);
   await page.reload();
   await page.getByRole('button', { name: 'Paste link and show weather' }).tap();
-  await expect(page.locator('#verdict')).toContainText('Take care: rain');
-  await expect(page.locator('#totals')).toContainText('200 mi, about 3 h of driving');
+  await expectRain(page);
+  await expect(page.locator('#totals')).toHaveText('3 h of driving, 200 mi');
   await expect(page.locator('#road > .weather')).toHaveCount(4);
 });
 
@@ -61,13 +73,151 @@ test('tells the same weather once, and unfolds to each forecast', async ({ page 
   const rain = page.locator('#road > .weather').nth(1);
   await expect(rain).toContainText('Take care, near');
   await expect(rain.locator('.temperature')).toHaveText('46 to 50°F');
-  await expect(rain.locator('.detail')).toContainText('At worst 60% chance');
+  await expect(rain.locator('.detail')).toBeHidden();
   await expect(rain.locator('li').first()).toBeHidden();
-  await expect(rain.locator('summary')).toHaveText(/^Until\s\d+\smi,\s\d+:\d\d\s[AP]M$/);
+  await expect(rain.locator('summary')).toHaveText(/^Until\s\d+:\d\d\s[AP]M$/);
   await rain.locator('summary').tap();
+  await expect(rain.locator('.detail')).toContainText('At worst 60% chance');
+  await expect(rain.locator('.detail')).toBeVisible();
   await expect(rain.locator('li')).toHaveCount(3);
   await expect(rain.locator('li').first()).toContainText('46°F');
   await expectNoSidewaysScroll(page);
+});
+
+test('starts with one button, and unfolds the fields that are asked for', async ({ page }) => {
+  // Some test browsers have no clipboard to paste from.
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => '' } }); });
+  await page.reload();
+  const [link, leaving] = [page.getByLabel('Google Maps directions link'), page.getByLabel('Leaving', { exact: true })];
+  await expect(link).toBeHidden();
+  await expect(leaving).toBeHidden();
+  await page.getByRole('button', { name: 'Type a link' }).tap();
+  await expect(link).toBeFocused();
+  await page.getByRole('button', { name: 'Leaving now' }).tap();
+  await expect(leaving).toBeFocused();
+  await expectNoSidewaysScroll(page);
+  // Pasting by hand needs the field.
+  await page.reload();
+  await page.getByRole('button', { name: 'Paste link and show weather' }).tap();
+  await expect(link).toBeFocused();
+  await expect(page.locator('#paste-status')).toContainText('Nothing was pasted');
+});
+
+test('leads the road of the first page into the example drive', async ({ page }) => {
+  for (const [width, picture] of [[320, '.narrow'], [390, '.narrow'], [700, '.narrow'], [1280, '.broad']]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [scene, lane] = [await page.locator(`#scene ${picture} path`).first().boundingBox(), await page.locator('#example-road .lane').first().boundingBox()];
+    // The road leaves the picture at its bottom left, where the lane begins.
+    expect(Math.abs(scene.y + scene.height - lane.y), `gap at ${width}`).toBeLessThan(1.5);
+    const end = await page.locator(`#scene ${picture} path`).first().evaluate((path) => {
+      const { bottom } = path.getBoundingClientRect();
+      const { x, width: size } = path.getBBox();
+      const { left } = path.ownerSVGElement.getBoundingClientRect();
+      const inside = Array.from({ length: Math.ceil(size) }, (_, i) => x + i).filter((at) => path.isPointInFill(new DOMPoint(at, path.getBBox().height - 1)));
+      return { bottom, middle: left + (inside[0] + inside.at(-1)) / 2 };
+    });
+    expect(Math.abs(end.middle - (lane.x + lane.width / 2)), `beside the lane at ${width}`).toBeLessThan(2);
+  }
+  await expect(page.locator('#scene .broad .pin-near text')).toHaveText(['34°F', '40 mi']);
+});
+
+test('has the sky of the drive behind the page, whatever the theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await showTrip(page);
+  const colors = () => page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.getElementById('verdict')).color]);
+  await expect(page.locator('body')).toHaveAttribute('data-start', 'day');
+  expect((await colors())[1]).toBe('rgb(14, 26, 34)');
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await expect(page.locator('#scene .hills')).toBeHidden();
+  await page.getByLabel('Leaving', { exact: true }).fill('2027-01-12T01:00');
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('body')).toHaveAttribute('data-start', 'night');
+  await expect(page.locator('#trip')).toBeHidden();
+  expect(await colors()).toEqual(['rgb(16, 20, 47)', 'rgb(255, 255, 255)']);
+});
+
+test('shows a danger without a tap, and folds the rest', async ({ page, context }) => {
+  await context.route((url) => url.hostname === 'api.open-meteo.com', (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams, 0);
+    // A gale along the road, from behind, at the end only.
+    for (const { hourly } of places.slice(-1)) hourly.wind_gusts_10m = hourly.wind_gusts_10m.map(() => 95);
+    return route.fulfill({ json: places });
+  });
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  const last = page.locator('#road > .weather').last();
+  await expect(last.locator('.hazards')).toHaveText('Gusts to 59 mph');
+  await expect(last.locator('.hazards')).toBeVisible();
+  await expect(last.locator('.detail')).toBeHidden();
+  await last.locator('summary', { hasText: 'Rain and wind' }).tap();
+  await expect(last.locator('.detail')).toBeVisible();
+  // The two kinds of signs differ in more than color.
+  const mark = (level) => page.evaluate((value) => {
+    const sign = Object.assign(document.createElement('span'), { className: 'mark level' });
+    sign.dataset.level = value;
+    document.body.append(sign);
+    const { content } = getComputedStyle(sign, '::before');
+    sign.remove();
+    return content;
+  }, level);
+  expect([await mark(1), await mark(2)]).toEqual(['"!"', '"!!"']);
+});
+
+test('folds the rules of a state, and keeps two times into one state apart', async ({ page, context }) => {
+  // Made-up outlines: the drive goes into Colorado twice.
+  const strip = (west, east) => [[west, 38], [east, 38], [east, 39], [west, 39], [west, 38]];
+  await context.route('**/data/states.json', (route) => route.fulfill({ json: {
+    Kansas: [strip(-100, -98.5), strip(-97.5, -96.5)],
+    Colorado: [strip(-98.5, -97.5), strip(-96.5, -95)],
+  } }));
+  await showTrip(page);
+  const lines = page.locator('#road > li', { hasText: 'Into Colorado' });
+  await expect(lines).toHaveCount(2);
+  await expect(lines.first().locator('.rules')).toBeHidden();
+  await expect(lines.last().locator('.rules')).toBeHidden();
+  await lines.first().locator('summary').tap();
+  await expect(lines.first().locator('.rules')).toBeVisible();
+  // The road is drawn again with a stop on it.
+  await showWaffles(page);
+  await expect(page.locator('#road')).toContainText('Waffle House');
+  await expect(lines.first().locator('.rules')).toBeVisible();
+  await expect(lines.last().locator('.rules')).toBeHidden();
+});
+
+test('goes on to the folded link when the last saved trip is removed', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.evaluate(() => { sessionStorage.clear(); });
+  await page.goto('about:blank');
+  await page.goto('./');
+  await page.locator('#saved-list .remove').tap();
+  await expect(page.getByRole('button', { name: 'Type a link' })).toBeFocused();
+});
+
+test('goes on to the link in sight when the last saved trip is removed during a change', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.locator('#saved-list .remove').tap();
+  await expect(page.getByLabel('Google Maps directions link')).toBeFocused();
+});
+
+test('keeps the time in sight after a link that does not work', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByLabel('Leaving', { exact: true }).fill('2027-01-12T08:00');
+  await typeLink(page, 'https://example.com/');
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#status')).toHaveClass('error');
+  await expect(page.locator('#scene .hills')).toBeVisible();
+  await expect(page.getByLabel('Leaving', { exact: true })).toHaveValue('2027-01-12T08:00');
+  await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
+  // A shared link sets the time too.
+  await page.goto('about:blank');
+  await page.goto(`./#${new URLSearchParams({ link: 'https://example.com/', leave: Date.parse('2027-01-12T16:00:00Z') / 1000 })}`);
+  await expect(page.locator('#status')).toHaveClass('error');
+  await expect(page.getByRole('button', { name: 'Leaving now' })).toBeHidden();
 });
 
 test('groups the kinds of stops, and shows that one is on when folded', async ({ page }) => {
@@ -132,7 +282,7 @@ test('has the other times and routes side by side, and unfolds one of them', asy
   await expect(times).toHaveAttribute('aria-expanded', 'false');
   // Another trip starts folded.
   await page.getByRole('button', { name: 'Change' }).tap();
-  await page.getByLabel('Google Maps directions link').fill(`${FULL_LINK}?entry=ttu`);
+  await typeLink(page, `${FULL_LINK}?entry=ttu`);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await expect(routes).toBeVisible();
   await expect(page.locator('#routes')).toBeHidden();
@@ -149,7 +299,7 @@ test('says what to expect at a better time to leave', async ({ page, context }) 
   const later = page.getByRole('button', { name: /^Leave Mon\s11:00\sPM instead No rough weather, all in the dark$/ });
   await later.tap();
   await expect(page.locator('#leave')).toContainText('Leave Mon 11:00 PM');
-  await expect(page.locator('#verdict')).toContainText('no rough weather');
+  await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
 });
 
 test('keeps a long range of temperatures beside the icon', async ({ page }) => {
@@ -166,8 +316,10 @@ test('keeps a long range of temperatures beside the icon', async ({ page }) => {
 });
 
 test('sets a time to leave and a time to arrive', async ({ page }) => {
+  await page.getByRole('button', { name: 'Leaving now' }).tap();
   await page.getByLabel('Leaving').fill('2027-01-12T08:00');
-  await showTrip(page);
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
   await page.getByRole('button', { name: 'Other times' }).tap();
   await page.getByLabel('Arrive by, in local time there').fill('2027-01-12T18:00');
@@ -203,7 +355,7 @@ test('shares a link that opens the same trip', async ({ page }) => {
   expect(shared.isAfterTap).toBe(true);
   await page.goto('about:blank');
   await page.goto(shared.url);
-  await expect(page.locator('#verdict')).toContainText('Take care: rain');
+  await expectRain(page);
   await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
 });
 
@@ -212,7 +364,8 @@ test('keeps the trip when the page loads again, also without a signal', async ({
   // The rain has turned to snow by the time the page loads again.
   await context.route((url) => url.hostname === 'api.open-meteo.com', (route) => route.fulfill({ json: forecast(new URL(route.request().url()).searchParams, 73) }));
   await page.reload();
-  await expect(page.locator('#verdict')).toContainText('Hazardous: snow');
+  await expect(page.locator('#verdict')).toHaveText(/^Snow/);
+  await expect(page.locator('#worst-at')).toContainText('Hazardous');
   await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
   await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
   await page.reload();
@@ -245,8 +398,10 @@ test('opens a shared trip instead of the one that was on show', async ({ page })
 test('makes an official alert stand out, also on the map', async ({ page, context }) => {
   const properties = { id: '1', event: 'Winter Storm Warning', messageType: 'Alert', severity: 'Severe', senderName: 'NWS Example', onset: '2027-01-11T12:00:00Z', ends: '2027-01-12T12:00:00Z', description: 'Made up.' };
   await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.fulfill({ json: { features: new URL(route.request().url()).searchParams.has('point') ? [{ properties }] : [] } }));
-  await page.getByLabel('Google Maps directions link').fill(FULL_LINK);
+  await typeLink(page, FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#verdict')).toHaveText('Official alert on this drive');
+  await expect(page.locator('#worst-at')).toHaveText('Hazardous');
   const alert = page.getByRole('button', { name: /^Winter Storm Warning/ });
   await expect(alert).toContainText(/^Winter Storm Warning 3 stretches from 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM\s*$/);
   await expect(alert).toHaveCSS('background-color', 'rgb(179, 35, 26)');
