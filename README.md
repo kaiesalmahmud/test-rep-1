@@ -33,6 +33,7 @@ whole drive at once. Tap it to go to that place on the road.
   can use your current position, and so can a link to one place.
 - Pick another route if Google Maps shows a different one. Links that avoid tolls
   or highways are followed where possible.
+- Tap **Stops** to choose which kinds of places the road shows.
 - Tick Waffle Houses and scenic stops to stop at, and open the trip with them in
   Google Maps. Tap a Waffle House on the map to copy its address.
 - Say when you need to arrive, and get the time to leave.

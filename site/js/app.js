@@ -124,6 +124,7 @@ function showLink() {
   $('paste').hidden = !canPaste || pastes;
 }
 showLink();
+$('open-stops').addEventListener('click', () => showStopKinds($('stop-kinds').hidden));
 $('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
 $('show-scenic').addEventListener('change', () => trip && addScenic(trip));
 
@@ -811,6 +812,12 @@ function changeStop(place, change) {
   noteShare('There is no forecast that far ahead, so this stop stays as it was.');
 }
 
+// Unfolds the kinds of stops to choose from, or folds them.
+function showStopKinds(isOpen) {
+  $('stop-kinds').hidden = !isOpen;
+  $('open-stops').setAttribute('aria-expanded', isOpen);
+}
+
 // Draws the road again, with or without the Waffle Houses and scenic stops.
 function showPlaces(shown) {
   const { route, forecasts } = shown;
@@ -1157,8 +1164,8 @@ function show(shown) {
   // What was asked for stays, though the drive can end a minute before it.
   if (!isByArrival) $('arrive-by').value = toField(forecasts.at(-1));
   $('times-to-leave').hidden = isOffline;
-  $('waffle-option').hidden = isOffline;
-  $('scenic-option').hidden = isOffline;
+  $('open-stops').hidden = isOffline;
+  if (isOffline) showStopKinds(false);
   if (!isOffline) showLeaveTable(shown);
   const light = lightAlong(road, forecasts);
   $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;
