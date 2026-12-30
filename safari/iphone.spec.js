@@ -128,12 +128,56 @@ test('has the sky of the drive behind the page, whatever the theme', async ({ pa
   await expect(page.locator('body')).toHaveAttribute('data-start', 'day');
   expect((await colors())[1]).toBe('rgb(14, 26, 34)');
   await page.getByRole('button', { name: 'Change' }).tap();
-  await expect(page.locator('#scene')).toBeHidden();
+  await expect(page.locator('#scene .hills')).toBeHidden();
   await page.getByLabel('Leaving', { exact: true }).fill('2027-01-12T01:00');
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await expect(page.locator('body')).toHaveAttribute('data-start', 'night');
   await expect(page.locator('#trip')).toBeHidden();
   expect(await colors()).toEqual(['rgb(16, 20, 47)', 'rgb(255, 255, 255)']);
+});
+
+test('shows a danger without a tap, and folds the rest', async ({ page, context }) => {
+  await context.route((url) => url.hostname === 'api.open-meteo.com', (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams, 0);
+    // A gale along the road, from behind, at the end only.
+    for (const { hourly } of places.slice(-1)) hourly.wind_gusts_10m = hourly.wind_gusts_10m.map(() => 95);
+    return route.fulfill({ json: places });
+  });
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  const last = page.locator('#road > .weather').last();
+  await expect(last.locator('.hazards')).toHaveText('Gusts to 59 mph');
+  await expect(last.locator('.hazards')).toBeVisible();
+  await expect(last.locator('.detail')).toBeHidden();
+  await last.locator('summary', { hasText: 'Rain and wind' }).tap();
+  await expect(last.locator('.detail')).toBeVisible();
+  // The two kinds of signs differ in more than color.
+  const mark = (level) => page.evaluate((value) => {
+    const sign = Object.assign(document.createElement('span'), { className: 'mark level' });
+    sign.dataset.level = value;
+    document.body.append(sign);
+    const { content } = getComputedStyle(sign, '::before');
+    sign.remove();
+    return content;
+  }, level);
+  expect([await mark(1), await mark(2)]).toEqual(['"!"', '"!!"']);
+});
+
+test('keeps the time in sight after a link that does not work', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByLabel('Leaving', { exact: true }).fill('2027-01-12T08:00');
+  await typeLink(page, 'https://example.com/');
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#status')).toHaveClass('error');
+  await expect(page.locator('#scene .hills')).toBeVisible();
+  await expect(page.getByLabel('Leaving', { exact: true })).toHaveValue('2027-01-12T08:00');
+  await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
+  // A shared link sets the time too.
+  await page.goto('about:blank');
+  await page.goto(`./#${new URLSearchParams({ link: 'https://example.com/', leave: Date.parse('2027-01-12T16:00:00Z') / 1000 })}`);
+  await expect(page.locator('#status')).toHaveClass('error');
+  await expect(page.getByRole('button', { name: 'Leaving now' })).toBeHidden();
 });
 
 test('groups the kinds of stops, and shows that one is on when folded', async ({ page }) => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise, nameBetter } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise, nameBetter, nameDangers } from '../site/js/advice.js';
 import { skyAt } from '../site/js/road.js';
 
 const units = { speed: (k) => `${k} km/h` };
@@ -87,6 +87,14 @@ test('keeps text readable in both themes', async () => {
   const over = (start) => Object.fromEntries([...css.match(new RegExp(`\\[data-start="${start}"\\] \\{([^}]*)`))[1].matchAll(/--([\w-]+): (#[0-9a-fA-F]{6})/g)].map(([, name, colour]) => [name, colour]));
   const skies = (isDay) => [...new Set([0, 1, 3, 63].flatMap((code) => Array.from({ length: 50 }, (_, i) => skyAt(isDay ? i : i - 49, code, isDay))))];
   const themes = [true, false].flatMap((isDay) => skies(isDay).map((page) => ({ ...light, ...over(isDay ? 'day' : 'night'), page })));
+  // Below the road, the text and the outline of what is in use have the end's colors.
+  for (const [isDay, rule] of [[true, /\n#notes, footer \{([^}]*)/], [false, /\n\[data-end="night"\] :is\(#notes, footer\) \{([^}]*)/]]) {
+    const [, block] = css.match(rule);
+    for (const name of ['--text', ' color']) {
+      const color = block.match(new RegExp(`${name}: (#[0-9a-f]+)`))[1].replace('#fff', '#ffffff').slice(0, 7);
+      for (const sky of skies(isDay)) assert.ok(contrast(color, sky) >= 4.5, `${name} on ${sky}`);
+    }
+  }
   for (const theme of [light, { ...light, ...dark }, ...themes]) {
     for (const ground of ['page', 'card']) {
       assert.ok(contrast(theme.text, theme[ground]) >= 4.5, `text on ${ground}`);
@@ -108,4 +116,13 @@ test('puts an official alert first only when it is graver', () => {
   assert.deepEqual(gravestOf(forecasts, [warning, watch]), { level: 2, worst: forecasts[1], alert: warning });
   assert.deepEqual(gravestOf(forecasts, [watch]), { level: 1, worst: forecasts[1], alert: null });
   assert.deepEqual(gravestOf([forecasts[0]], []), { level: 0, worst: forecasts[0], alert: null });
+});
+
+test('names the wind that makes a place rough, once', () => {
+  const units = { speed: (value) => `${value} km/h`, view: String, snow: String };
+  const calm = { gusts: 20, sideGusts: 0, visibility: 20000, newSnow: 0 };
+  assert.deepEqual(nameDangers(calm, units), []);
+  assert.deepEqual(nameDangers({ ...calm, gusts: 95 }, units), ['gusts to 95 km/h']);
+  assert.deepEqual(nameDangers({ ...calm, gusts: 95, sideGusts: 90 }, units), ['gusts of 90 km/h from the side']);
+  assert.deepEqual(nameDangers({ ...calm, gusts: 95, sideGusts: 55 }, units), ['gusts to 95 km/h', 'gusts of 55 km/h from the side']);
 });

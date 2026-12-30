@@ -4,7 +4,7 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
 import { leaveTable, departureFor } from './leave.js';
 import { getAlerts, alertsAt, describeAlerts } from './alerts.js';
-import { worstOf, nameWorst, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
+import { worstOf, nameWorst, nameDangers, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
@@ -150,6 +150,7 @@ $('type-link').addEventListener('click', () => {
   fitForm();
   $('link').focus();
 });
+$('departure').addEventListener('input', () => { isTiming = true; });
 $('set-leaving').addEventListener('click', () => {
   isTiming = true;
   fitForm();
@@ -175,6 +176,8 @@ function setDeparture(seconds) {
   // This time is known to be good, so the form must accept it too.
   if (value > $('departure').max) $('departure').max = value;
   $('departure').value = value;
+  // The first page may only say “Leaving now” when it is so.
+  isTiming = Math.abs(seconds - Date.now() / 1000) > 120;
 }
 
 // Shows the trip in the page's own address, if it holds a shared one.
@@ -285,7 +288,7 @@ function showSaved() {
     remove.addEventListener('click', () => {
       removeTrip(storage, entry.id);
       showSaved();
-      ($('saved-list').querySelector('.remove') ?? $('link')).focus();
+      ($('saved-list').querySelector('.remove') ?? ($('link-part').hidden ? $('type-link') : $('link'))).focus();
     });
     return item;
   }));
@@ -1062,7 +1065,7 @@ function fillRow(what, row, forecasts, units, shown) {
       const words = `${isSame ? '' : 'at worst '}${[].concat(text).join(', ')}`;
       if (text.length) add(parent, 'p', className, words.charAt(0).toUpperCase() + words.slice(1));
     };
-    tell(what, nameHazards, 'hazards');
+    tell(what, nameDangers, 'hazards');
     const isLong = points.length > 1;
     if (!isLong && !nameDetails(forecast, units)) return;
     const more = add(what, 'details', 'more');
@@ -1088,7 +1091,7 @@ function fillRow(what, row, forecasts, units, shown) {
     const rules = rulesChanged(from, to, units);
     if (rules.length) {
       const more = add(what, 'details', 'more');
-      add(more, 'summary', '', rules.length === 1 ? '1 rule changes' : `${rules.length} rules change`).dataset.key = `state ${row.line.to}`;
+      add(more, 'summary', '', rules.length === 1 ? '1 rule changes' : `${rules.length} rules change`).dataset.key = `state ${row.line.to} ${Math.round(row.distance)}`;
       const list = add(more, 'ul', 'rules');
       for (const rule of rules) add(list, 'li', '', rule);
     }
