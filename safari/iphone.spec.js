@@ -315,6 +315,72 @@ test('keeps a long range of temperatures beside the icon', async ({ page }) => {
   }
 });
 
+test('shows the drive for the time on the slider, which stays in place', async ({ page, context }) => {
+  const dryFrom = Date.parse('2027-01-12T06:00:00Z') / 1000;
+  await context.route((url) => url.hostname === 'api.open-meteo.com', (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const { hourly } of places) hourly.weather_code = hourly.weather_code.map((code, i) => (hourly.time[i] >= dryFrom ? 1 : code));
+    return route.fulfill({ json: places });
+  });
+  // An alert that is over by midnight.
+  const properties = { id: '1', event: 'Wind Advisory', messageType: 'Alert', severity: 'Moderate', senderName: 'NWS Example', onset: '2027-01-11T12:00:00Z', ends: '2027-01-11T23:00:00Z', description: 'Made up.' };
+  await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.fulfill({ json: { features: new URL(route.request().url()).searchParams.has('point') ? [{ properties }] : [] } }));
+  await showTrip(page);
+  await expect(page.locator('#alert-first')).toContainText('Wind Advisory');
+  await expect(page.locator('#strip .levels [data-level="1"]').first()).toBeVisible();
+  const slider = page.getByRole('slider', { name: 'When to leave' });
+  await expect(slider).toHaveValue('0');
+  await expect(slider).toHaveAttribute('aria-valuetext', /^Mon\s9:00\sAM, Take care$/);
+  await expect(page.locator('#slider .levels span')).toHaveCount(2);
+  // While the finger moves, 15 hours on.
+  const moved = await slider.evaluate((input) => {
+    const top = () => input.getBoundingClientRect().top;
+    const before = top();
+    input.value = 30;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const text = (id) => document.getElementById(id).textContent;
+    return { by: top() - before, leave: text('leave'), verdict: text('verdict'), road: text('road'), isLaterHidden: document.getElementById('leave-later').hidden, isAlertHidden: document.getElementById('alert-first').hidden, rough: document.querySelectorAll('#strip .levels [data-level="1"]').length };
+  });
+  expect(moved.by).toBe(0);
+  expect(moved.leave).toMatch(/Leave Tue 12:00\sAM/);
+  expect(moved.verdict).toBe('No rough weather expected');
+  expect(moved.road).toContain('12:00');
+  expect(moved.isLaterHidden).toBe(true);
+  expect(moved.isAlertHidden).toBe(true);
+  expect(moved.rough).toBe(0);
+  await expect(slider).toHaveAttribute('aria-valuetext', /^Tue\s12:00\sAM, Fine$/);
+  // Once it rests, everything else follows.
+  await expect(page.locator('#leave-table [aria-pressed="true"]')).toHaveAttribute('aria-label', /^Leave Tue\s12:00\sAM: Fine$/);
+  await expect(slider).toHaveValue('30');
+  await expectNoSidewaysScroll(page);
+});
+
+test('keeps the knob in place on a later day, also when a list loads while it moves', async ({ page, context }) => {
+  // Made-up outlines, which come late.
+  let load;
+  const isAsked = new Promise((resolve) => { load = resolve; });
+  const strip = (west, east) => [[west, 38], [east, 38], [east, 39], [west, 39], [west, 38]];
+  await context.route('**/data/states.json', (route) => load(() => route.fulfill({ json: { Kansas: [strip(-100, -97)], Colorado: [strip(-97, -95)] } })));
+  await page.getByRole('button', { name: 'Leaving now' }).tap();
+  await page.getByLabel('Leaving').fill('2027-01-12T11:00');
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  const slider = page.getByRole('slider', { name: 'When to leave' });
+  await expect(slider).toHaveValue('22');
+  // Within a day from now, though the slider is for tomorrow.
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveValue('21');
+  await expect(page.locator('#leave')).toContainText('Leave Tue 10:30 AM');
+  await slider.evaluate((input) => {
+    input.value = 16;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  (await isAsked)();
+  await expect(page.locator('#road')).toContainText('Into Colorado');
+  await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
+  await expect(slider).toHaveValue('16');
+});
+
 test('sets a time to leave and a time to arrive', async ({ page }) => {
   await page.getByRole('button', { name: 'Leaving now' }).tap();
   await page.getByLabel('Leaving').fill('2027-01-12T08:00');
@@ -437,6 +503,7 @@ test('opens a saved trip without a signal', async ({ page, context }) => {
   await page.locator('#saved-list .open').tap();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
   await expect(page.locator('#open-stops')).toBeHidden();
+  await expect(page.locator('#slider')).toBeHidden();
   await expect(page.locator('#choices')).toBeHidden();
   await expect(page.locator('#stop-kinds')).toBeHidden();
   await expect(page.locator('#road > .weather')).toHaveCount(4);

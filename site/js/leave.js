@@ -4,6 +4,7 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 const EVERY = 3 * HOUR;
 const MOST_DAYS = 7;
+const SLIDE_EVERY = HOUR / 2;
 
 // Days of times to leave, by the clock at the start. `offsetAt(seconds)` is how
 // far that clock is from UTC, which can change on the way. `rate(departure)` gives
@@ -18,6 +19,42 @@ export function leaveTable({ now, offsetAt, rate }) {
       return { departure, level: departure < now ? null : rate(departure) };
     }),
   })).filter(({ times }) => times.some(({ level }) => level !== null));
+}
+
+// The departures on the slider: now and each half hour of the next day by the clock
+// at the start, or the whole day of a departure after that.
+export function slideRange({ now, departure, offsetAt }) {
+  const isSoon = departure <= now + DAY;
+  const local = (seconds) => seconds + offsetAt(seconds);
+  const day = Math.floor(local(departure) / DAY) * DAY;
+  const [from, to] = isSoon
+    ? [Math.floor(local(now) / SLIDE_EVERY + 1) * SLIDE_EVERY - offsetAt(now), now + DAY + 1]
+    // A day on which the clock changes is an hour shorter or longer.
+    : [toMoment(day, offsetAt), toMoment(day + DAY, offsetAt)];
+  return [...(isSoon ? [now] : []), ...Array.from({ length: Math.ceil((to - from) / SLIDE_EVERY) }, (_, i) => from + i * SLIDE_EVERY)];
+}
+
+// Whether the slider can keep its range for this departure, so that the knob stays
+// under the finger. Not once its first times are over.
+export function fitsSlide(range, departure, now) {
+  return range.length > 0 && range[0] > now - 600 && departure >= range[0] && departure < range.at(-1) + SLIDE_EVERY;
+}
+
+// The place on the slider of the time closest to a departure.
+export function closestSlide(times, departure) {
+  const gap = (i) => Math.abs(times[i].departure - departure);
+  return times.reduce((best, _, i) => (gap(i) < gap(best) ? i : best), 0);
+}
+
+// The stretches of the slider with one level, in percent of its length.
+export function slideLevels(times) {
+  const parts = [];
+  times.forEach(({ level }, i) => {
+    const to = Math.min(100, (100 * (i + 0.5)) / (times.length - 1));
+    if (parts.at(-1)?.level === level) parts.at(-1).to = to;
+    else parts.push({ level, from: parts.at(-1)?.to ?? 0, to });
+  });
+  return parts;
 }
 
 // When to leave to arrive at the time in the field, which is by the clock at the
