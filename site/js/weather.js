@@ -27,7 +27,7 @@ export async function getForecasts(samples, departure, fetchFn = fetch) {
   const places = [await response.json()].flat();
   const forecasts = forecastsAt(samples, places, departure);
   if (!forecasts) throw new Error('There is no forecast that far ahead. Pick an earlier departure.');
-  return { forecasts, places, ...compareTimes(samples, places, departure) };
+  return { forecasts, places };
 }
 
 // The forecast along the way for one departure, or null where it runs out.
@@ -40,13 +40,14 @@ export function forecastsAt(samples, places, departure) {
 }
 
 // Finds a later departure with less risk, or an earlier one that is not before
-// `notBefore`. Hazards count first. Then more driving in the dark and a longer wait
-// count against one. `better` is null if none beats the given one, and says how many
+// `notBefore`. Hazards count first, in the forecast or in the official alerts that
+// `alertsFor(forecasts)` gives for a drive. Then more driving in the dark and a longer
+// wait count against one. `better` is null if none beats the given one, and says how many
 // hours of its drive are `dark`, and how many `moreDark` than now. `hoursCompared` is
 // how far the forecast or the clock allowed.
-export function compareTimes(samples, places, departure, { isEarlier = false, notBefore = -Infinity } = {}) {
+export function compareTimes(samples, places, departure, { isEarlier = false, notBefore = -Infinity, alertsFor = () => [] } = {}) {
   const now = forecastsAt(samples, places, departure);
-  const [riskNow, darkNow] = [totalRisk(now), hoursInDark(now)];
+  const [riskNow, darkNow] = [totalRisk(now, alertsFor(now)), hoursInDark(now)];
   let best = { cost: Infinity };
   let hoursCompared = 0;
   for (let hours = 1; hours <= MOST_HOURS[isEarlier ? 'earlier' : 'later']; hours++) {
@@ -56,16 +57,22 @@ export function compareTimes(samples, places, departure, { isEarlier = false, no
     hoursCompared = hours;
     const dark = hoursInDark(forecasts);
     const moreDark = Math.max(0, dark - darkNow);
-    const risk = totalRisk(forecasts) + moreDark * DARK_HOUR;
+    const risk = totalRisk(forecasts, alertsFor(forecasts)) + moreDark * DARK_HOUR;
     const cost = risk + hours / HOURS_PER_POINT;
     if (risk < riskNow && cost < best.cost) best = { hours, isEarlier, departure: other, forecasts, dark, moreDark, cost };
   }
   return { better: best.hours ? best : null, hoursCompared };
 }
 
-// One hazardous point outweighs any number that only need care.
-function totalRisk(forecasts) {
-  return forecasts.reduce((total, { level }) => total + [0, 1, 1000][level], 0);
+// One hazardous point outweighs any number that only need care, so a drive with less
+// risk is never a rougher one. An alert counts at each point that it covers.
+function totalRisk(forecasts, alerts) {
+  const covers = alerts.flatMap(({ level, stretches }) => stretches.map(({ from, to }) => ({ level, from: from.time, to: to.time })));
+  const levels = forecasts.map(({ level, time }) => Math.max(level, ...covers.filter(({ from, to }) => time >= from && time <= to).map((alert) => alert.level)));
+  // A storm can lie between two points.
+  const missed = Math.max(0, ...covers.map(({ level }) => level));
+  if (missed > Math.max(...levels)) levels.push(missed);
+  return levels.reduce((total, level) => total + [0, 1, 1000][level], 0);
 }
 
 // Hours at the wheel between two points, without the time at a stop.
