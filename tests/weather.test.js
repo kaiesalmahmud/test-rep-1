@@ -139,6 +139,9 @@ test('counts a storm between two points also when a point is as rough', () => {
   const snow = Array(30).fill(75);
   const { better } = compareTimes(three, three.map((_, i) => place(i ? Array(30).fill(0) : snow)), 0, { alertsFor: ([{ arrival }]) => (arrival < 2 * hour ? storm(1.5 * hour) : []) });
   assert.equal(better.hours, 2);
+  // One warning can meet the road twice. Its part at the first point must not hide the other.
+  const twice = ([{ arrival }]) => [{ event: 'Made up', level: 2, stretches: [0, ...(arrival < 2 * hour ? [1.5 * hour] : [])].map((time) => ({ from: { time }, to: { time } })) }];
+  assert.equal(compareTimes(three, three.map((_, i) => place(i ? Array(30).fill(0) : snow)), 0, { alertsFor: twice }).better.hours, 2);
 });
 
 test('suggests a drive that misses the official alert on this one', () => {
