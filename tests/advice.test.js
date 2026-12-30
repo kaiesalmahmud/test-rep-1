@@ -33,6 +33,8 @@ test('says when the better drive is in the dark', () => {
   assert.equal(say(2.5, 2), 'Most of that drive is in the dark.');
   assert.equal(say(1, 1), 'More of that drive is in the dark.');
   assert.equal(say(4, 0), '', 'no darker than now');
+  const withStop = { ...later({ ...at(0), drive: 0 }, { ...at(10), drive: 2 * 3600 }), dark: 2, moreDark: 2 };
+  assert.match(advise(point(1), withStop, 24, units), /All of that drive/, 'the time at a stop is no driving');
 });
 
 test('says what is better about leaving later', () => {

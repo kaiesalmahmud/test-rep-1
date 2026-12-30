@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import { standIn, NOW, SHORT_LINK, FULL_LINK, WAFFLE_HOUSE } from './services.js';
+import { standIn, forecast, NOW, SHORT_LINK, FULL_LINK, WAFFLE_HOUSE } from './services.js';
 
 // Each test starts on the app's first page, and fails if a script does.
 const test = base.extend({
@@ -107,8 +107,10 @@ test('shares a link that opens the same trip', async ({ page }) => {
 
 test('keeps the trip when the page loads again, also without a signal', async ({ page, context }) => {
   await showTrip(page);
+  // The rain has turned to snow by the time the page loads again.
+  await context.route((url) => url.hostname === 'api.open-meteo.com', (route) => route.fulfill({ json: forecast(new URL(route.request().url()).searchParams, 73) }));
   await page.reload();
-  await expect(page.locator('#verdict')).toContainText('Take care: rain');
+  await expect(page.locator('#verdict')).toContainText('Hazardous: snow');
   await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
   await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
   await page.reload();
@@ -125,6 +127,26 @@ test('shows the whole drive on the first screen, and goes to where it is tapped'
   const { width, height } = await strip.boundingBox();
   await strip.tap({ position: { x: width / 2, y: height / 3 } });
   await expect(page.locator('#road > .weather:focus')).toContainText('100 mi');
+});
+
+test('opens a shared trip instead of the one that was on show', async ({ page }) => {
+  await showTrip(page);
+  const leave = Date.parse('2027-01-12T16:00:00Z') / 1000;
+  await page.goto('about:blank');
+  await page.goto(`./#${new URLSearchParams({ link: FULL_LINK, leave, units: 'imperial' })}`);
+  await expect(page.locator('#leave')).toContainText('Leave Tue 10:00 AM');
+});
+
+test('makes an official alert stand out, also on the map', async ({ page, context }) => {
+  const properties = { id: '1', event: 'Winter Storm Warning', messageType: 'Alert', severity: 'Severe', senderName: 'NWS Example', onset: '2027-01-11T12:00:00Z', ends: '2027-01-12T12:00:00Z', description: 'Made up.' };
+  await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.fulfill({ json: { features: new URL(route.request().url()).searchParams.has('point') ? [{ properties }] : [] } }));
+  await page.getByLabel('Google Maps directions link').fill(FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#alerts-status')).toContainText('Winter Storm Warning');
+  await expect(page.locator('#alerts-status')).toHaveCSS('font-weight', '700');
+  await expect(page.locator('#strip .levels > span')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Map', exact: true }).tap();
+  await expect(page.locator('#map-key li')).toHaveText(['Hazardous']);
 });
 
 test('opens a saved trip without a signal', async ({ page, context }) => {

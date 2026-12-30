@@ -42,10 +42,10 @@ export function lineStretches(forecasts, alerts = []) {
     const from = ends[i];
     if (to.time === from.time) return;
     const next = forecasts.findIndex(({ time }) => time >= to.time);
-    // An alert known only for one forecast point has no length, so it counts like a
-    // rough forecast there.
+    // An alert known only for one place has no length, so it counts like a rough
+    // forecast there: up to the forecasts around it.
     const isCovered = (alert) => (alert.from.time === alert.to.time
-      ? [forecasts[next - 1], forecasts[next]].some(({ time }) => time === alert.from.time)
+      ? alert.from.time >= forecasts[next - 1].time && alert.from.time <= forecasts[next].time
       : alert.from.time < to.time && alert.to.time > from.time);
     const level = Math.max(forecasts[next - 1].level, forecasts[next].level, ...covers.filter(isCovered).map((alert) => alert.level));
     if (pieces.at(-1)?.level === level) pieces.at(-1).to = to;

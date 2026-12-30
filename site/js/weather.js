@@ -68,9 +68,14 @@ function totalRisk(forecasts) {
   return forecasts.reduce((total, { level }) => total + [0, 1, 1000][level], 0);
 }
 
+// Hours at the wheel between two points, without the time at a stop.
+export function hoursDriven(from, to) {
+  return ((to.drive ?? to.arrival) - (from.drive ?? from.arrival)) / HOUR;
+}
+
 function hoursInDark(forecasts) {
   const isDark = forecasts.map((point) => sunAt(point, point.arrival).height < DARK);
-  return forecasts.slice(1).reduce((total, { arrival }, i) => total + ((isDark[i] + isDark[i + 1]) / 2) * ((arrival - forecasts[i].arrival) / HOUR), 0);
+  return forecasts.slice(1).reduce((total, point, i) => total + ((isDark[i] + isDark[i + 1]) / 2) * hoursDriven(forecasts[i], point), 0);
 }
 
 function pickHour({ hourly, timezone: zone, utc_offset_seconds: usual }, arrival, heading) {

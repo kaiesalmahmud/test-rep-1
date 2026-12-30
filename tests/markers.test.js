@@ -88,6 +88,10 @@ test('colors the line where an official alert is graver than the forecast', () =
   assert.deepEqual(pieces([0, 0, 0], [alert(1, 0, 200), alert(2, 120, 140)]), [[0, 120, 1], [120, 140, 2], [140, 200, 1]]);
   // Known for one forecast point only.
   assert.deepEqual(pieces([0, 0, 0, 0], [alert(1, 300, 300)]), [[0, 200, 0], [200, 300, 1]]);
+  // A storm that only touches the road, between two forecast points.
+  assert.deepEqual(pieces([0, 0, 0, 0], [alert(2, 150, 150)]), [[0, 100, 0], [100, 200, 2], [200, 300, 0]]);
+  // Another alert that ends close by takes nothing away.
+  assert.deepEqual(pieces([0, 0, 0], [alert(2, 100, 100), alert(1, 0, 50)]), [[0, 200, 2]]);
 });
 
 test('lists in the key only what the line shows', () => {

@@ -57,7 +57,7 @@ function encodeLine(points) {
   return text;
 }
 
-function forecast(query) {
+export function forecast(query, midway = 63) {
   const first = Date.parse('2027-01-10T06:00:00Z') / 1000;
   const time = Array.from({ length: 17 * 24 }, (_, i) => first + i * HOUR);
   const all = (value) => time.map(() => value);
@@ -68,7 +68,7 @@ function forecast(query) {
       time,
       temperature_2m: all(8),
       precipitation_probability: all(20),
-      weather_code: all(Math.abs(lon - MIDDLE.lon) < 0.5 ? 63 : 1),
+      weather_code: all(Math.abs(lon - MIDDLE.lon) < 0.5 ? midway : 1),
       wind_speed_10m: all(10),
       wind_gusts_10m: all(15),
       wind_direction_10m: all(270),

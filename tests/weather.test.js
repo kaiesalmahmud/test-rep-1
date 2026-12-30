@@ -200,6 +200,17 @@ test('still leaves at night when only that avoids a hazard, and tells how dark i
   assert.equal(better.moreDark, 4);
 });
 
+test('does not count a stop as driving in the dark', () => {
+  // Two hours of driving, a stop of eight, and two hours more.
+  const withStop = [0, 1, 2, 11, 12].map((hours, i) => ({ lat: 36, lon: -86, time: hours * hour, drive: i * hour }));
+  const answer = place(Array.from({ length: 72 }, (_, i) => (i < 9 ? 95 : 0)));
+  answer.hourly.time = answer.hourly.time.map((time) => january + time);
+  const { better } = compareTimes(withStop, withStop.map(() => answer), january + 8 * hour);
+  // Leaves at 9, stops from 11 to 7 PM, and drives on until 9 PM.
+  assert.equal(better.hours, 1);
+  assert.equal(better.dark, 1.5);
+});
+
 test('finds ice graver than snow, and snow graver than heavy rain', () => {
   const [ice, snow, rain] = [66, 75, 65].map((code) => gravity({ code }));
   assert.ok(ice > snow && snow > rain);

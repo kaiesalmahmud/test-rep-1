@@ -1,6 +1,6 @@
 // Puts the forecast for a whole trip into a sentence.
 
-import { SIDE, POOR_VIEW, SNOWY, gravity, riskLevel } from './weather.js';
+import { SIDE, POOR_VIEW, SNOWY, gravity, hoursDriven, riskLevel } from './weather.js';
 
 // The first of the worst points. Among those of the same level, the gravest counts.
 export function worstOf(forecasts) {
@@ -59,7 +59,7 @@ export function advise(worst, better, hoursCompared, units, alerts = {}, isEarli
 // Tired drivers and dark roads are a danger of their own.
 function nameDark({ dark = 0, moreDark = 0, forecasts }) {
   if (moreDark < 0.5) return '';
-  const whole = (forecasts.at(-1).arrival - forecasts[0].arrival) / 3600;
+  const whole = hoursDriven(forecasts[0], forecasts.at(-1));
   return `${dark >= whole * 0.95 ? 'All' : dark >= whole / 2 ? 'Most' : 'More'} of that drive is in the dark.`;
 }
 
