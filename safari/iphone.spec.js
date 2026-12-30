@@ -771,6 +771,44 @@ test('opens a saved trip without a signal', async ({ page, context }) => {
   await expect(page.locator('#road > .weather')).toHaveCount(4);
 });
 
+test('says when the forecast was fetched, also after changes to the trip', async ({ page, context }) => {
+  await showTrip(page);
+  // Three hours later nothing below asks for a new forecast.
+  await page.clock.setFixedTime(NOW.getTime() + 3 * 3600000);
+  await context.route('https://api.open-meteo.com/**', (route) => route.abort());
+  await showWaffles(page);
+  await page.locator('#units').selectOption('metric', { force: true });
+  await page.locator('#slide').press('ArrowRight');
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.reload();
+  const fetched = /This one is from Mon, Jan 11, 9:00\s?AM\./;
+  await expect(page.locator('#status')).toContainText(fetched);
+  // The one in the list of saved trips says the same, also after it was saved again.
+  await page.getByRole('button', { name: 'Saved' }).tap();
+  await page.getByRole('button', { name: 'Save', exact: true }).tap();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.locator('#saved-list .open').tap();
+  await expect(page.locator('#status')).toContainText(fetched);
+});
+
+test('does not call the time of an older copy that of its forecast', async ({ page, context }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  // As earlier versions of the app kept it.
+  await page.evaluate((checked) => {
+    const [{ snapshot: { fetched, ...snapshot }, ...entry }] = JSON.parse(localStorage.getItem('trips'));
+    localStorage.setItem('trips', JSON.stringify([{ ...entry, checked, snapshot }]));
+  }, NOW.getTime() / 1000);
+  await page.reload();
+  await context.route('https://api.open-meteo.com/**', (route) => route.abort());
+  await page.locator('#saved-list .open').tap();
+  await expect(page.locator('#status')).toContainText(/This trip was saved Mon, Jan 11, 9:00\s?AM, and its forecast may be older\./);
+  await expect(page.locator('#status')).not.toContainText('is from');
+});
+
 test.describe('without a connection', () => {
   test.use({ serviceWorkers: 'allow' });
 

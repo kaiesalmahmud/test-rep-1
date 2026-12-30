@@ -23,11 +23,12 @@ test('uses the hour the driver reaches each point', async () => {
     url = new URL(asked);
     return { ok: true, status: 200, json: async () => [place([0, 0, 0]), place([0, 3, 95])] };
   };
-  const { forecasts: [start, end] } = await getForecasts(samples, 0, fetchFn);
+  const { forecasts: [start, end], fetched } = await getForecasts(samples, 0, fetchFn);
   assert.equal(start.label, 'Clear');
   assert.equal(end.label, 'Thunderstorm');
   assert.equal(end.temperature, 2);
   assert.equal(end.arrival, 1.6 * hour);
+  assert.ok(Math.abs(fetched - Date.now() / 1000) < 60);
   assert.equal(url.searchParams.get('latitude'), '1.0000,2.0000');
   // The whole forecast in local days, so no later departure or time zone is cut off.
   assert.equal(url.searchParams.get('timezone'), 'auto');

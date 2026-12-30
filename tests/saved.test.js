@@ -66,7 +66,7 @@ test('has no trips where nothing can be read, and says when it cannot save', () 
 test('keeps what shows the trip again, with a shorter line', () => {
   const points = Array.from({ length: 5000 }, (_, i) => ({ lat: 1, lon: 1, time: i, distance: i }));
   const waffles = [{ city: 'A', chosen: true }, { city: 'B' }];
-  const trip = { link: 'x', stops: [], mode: 'driving', avoid: [], pauses: [], places: ['a lot'], forecasts: [{ visibility: Infinity }], official: { alerts: [{ end: Infinity }] }, route: { name: 'I-16', points, waffles } };
+  const trip = { link: 'x', stops: [], mode: 'driving', avoid: [], pauses: [], fetched: 5, places: ['a lot'], forecasts: [{ visibility: Infinity }], official: { alerts: [{ end: Infinity }] }, route: { name: 'I-16', points, waffles } };
   const snapshot = snapshotOf(trip, true);
   assert.deepEqual(snapshotOf(trip, false).route.waffles, []);
   assert.ok(snapshot.route.points.length <= 601);
@@ -74,6 +74,7 @@ test('keeps what shows the trip again, with a shorter line', () => {
   assert.equal(snapshot.route.points.at(-1).time, 4999);
   assert.deepEqual(snapshot.route.waffles, [waffles[0]]);
   assert.equal(snapshot.places, undefined);
+  assert.equal(snapshot.fetched, 5);
   const storage = memory();
   saveTrip(storage, { id: 'a', snapshot });
   const [{ snapshot: back }] = listTrips(storage);

@@ -11,6 +11,7 @@ const DARK_HOUR = 0.5; // How much an hour more in the dark counts, next to a po
 const SNOW_HOURS = 12; // How long new snow is likely to matter.
 export const FORECAST_DAYS = 14;
 
+// `fetched` is when the answer came. Showing it for another time does not make it newer.
 export async function getForecasts(samples, departure, fetchFn = fetch) {
   const query = new URLSearchParams({
     latitude: samples.map((sample) => sample.lat.toFixed(4)).join(),
@@ -27,7 +28,7 @@ export async function getForecasts(samples, departure, fetchFn = fetch) {
   const places = [await response.json()].flat();
   const forecasts = forecastsAt(samples, places, departure);
   if (!forecasts) throw new Error('There is no forecast that far ahead. Pick an earlier departure.');
-  return { forecasts, places };
+  return { forecasts, places, fetched: Date.now() / 1000 };
 }
 
 // The forecast along the way for one departure, or null where it runs out.
