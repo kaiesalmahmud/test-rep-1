@@ -142,6 +142,9 @@ It prints the helper's address, which belongs in `HELPER` in
 
 ## License
 
-The code is under the [MIT License](LICENSE). The data in `site/data/` keeps the
-licenses of its sources, named in [docs/PROJECT.md](docs/PROJECT.md) and in the
-scripts in `tools/` that make it.
+The source is public so you can read it and learn how it works. Please ask before
+reusing it. [All rights are reserved](LICENSE).
+
+The font in `site/fonts/` keeps [its own license](site/fonts/LICENSE.txt). The data in
+`site/data/` keeps the licenses of its sources, named in
+[docs/PROJECT.md](docs/PROJECT.md) and in the scripts in `tools/` that make it.
