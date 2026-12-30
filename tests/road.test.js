@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roadRows, surfaceFor, skyAt } from '../site/js/road.js';
+import { roadRows, surfaceFor, skyAt, skiesOf } from '../site/js/road.js';
 
 const at = (text) => Date.parse(text) / 1000;
 const HOUR = 3600;
@@ -130,4 +130,20 @@ test('tells weather that goes on only once, under the sky of the whole stretch',
 test('folds the Waffle Houses of a stretch with the same weather together', () => {
   const rows = trip({ codes: Array(6).fill(0), waffles: [1.2, 1.8, 2.5, 3.5, 3.8].map(point) });
   assert.deepEqual(kinds(rows), ['weather', 'weather', 'waffles', 'weather']);
+});
+
+test('places the colors of the sky between a row and the next one', () => {
+  const rows = trip({ codes: Array(6).fill(0), stops: [point(3.5)] });
+  const percents = (row) => [...skiesOf(row).matchAll(/ ([\d.]+)%/g)].map(([, percent]) => Number(percent));
+  assert.deepEqual(kinds(rows), ['weather', 'weather', 'stop', 'weather']);
+  assert.deepEqual(percents(rows[1]), [40, 80]);
+  assert.deepEqual(percents(rows[2]), [33]);
+});
+
+test('keeps the row of a sunset by day, and gives the strip the night after it', () => {
+  const rows = trip({ start: '2026-03-20T15:20:00Z', codes: Array(8).fill(0), light: { turns: [{ name: 'Sunset', at: point(2.9) }] } });
+  const sunset = rows.find(({ name }) => name === 'Sunset');
+  assert.doesNotMatch(skiesOf(sunset), /%/);
+  assert.deepEqual(sunset.skyBetween.map(({ distance }) => distance), [150000, 200000, 250000, 300000]);
+  assert.ok(sunset.skyBetween.every(({ sky }) => luminance(sky) < luminance(sunset.sky)));
 });

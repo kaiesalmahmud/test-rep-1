@@ -23,7 +23,7 @@ async function showTrip(page) {
 }
 
 async function showWaffles(page) {
-  await page.getByRole('button', { name: 'Stops', exact: true }).tap();
+  await page.getByRole('button', { name: /^Stops/ }).tap();
   await page.getByText('Waffle Houses', { exact: true }).tap();
 }
 
@@ -60,6 +60,8 @@ test('tells the same weather once, and unfolds to each forecast', async ({ page 
   await showTrip(page);
   const rain = page.locator('#road > .weather').nth(1);
   await expect(rain).toContainText('Take care, near');
+  await expect(rain.locator('.temperature')).toHaveText('46 to 50°F');
+  await expect(rain.locator('.detail')).toContainText('At worst 60% chance');
   await expect(rain.locator('li').first()).toBeHidden();
   await rain.locator('summary').tap();
   await expect(rain.locator('li')).toHaveCount(3);
@@ -69,7 +71,7 @@ test('tells the same weather once, and unfolds to each forecast', async ({ page 
 
 test('groups the kinds of stops, and shows that one is on when folded', async ({ page }) => {
   await showTrip(page);
-  const button = page.getByRole('button', { name: 'Stops', exact: true });
+  const button = page.getByRole('button', { name: /^Stops/ });
   const waffles = page.getByRole('switch', { name: /Waffle Houses/ });
   const color = () => button.evaluate((item) => getComputedStyle(item).backgroundColor);
   await expect(waffles).toBeHidden();
@@ -81,6 +83,7 @@ test('groups the kinds of stops, and shows that one is on when folded', async ({
   await button.tap();
   await expect(waffles).toBeHidden();
   expect(await color()).not.toBe(off);
+  await expect(button).toHaveAccessibleName('Stops, 1 on');
   await expect(page.locator('#road > .waffle')).toHaveCount(1);
 });
 
@@ -148,6 +151,8 @@ test('keeps the trip when the page loads again, also without a signal', async ({
   await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
   await page.reload();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
+  await expect(page.locator('#open-stops')).toBeHidden();
+  await expect(page.locator('#stop-kinds')).toBeHidden();
   await expect(page.locator('#road > .weather')).toHaveCount(4);
 });
 
@@ -193,6 +198,8 @@ test('opens a saved trip without a signal', async ({ page, context }) => {
   await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
   await page.locator('#saved-list .open').tap();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
+  await expect(page.locator('#open-stops')).toBeHidden();
+  await expect(page.locator('#stop-kinds')).toBeHidden();
   await expect(page.locator('#road > .weather')).toHaveCount(4);
 });
 

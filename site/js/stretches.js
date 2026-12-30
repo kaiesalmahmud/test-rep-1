@@ -34,9 +34,10 @@ export function worstValues(points) {
   };
 }
 
-// The lowest and highest temperature, such as “39 to 45°F”.
+// The lowest and highest temperature that are known, such as “39 to 45°F”.
 export function nameTemperatures(points, units) {
-  const all = points.map(({ temperature }) => temperature);
+  const all = points.map(({ temperature }) => temperature).filter(Number.isFinite);
+  if (!all.length) return '';
   const [low, high] = [Math.min(...all), Math.max(...all)].map(units.temperature);
   return low === high ? low : `${low.replace(/°.$/, '')} to ${high}`;
 }

@@ -16,7 +16,7 @@ import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, snapsh
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { loadScenic, scenicNear, pickScenic, lightAt } from './scenic.js';
 import { visibleMarkers, lineStretches, lineKey, MARKER_SIZE } from './markers.js';
-import { roadRows } from './road.js';
+import { roadRows, skiesOf } from './road.js';
 import { worstValues, nameTemperatures } from './stretches.js';
 import { stripOf } from './strip.js';
 import { example } from './example.js';
@@ -658,6 +658,8 @@ function goAlong({ clientX }) {
 }
 
 function goTo(row) {
+  // The unfolded choice of stops would cover the row.
+  showStopKinds(false);
   row.tabIndex = -1;
   row.focus({ preventScroll: true });
   row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -699,8 +701,10 @@ function namePoint(point, units) {
 
 // Says how serious the weather is, and where it is once the towns are known.
 function placeName(points) {
-  const [{ level, town }, last] = [points[0], points.at(-1).town];
-  const words = [level ? RISK[level] : '', town ? `near ${town}${last && last !== town ? ` to ${last}` : ''}` : ''].filter(Boolean).join(', ');
+  const { level } = points[0];
+  const towns = points.map(({ town }) => town).filter(Boolean);
+  const [from, to] = [towns[0], towns.at(-1)];
+  const words = [level ? RISK[level] : '', from ? `near ${from}${to === from ? '' : ` to ${to}`}` : ''].filter(Boolean).join(', ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -834,6 +838,8 @@ function showPlaces(shown) {
   const isMeasuring = route.scenic?.some(({ detour }) => detour === undefined) && !shown.isOffline;
   if (route.scenic || !hasScenic) $('scenic-status').textContent = !hasScenic ? '' : isMeasuring ? LOOKING : scenic.length ? '' : 'No scenic stops stand out close to this route. The list covers the United States without Alaska and Hawaii.';
   $('scenic-note').textContent = scenic.length ? 'Scenic stops are well-known parks, or viewpoints with an open view. Check for closures, fees and reservations before you go. Tick the ones to stop at.' : '';
+  const kinds = [hasScenic, hasWaffles].filter(Boolean).length;
+  $('open-stops').setAttribute('aria-label', kinds ? `Stops, ${kinds} on` : 'Stops');
   drawRoad(shown, waffles, scenic, units);
   showPlan(shown);
   drawMarkers(forecasts, waffles, scenic, units);
@@ -924,13 +930,6 @@ function roadItem(row, forecasts, units) {
   return item;
 }
 
-// The colors from the top of a row to its bottom, which is where the next one starts.
-function skiesOf({ sky, skyBetween, skyAfter, distance, points }) {
-  const end = points?.at(-1).distance;
-  const between = skyBetween.map((point) => `${point.sky} ${Math.round((90 * (point.distance - distance)) / (end - distance || 1))}%`);
-  return [sky, ...between, skyAfter].join(', ');
-}
-
 // The made-up drive, with less to read than a real one.
 function drawExample() {
   const { forecasts, rows } = example;
@@ -1019,7 +1018,7 @@ function fillRow(what, row, forecasts, units, shown) {
 
 // One of the forecasts that a row stands for.
 function pointText(point, units) {
-  const about = [units.temperature(point.temperature), ...(point.town ? [`near ${point.town}`] : []), ...nameHazards(point, units), nameDetails(point, units)];
+  const about = [nameTemperatures([point], units), ...(point.town ? [`near ${point.town}`] : []), ...nameHazards(point, units), nameDetails(point, units)];
   return `${formatClock(point)}, ${units.distance(point.distance)}: ${about.filter(Boolean).join(', ')}`;
 }
 
@@ -1047,7 +1046,7 @@ function keepOpen(change) {
 function keepScroll(change) {
   const all = () => [...$('road').querySelectorAll('.weather')];
   const topOf = (item) => item?.getBoundingClientRect().top;
-  const read = $('road').getBoundingClientRect().top < 0 ? all().find((item) => item.getBoundingClientRect().bottom > $('tools').offsetHeight) : undefined;
+  const read = $('road').getBoundingClientRect().top < 0 ? all().find((item) => item.getBoundingClientRect().bottom > $('bar').offsetHeight) : undefined;
   const before = topOf(read);
   change();
   // Another time to leave can join other forecasts into a row.

@@ -14,8 +14,8 @@ const GLOW = [[0, '#ee8a4e'], [5, '#f5ba5c'], [10, '#f5d58c'], [18, '#d5e2e6'], 
 const NIGHT = [[-12, '#10142f'], [-6, '#232757'], [0, '#45407a']];
 
 // The rows from start to finish. Each has the time and distance of the moment,
-// `isDay`, the colors of the `sky` at its top and bottom, those `skyBetween` where the
-// same weather goes on for long, and the road's `surface`. A row of weather holds all
+// `isDay`, the colors of the `sky` at its top and bottom, those `skyBetween` at the
+// forecasts before the next row (`down` is how far down the row, in percent), and the road's `surface`. A row of weather holds all
 // the `points` with the same forecast, and stands where the first one is.
 export function roadRows({ forecasts, light, alerts, waffles, scenic = [], stops = [], lines = [], zones = [] }) {
   const [first, last] = [forecasts[0], forecasts.at(-1)];
@@ -47,11 +47,23 @@ export function roadRows({ forecasts, light, alerts, waffles, scenic = [], stops
   rows.forEach((row, i) => {
     const next = rows[i + 1];
     row.skyAfter = next && next.isDay === row.isDay ? next.sky : row.sky;
-    row.skyBetween = !next || row.kind === 'turn' ? [] : forecasts
+    const isDayAfter = row.kind === 'turn' ? row.name === 'Sunrise' : row.isDay;
+    row.skyBetween = !next ? [] : forecasts
       .filter(({ time }) => time > row.time && time < next.time)
-      .map((point) => ({ distance: point.distance, sky: skyAt(sunAt(point, first.arrival + point.time).height, point.code, row.isDay) }));
+      .map((point) => ({
+        distance: point.distance,
+        down: (100 * (point.distance - row.distance)) / (next.distance - row.distance || 1),
+        sky: skyAt(sunAt(point, first.arrival + point.time).height, point.code, isDayAfter),
+      }));
   });
   return rows;
+}
+
+// The colors from the top of a row to its bottom, for a gradient in CSS. The row of a
+// sunrise or sunset keeps the light of the day, so that it stays easy to read.
+export function skiesOf({ kind, sky, skyBetween, skyAfter }) {
+  const between = kind === 'turn' ? [] : skyBetween.map((point) => `${point.sky} ${Math.round(point.down)}%`);
+  return [sky, ...between, skyAfter].join(', ');
 }
 
 function foldWaffles(rows) {

@@ -25,4 +25,7 @@ test('gives the worst values and the range of temperatures', () => {
   const units = { temperature: (c) => `${Math.round(c)}°C` };
   assert.equal(nameTemperatures(points, units), '-1 to 4°C');
   assert.equal(nameTemperatures([point(4), point(4.2)], units), '4°C');
+  // An unknown temperature is not 0°C.
+  assert.equal(nameTemperatures([point(20), point(null)], units), '20°C');
+  assert.equal(nameTemperatures([point(null)], units), '');
 });

@@ -244,7 +244,7 @@ body:has(#map.full) { overflow: hidden; }
 .weather-line .label { flex: 1; min-width: 0; }
 .temperature { white-space: nowrap; font-size: 1.1875rem; font-variant-numeric: tabular-nums; }
 /* What a row stands for, when the same weather goes on. */
-.points summary { min-height: 2.25rem; padding-block: .375rem; font-size: .9375rem; }
+.points summary { font-size: .9375rem; }
 .points ul { margin: 0; padding: 0 0 .25rem 1.125rem; font-size: .9375rem; line-height: 1.4; }
 .hazards { font-weight: 600; font-size: .9375rem; }
 .place { min-height: 1.45em; font-weight: 600; font-size: .9375rem; }
