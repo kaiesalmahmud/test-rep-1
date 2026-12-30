@@ -1437,7 +1437,7 @@ function show(shown) {
   $('leave-later').hidden = !better;
   if (better) {
     $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead `;
-    add($('leave-later'), 'span', '', nameBetter(worst, better, units, { alerts: alertsFor(shown, better.forecasts), alertsNow: alerts, isUnknown: shown.official.missing > 0 }));
+    add($('leave-later'), 'span', '', nameBetter(worst, better, units, { alerts: alertsFor(shown, better.forecasts), alertsNow: alerts, isUnknown: shown.official.missing > 0 && shown.official.outside < forecasts.length }));
   }
   // What was asked for stays, though the drive can end a minute before it.
   if (!isByArrival) $('arrive-by').value = toField(forecasts.at(-1));

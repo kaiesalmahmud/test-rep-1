@@ -65,13 +65,14 @@ export function advise(worst, hoursCompared, hasAlerts = false, isEarlier = fals
 export function nameBetter(worst, better, units, { alerts = [], alertsNow = [], isUnknown = false } = {}) {
   const then = worstOf(better.forecasts);
   const missed = alertsNow.find(({ event }) => alerts.every((other) => other.event !== event));
+  const isMilder = ({ event, level }) => alertsNow.some((other) => other.event === event && other.level > level);
   // The same weather as now is no reason to change, but an alert that it misses is.
-  const weather = then.level === 0 ? 'no rough weather' : then.level === worst.level && !missed ? 'less rough weather' : `${nameRisk(then, units)} at worst`;
+  const weather = then.level === 0 ? 'no rough weather' : then.level === worst.level && !missed && !alerts.some(isMilder) ? 'less rough weather' : `${nameRisk(then, units)} at worst`;
   const text = [
     weather,
     missed && `misses the ${missed.event}`,
     nameDark(better),
-    alerts.length > 0 && `but with ${alerts.map(({ event }) => event).join(' and ')}`,
+    alerts.length > 0 && `but with ${alerts.map((alert) => `${isMilder(alert) ? 'a milder ' : ''}${alert.event}`).join(' and ')}`,
     gravestOf(better.forecasts, alerts).level === 2 && 'still hazardous',
     isUnknown && 'official alerts not known',
   ].filter(Boolean).join(', ');

@@ -128,6 +128,19 @@ test('never suggests a dry drive into a graver official alert', () => {
   assert.equal(compareWith(rainThenClear, { from: 1, to: 99, at: hour / 2 }).better, null);
 });
 
+test('counts a storm between two points also when a point is as rough', () => {
+  const codes = [75, 75, 75, 0, 0, 0];
+  const storm = (from) => [{ event: 'Made up', level: 2, stretches: [{ from: { time: from }, to: { time: from } }] }];
+  const three = [...trip, { lat: 3, lon: 3, time: 2 * hour }];
+  const look = (alertsFor) => compareTimes(three, three.map((_, i) => place(i ? Array(30).fill(0) : codes)), 0, { alertsFor }).better;
+  // It snows at the start either way until the fourth hour, so only the storm differs.
+  assert.equal(look(() => []).hours, 3);
+  assert.equal(look(([{ arrival }]) => (arrival === 3 * hour ? storm(1.5 * hour) : [])).hours, 4);
+  const snow = Array(30).fill(75);
+  const { better } = compareTimes(three, three.map((_, i) => place(i ? Array(30).fill(0) : snow)), 0, { alertsFor: ([{ arrival }]) => (arrival < 2 * hour ? storm(1.5 * hour) : []) });
+  assert.equal(better.hours, 2);
+});
+
 test('suggests a drive that misses the official alert on this one', () => {
   const clear = Array(30).fill(0);
   assert.equal(compareWith(clear, { from: 0, to: 3 }).better.hours, 3);

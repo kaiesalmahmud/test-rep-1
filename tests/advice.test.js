@@ -63,6 +63,8 @@ test('names the alert that a better time to leave misses', () => {
   assert.equal(nameBetter(point(0), later(point(0)), units, { alertsNow }), 'No rough weather, misses the Ice Storm Warning');
   // The weather is no less rough here, so that must not be the reason.
   assert.equal(nameBetter(point(1, 'Rain'), later(point(1, 'Rain')), units, { alertsNow }), 'Rain at worst, misses the Ice Storm Warning');
+  // One of the same name can be less severe.
+  assert.equal(nameBetter(point(1, 'Rain'), later(point(1, 'Rain')), units, { alertsNow, alerts: [{ event: 'Ice Storm Warning', level: 1 }] }), 'Rain at worst, but with a milder Ice Storm Warning');
 });
 
 test('says when waiting does not help', () => {

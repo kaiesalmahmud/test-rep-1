@@ -346,6 +346,38 @@ test('looks for a better time again after another time was chosen', async ({ pag
   await expect(page.locator('#leave-later')).toHaveText(/^Leave Mon\s9:00\sAM instead Rain at worst, misses the Winter Storm Warning$/);
 });
 
+// 35 minutes there move the arrival into the warning, and at 3 PM out of it again.
+const AFTER_STOP = /^Leave Mon\s3:00\sPM instead No rough weather, misses the Winter Storm Warning, more in the dark$/;
+
+test('counts the time at a stop that is added when it looks for a better time', async ({ page, context }) => {
+  await standInStorm(context, [STORM]);
+  await showTrip(page);
+  await showWaffles(page);
+  await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
+  await expect(page.locator('#arrive')).toContainText('12:35 PM');
+  await expect(page.locator('#leave-later')).toHaveText(AFTER_STOP);
+});
+
+test('counts the time at a stop of the link in the first suggestion', async ({ page, context }) => {
+  await standInStorm(context, [STORM]);
+  await context.route((url) => url.href.startsWith('https://valhalla1.openstreetmap.de/route'), (route) => route.fulfill({ json: drive(true) }));
+  const link = FULL_LINK.replace('/38.5,-95.4', '/38.5,-97.2/38.5,-95.4');
+  await page.goto(`./#${new URLSearchParams({ link, leave: NOW / 1000, stays: 35, units: 'imperial' })}`);
+  await expect(page.locator('#arrive')).toContainText('12:35 PM');
+  await expect(page.locator('#leave-later')).toHaveText(AFTER_STOP);
+});
+
+test('does not call alerts unknown where there are none to know', async ({ page, context }) => {
+  await standInStorm(context, []);
+  // Outside the United States, and the one question about storms gets no answer.
+  await context.route((url) => url.hostname === 'api.weather.gov', (route) => (new URL(route.request().url()).searchParams.has('point')
+    ? route.fulfill({ status: 400, json: { detail: 'point is out of bounds' } })
+    : route.abort()));
+  await showTrip(page);
+  await expect(page.locator('#alerts-status')).toHaveText('Official alerts cover the United States only.');
+  await expect(page.locator('#leave-later')).toHaveText(/instead No rough weather$/);
+});
+
 test('says when the official alerts of a better time are not known', async ({ page, context }) => {
   await standInStorm(context, []);
   await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.abort());

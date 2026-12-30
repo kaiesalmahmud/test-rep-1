@@ -29,12 +29,14 @@ export async function standIn(context) {
   await answer('http://localhost:4173/data/waffle-houses.json', (route) => route.fulfill({ json: [[MIDDLE.lat, MIDDLE.lon, ...WAFFLE_HOUSE.split(', ')]] }));
 }
 
-export function drive() {
+// `hasStop` makes the middle a stop of the link.
+export function drive(hasStop = false) {
   const [length, time] = [322, 3 * HOUR];
-  const line = [START, MIDDLE, END];
+  const lines = hasStop ? [[START, MIDDLE], [MIDDLE, END]] : [[START, MIDDLE, END]];
+  const part = 1 / lines.length;
   return {
     trip: {
-      legs: [{ shape: encodeLine(line), maneuvers: [{ begin_shape_index: 0, end_shape_index: line.length - 1, time, length, street_names: ['Example Highway'] }] }],
+      legs: lines.map((line) => ({ shape: encodeLine(line), maneuvers: [{ begin_shape_index: 0, end_shape_index: line.length - 1, time: time * part, length: length * part, street_names: ['Example Highway'] }] })),
       summary: { length, time, has_toll: false, has_highway: true },
     },
   };

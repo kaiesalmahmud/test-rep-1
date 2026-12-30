@@ -67,11 +67,10 @@ export function compareTimes(samples, places, departure, { isEarlier = false, no
 // One hazardous point outweighs any number that only need care, so a drive with less
 // risk is never a rougher one. An alert counts at each point that it covers.
 function totalRisk(forecasts, alerts) {
-  const covers = alerts.flatMap(({ level, stretches }) => stretches.map(({ from, to }) => ({ level, from: from.time, to: to.time })));
-  const levels = forecasts.map(({ level, time }) => Math.max(level, ...covers.filter(({ from, to }) => time >= from && time <= to).map((alert) => alert.level)));
-  // A storm can lie between two points.
-  const missed = Math.max(0, ...covers.map(({ level }) => level));
-  if (missed > Math.max(...levels)) levels.push(missed);
+  const covers = ({ stretches }, { time }) => stretches.some(({ from, to }) => time >= from.time && time <= to.time);
+  const levels = forecasts.map((point) => Math.max(point.level, ...alerts.filter((alert) => covers(alert, point)).map(({ level }) => level)));
+  // A storm between two points counts like one more point.
+  levels.push(...alerts.filter((alert) => !forecasts.some((point) => covers(alert, point))).map(({ level }) => level));
   return levels.reduce((total, level) => total + [0, 1, 1000][level], 0);
 }
 
