@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
-import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, snapshotOf } from '../site/js/saved.js';
+import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, leftTrip, keepLeft, snapshotOf } from '../site/js/saved.js';
 
 const memory = (start) => {
   const kept = new Map(start ? [['trips', start]] : []);
-  return { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
+  return { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) };
 };
 const ids = (storage) => listTrips(storage).map(({ id }) => id);
 
@@ -38,6 +38,18 @@ test('keeps the trip on show apart from the saved ones', () => {
   assert.equal(lastTrip(null), null);
   keepLast(storage, { id: 'without a link' });
   assert.equal(lastTrip(storage), null);
+});
+
+test('keeps the trip that was left, and none on show any more', () => {
+  const storage = memory();
+  assert.equal(leftTrip(storage), null);
+  keepLast(storage, { hash: '#link=a' });
+  keepLeft(storage, { hash: '#link=a', end: Infinity });
+  assert.equal(lastTrip(storage), null);
+  assert.deepEqual(leftTrip(storage), { hash: '#link=a', end: Infinity });
+  keepLeft(storage, null);
+  assert.equal(leftTrip(storage), null);
+  assert.equal(leftTrip(null), null);
 });
 
 test('has no trips where nothing can be read, and says when it cannot save', () => {

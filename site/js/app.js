@@ -12,7 +12,7 @@ import { loadStates, stateLines, rulesChanged } from './states.js';
 import { markZones, nameZone, offsetAt } from './zones.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, tripId, readShareLink, chooseDeparture } from './share.js';
-import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, snapshotOf } from './saved.js';
+import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, leftTrip, keepLeft, snapshotOf } from './saved.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { loadScenic, scenicNear, pickScenic, lightAt } from './scenic.js';
 import { visibleMarkers, lineStretches, lineKey, MARKER_SIZE } from './markers.js';
@@ -211,6 +211,48 @@ function open(shared, saved) {
   check(null, shared.from, shared, saved);
 }
 window.addEventListener('hashchange', openShared);
+// Going back from a sample leads to the first page, where its link was.
+window.addEventListener('popstate', () => { if (!location.hash) startOver(); });
+$('samples').addEventListener('click', ({ target }) => {
+  // The same address again is no change, but may be another try.
+  if (target.hash && target.hash === location.hash) openShared();
+});
+$('new-trip').addEventListener('click', startOver);
+$('go-back').addEventListener('click', () => open(readShareLink(left.hash), left));
+
+// Shows the first page as it was, with a way back to the trip. A sample needs none.
+function startOver() {
+  // An older forecast keeps the time that it is from.
+  const shown = trip && !trip.isOffline ? entryOf(trip) : lastTrip(tabStorage);
+  request += 1;
+  waffleRequest += 1;
+  scenicRequest += 1;
+  dropSlide();
+  if (map) resizeMap(false);
+  [trip, lastFound, opened] = [];
+  if (shown && !isSample(shown)) left = shown;
+  noteLeft();
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  $('link').value = '';
+  [isTyping, isTiming] = [false, false];
+  setUpDeparture();
+  $('show-waffles').checked = false;
+  $('show-scenic').checked = false;
+  nameStopsButton();
+  showStopKinds(false);
+  hideResult();
+  showLink();
+  $('status').textContent = '';
+  $('progress').textContent = '';
+  $('use-position').hidden = true;
+  showSaved();
+  $('trip').focus({ preventScroll: true });
+  scrollTo(0, 0);
+}
+
+function isSample({ id }) {
+  return [...$('samples').querySelectorAll('a')].some(({ hash }) => tripId(readShareLink(hash).link) === id);
+}
 
 // Storage is not there at all in some private windows.
 function storageNamed(name) {
@@ -222,6 +264,16 @@ function storageNamed(name) {
 }
 const storage = storageNamed('localStorage');
 const tabStorage = storageNamed('sessionStorage'); // Ends with the browser tab.
+// The trip that was left for the first page.
+let left = leftTrip(tabStorage);
+
+function noteLeft() {
+  try {
+    keepLeft(tabStorage, left);
+  } catch {
+    // It is still here until the page loads again.
+  }
+}
 
 // The link and its start are what makes it the same trip.
 const idOf = ({ link, stops: [start] }) => tripId(link, start.name === 'Your location' ? start : undefined);
@@ -280,6 +332,9 @@ function keepSaved(shown) {
 function showSaved() {
   const trips = listTrips(storage);
   $('saved').hidden = trips.length === 0;
+  // A saved one is in the list already.
+  $('go-back').hidden = !left || trips.some(({ id }) => id === left.id);
+  if (left) $('go-back').querySelector('strong').textContent = left.name;
   $('saved-list').replaceChildren(...trips.map((entry) => {
     const item = add(null, 'li');
     const button = add(item, 'button', 'open');
@@ -292,6 +347,10 @@ function showSaved() {
     remove.setAttribute('aria-label', `Remove ${entry.name}`);
     remove.addEventListener('click', () => {
       removeTrip(storage, entry.id);
+      if (left?.id === entry.id) {
+        left = null;
+        noteLeft();
+      }
       showSaved();
       ($('saved-list').querySelector('.remove') ?? ($('link-part').hidden ? $('type-link') : $('link'))).focus();
     });

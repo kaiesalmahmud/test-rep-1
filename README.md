@@ -56,6 +56,8 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 - **Share a trip** as a link. Anyone who has the link can see the places and
   times in it, and your position if you started from it.
 - **Change** the link, the start time or the units.
+- **Start over** with New trip. The first page keeps a way back to the trip you left.
+- **Try a sample trip** from the first page, with the weather of the moment.
 
 ## What to keep in mind
 
