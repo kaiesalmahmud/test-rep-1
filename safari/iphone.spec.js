@@ -423,6 +423,7 @@ test('has a small map of the drive, which opens the large one', async ({ page })
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Zoom in' }).tap();
   await page.getByRole('button', { name: 'Close map' }).tap();
   await expect(map).not.toHaveClass(/full/);
+  await page.waitForTimeout(600); // Longer than the last zoom takes to end.
   await expectWholeRoute(map);
   await expect(peek).toBeFocused();
 });
@@ -447,6 +448,16 @@ test('has the map below the tools on a wide screen, and the small one again on a
   await expect(page.locator('#peek')).toBeFocused();
   await expect(map).toHaveJSProperty('inert', true);
   await expectWholeRoute(map);
+});
+
+test('fits the route again when the screen became wide while the map was open', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Open map' }).tap();
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(page.locator('#waffle-note + #map-space')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#map')).not.toHaveClass(/full/);
+  await expectWholeRoute(page.locator('#map'));
 });
 
 test('shows the trip without a map when its library does not load', async ({ page, context }) => {

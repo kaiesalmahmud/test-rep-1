@@ -33,7 +33,6 @@ const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: 
 const isWide = matchMedia('(min-width: 60rem)');
 const mapPlace = $('map-space').previousElementSibling;
 let mapOpener;
-let isFitting = false;
 let map;
 let layer;
 let markerLayer;
@@ -1486,9 +1485,6 @@ function draw(points, forecasts, light, route, pieces) {
     layer = L.featureGroup().addTo(map);
     markerLayer = L.layerGroup().addTo(map);
     map.on('zoomend', updateMarkers);
-    // The small map always has the whole route, also when a move of the large one
-    // ends after it was closed.
-    map.on('moveend', () => { if ($('map').inert && !isFitting && !isRouteFitted()) fitMap(); });
     addSizeButton();
     addKey();
     // The box around it gives way to the text above.
@@ -1518,7 +1514,6 @@ function draw(points, forecasts, light, route, pieces) {
 }
 
 function fitMap() {
-  isFitting = true;
   // Without `reset`, the map does nothing in the middle of a zoom.
   const now = { animate: false, reset: true };
   // The small map has only its button at the top.
@@ -1527,11 +1522,11 @@ function fitMap() {
   // the route is fitted between them.
   else map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], ...now });
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
-  isFitting = false;
 }
 
 function isRouteFitted() {
-  return map.getZoom() === fitted.zoom && map.getCenter().equals(fitted.center);
+  // A new size moves the middle by up to a pixel.
+  return map.getZoom() === fitted.zoom && map.project(map.getCenter()).distanceTo(map.project(fitted.center)) < 2;
 }
 
 // A view the viewer chose stays. The whole route is fitted to the new size.
@@ -1585,7 +1580,9 @@ function placeMap() {
   else $('choices').before(space);
   lockMap();
   // Moving an element takes the focus from what is in it.
-  if (space.contains(used)) used.focus({ preventScroll: true });
+  if (!space.contains(used)) return;
+  used.focus({ preventScroll: true });
+  if (document.activeElement !== used) $('peek').focus({ preventScroll: true });
 }
 
 // The small map is only a picture that opens the large one, so that a finger that
@@ -1610,7 +1607,10 @@ function resizeMap(isFull) {
   $('map').classList.toggle('full', isFull);
   lockMap();
   refitMap(isWhole);
+  // A zoom in progress ends only now, and would leave the small map with a part.
+  if (!isFull) setTimeout(refitMap, 400);
   if (!isFull && isUsed && !isWide.matches) (mapOpener ?? $('peek')).focus({ preventScroll: true });
+  if (!isFull) mapOpener = null;
   map.scrollWheelZoom[isFull ? 'enable' : 'disable']();
 }
 
