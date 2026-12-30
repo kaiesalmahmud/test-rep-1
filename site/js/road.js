@@ -59,7 +59,12 @@ export function roadRows({ forecasts, light, alerts, waffles, scenic = [], stops
     if (next?.isDay === row.isDay) row.skyAfter = next.sky;
     else row.skyAfter = (row.kind !== 'turn' && row.skyBetween.at(-1)?.sky) || row.sky;
     // The night on the other side of the horizon.
-    if (row.kind === 'turn') row.night = row.name === 'Sunrise' ? rows[i - 1].skyAfter : next.sky;
+    if (row.kind === 'turn') {
+      const beyond = row.name === 'Sunrise' ? rows[i - 1] : next;
+      // In a short northern night, that can be the other horizon, which is by day.
+      if (beyond.kind === 'turn') row.night = skyAt(sunAt(row, first.arrival + row.time).height, 0, false);
+      else row.night = row.name === 'Sunrise' ? beyond.skyAfter : beyond.sky;
+    }
   });
   return rows;
 }

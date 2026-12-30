@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import { standIn, forecast, NOW, SHORT_LINK, FULL_LINK, WAFFLE_HOUSE } from './services.js';
+import { standIn, forecast, drive, NOW, SHORT_LINK, FULL_LINK, WAFFLE_HOUSE } from './services.js';
 
 // Each test starts on the app's first page, and fails if a script does.
 const test = base.extend({
@@ -120,6 +120,51 @@ test('unfolds the other times to leave, and folds them again', async ({ page }) 
   await expect(routes).toBeHidden();
 });
 
+test('has the other times and routes side by side, and unfolds one of them', async ({ page, context }) => {
+  await context.route((url) => url.hostname === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('/route'), (route) => route.fulfill({ json: { ...drive(), alternates: [drive()] } }));
+  await showTrip(page);
+  const [times, routes] = [page.getByRole('button', { name: 'Other times' }), page.getByRole('button', { name: 'Another route' })];
+  expect((await times.boundingBox()).y).toBe((await routes.boundingBox()).y);
+  await times.tap();
+  await routes.tap();
+  await expect(page.locator('#route-list button')).toHaveCount(2);
+  await expect(page.locator('#times-to-leave')).toBeHidden();
+  await expect(times).toHaveAttribute('aria-expanded', 'false');
+  // Another trip starts folded.
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByLabel('Google Maps directions link').fill(`${FULL_LINK}?entry=ttu`);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(routes).toBeVisible();
+  await expect(page.locator('#routes')).toBeHidden();
+});
+
+test('says what to expect at a better time to leave', async ({ page, context }) => {
+  const dryFrom = Date.parse('2027-01-12T06:00:00Z') / 1000;
+  await context.route((url) => url.hostname === 'api.open-meteo.com', (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const { hourly } of places) hourly.weather_code = hourly.weather_code.map((code, i) => (hourly.time[i] >= dryFrom ? 1 : code));
+    return route.fulfill({ json: places });
+  });
+  await showTrip(page);
+  const later = page.getByRole('button', { name: /^Leave Mon\s11:00\sPM instead No rough weather, all in the dark$/ });
+  await later.tap();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 11:00 PM');
+  await expect(page.locator('#verdict')).toContainText('no rough weather');
+});
+
+test('keeps a long range of temperatures beside the icon', async ({ page }) => {
+  await showTrip(page);
+  const line = page.locator('#road > .weather .weather-line').nth(1);
+  for (const width of [320, 353, 360, 375, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const range of ['98 to 104°F', '-25 to -10°C']) {
+      await line.locator('.temperature').evaluate((item, text) => { item.textContent = text; }, range);
+      const [icon, temperature] = [await line.locator('.icon').boundingBox(), await line.locator('.temperature').boundingBox()];
+      expect(temperature.x, `${range} at ${width}`).toBeGreaterThan(icon.x + icon.width);
+    }
+  }
+});
+
 test('sets a time to leave and a time to arrive', async ({ page }) => {
   await page.getByLabel('Leaving').fill('2027-01-12T08:00');
   await showTrip(page);
@@ -173,6 +218,7 @@ test('keeps the trip when the page loads again, also without a signal', async ({
   await page.reload();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
   await expect(page.locator('#open-stops')).toBeHidden();
+  await expect(page.locator('#choices')).toBeHidden();
   await expect(page.locator('#stop-kinds')).toBeHidden();
   await expect(page.locator('#road > .weather')).toHaveCount(4);
 });
@@ -202,7 +248,7 @@ test('makes an official alert stand out, also on the map', async ({ page, contex
   await page.getByLabel('Google Maps directions link').fill(FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   const alert = page.getByRole('button', { name: /^Winter Storm Warning/ });
-  await expect(alert).toContainText(/^Winter Storm Warning\d stretches from 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM$/);
+  await expect(alert).toContainText(/^Winter Storm Warning \d stretches from 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM\s*$/);
   await expect(alert).toHaveCSS('background-color', 'rgb(179, 35, 26)');
   // The verdict is about the same alert, so one button is enough.
   await expect(page.locator('#show-worst')).toBeHidden();
@@ -212,6 +258,16 @@ test('makes an official alert stand out, also on the map', async ({ page, contex
   await expect(page.locator('#strip .levels > span')).toHaveCount(1);
   await page.getByRole('button', { name: 'Map', exact: true }).tap();
   await expect(page.locator('#map-key li')).toHaveText(['Hazardous']);
+});
+
+test('names the other alerts, and shows a milder one in yellow', async ({ page, context }) => {
+  const alert = (id, event) => ({ properties: { id, event, messageType: 'Alert', severity: 'Moderate', senderName: 'NWS Example', onset: '2027-01-11T12:00:00Z', ends: '2027-01-12T12:00:00Z', description: 'Made up.' } });
+  await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.fulfill({ json: { features: new URL(route.request().url()).searchParams.has('point') ? [alert('1', 'Wind Advisory'), alert('2', 'Flood Watch')] : [] } }));
+  await showTrip(page);
+  const button = page.locator('#alert-first');
+  await expect(button).toHaveCSS('background-color', 'rgb(255, 194, 26)');
+  await expect(button).toContainText('Also Flood Watch');
+  await expect(page.locator('#show-worst')).toBeVisible();
 });
 
 test('opens a saved trip without a signal', async ({ page, context }) => {
@@ -226,6 +282,7 @@ test('opens a saved trip without a signal', async ({ page, context }) => {
   await page.locator('#saved-list .open').tap();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
   await expect(page.locator('#open-stops')).toBeHidden();
+  await expect(page.locator('#choices')).toBeHidden();
   await expect(page.locator('#stop-kinds')).toBeHidden();
   await expect(page.locator('#road > .weather')).toHaveCount(4);
 });

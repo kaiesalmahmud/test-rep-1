@@ -37,10 +37,9 @@ let trip;
 let lastFound;
 let opened;
 let fitted;
-// The lines on the road that are filled in later, by forecast point or Waffle House.
 // The buttons above the road, with what each unfolds.
 const CHOICES = [['open-times', 'times-to-leave'], ['open-routes', 'routes']];
-
+// The lines on the road that are filled in later, by forecast point or Waffle House.
 let placeLines = new Map();
 let pointLines = new Map();
 let detourLines = new Map();
@@ -530,6 +529,7 @@ function hideResult() {
   $('share-status').textContent = '';
   $('result').hidden = true;
   $('result').inert = false;
+  showChoice(null);
   document.body.classList.remove('has-trip');
 }
 
@@ -1201,7 +1201,7 @@ function show(shown) {
   $('advice').textContent = isOffline || better ? '' : isUnderWay ? 'This trip has already started.' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
   $('leave-later').hidden = !better;
   if (better) {
-    $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead`;
+    $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead `;
     add($('leave-later'), 'span', '', nameBetter(worst, better, units, alertsFor(shown, better.forecasts).length > 0));
   }
   // What was asked for stays, though the drive can end a minute before it.

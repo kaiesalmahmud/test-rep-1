@@ -158,3 +158,10 @@ test('lets the sky brighten until the sunrise, without turning back to night', (
   assert.equal(night.skyAfter, night.skyBetween.at(-1).sky);
   assert.ok(luminance(night.skyAfter) > luminance(night.sky));
 });
+
+test('keeps the night dark between a sunset and a sunrise right after it', () => {
+  const rows = trip({ start: '2026-03-20T15:20:00Z', codes: Array(8).fill(0), light: { turns: [{ name: 'Sunset', at: point(3.1) }, { name: 'Sunrise', at: point(3.5) }] } });
+  const [sunset, sunrise] = rows.filter(({ kind }) => kind === 'turn');
+  assert.equal(rows.indexOf(sunrise), rows.indexOf(sunset) + 1);
+  for (const { night, sky } of [sunset, sunrise]) assert.ok(luminance(night) < luminance(sky) / 2);
+});

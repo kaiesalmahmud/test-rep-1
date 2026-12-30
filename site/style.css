@@ -224,7 +224,7 @@ body:has(#map.full) { overflow: hidden; }
 .road > .turn::after { inset-inline: -12%; height: 2.5rem; background: var(--night-sky); box-shadow: 0 0 .75rem .125rem #fff1b8; }
 .road > .sunset { --edge: 100%; }
 .road > .sunset::after { bottom: -1px; border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
-.road > .sunset .what { padding-bottom: 4.75rem; }
+.road > .sunset :is(.when, .what) { padding-bottom: 4.75rem; }
 .road > .sunrise { --edge: 0%; }
 .road > .sunrise::after { top: -1px; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
 .road > .sunrise :is(.when, .what) { padding-top: 4rem; }
@@ -261,7 +261,8 @@ body:has(#map.full) { overflow: hidden; }
 .weather-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .625rem; }
 .weather-line .icon { width: 2.5rem; height: 2.5rem; margin-left: -.1875rem; }
 .weather-line .label { flex: 1 0 100%; }
-.temperature { white-space: nowrap; font-size: 1.75rem; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+/* Small enough for a range such as “-25 to -10°C” to stay beside the icon. */
+.temperature { white-space: nowrap; font-size: clamp(1.375rem, calc((100vw - 13.9rem) * .165), 1.75rem); line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .weather .when { padding-top: 1.25rem; }
 .weather .lane { padding-top: 1.125rem; }
 .when .distance { font-size: .875rem; }
@@ -301,7 +302,6 @@ body:has(#map.full) { overflow: hidden; }
 @media (max-width: 22rem) {
   .road > li { grid-template-columns: 4.25rem 2.25rem minmax(0, 1fr); }
   .weather-line .icon { width: 2rem; height: 2rem; }
-  .temperature { font-size: 1.375rem; }
 }
 @media (min-width: 40rem) {
   #start { padding-inline: 1rem; }

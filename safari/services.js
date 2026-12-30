@@ -29,7 +29,7 @@ export async function standIn(context) {
   await answer('http://localhost:4173/data/waffle-houses.json', (route) => route.fulfill({ json: [[MIDDLE.lat, MIDDLE.lon, ...WAFFLE_HOUSE.split(', ')]] }));
 }
 
-function drive() {
+export function drive() {
   const [length, time] = [322, 3 * HOUR];
   const line = [START, MIDDLE, END];
   return {
