@@ -39,6 +39,15 @@ async function showWaffles(page) {
   await page.getByText('Waffle Houses', { exact: true }).tap();
 }
 
+// The weather at both ends is within the map.
+async function expectWholeRoute(map) {
+  await expect.poll(() => map.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const pins = [...element.querySelectorAll('.leaflet-marker-icon')].map((pin) => pin.getBoundingClientRect());
+    return pins.length > 1 && pins.every(({ left, right, top, bottom }) => left >= box.left && right <= box.right && top >= box.top && bottom <= box.bottom);
+  }), 'the whole route is on the map').toBe(true);
+}
+
 async function expectNoSidewaysScroll(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'pixels too wide').toBeLessThanOrEqual(0);
 }
@@ -393,6 +402,72 @@ test('sets a time to leave and a time to arrive', async ({ page }) => {
   await expect(page.locator('#leave')).toContainText('Leave Tue 3:00 PM');
 });
 
+test('has a small map of the drive, which opens the large one', async ({ page }) => {
+  await showTrip(page);
+  const [map, peek] = [page.locator('#map'), page.getByRole('button', { name: 'Open map' })];
+  await expect(map.locator('.leaflet-marker-icon').first()).toBeVisible();
+  // Only a picture, so that the page scrolls under a finger on it.
+  await expect(map).toHaveJSProperty('inert', true);
+  await expect(page.locator('#map-size')).toBeHidden();
+  await expect(map).toContainText('OpenStreetMap');
+  // Below the answer, and all of it opens the large one.
+  const [answer, space, button] = await Promise.all(['#answer', '#map-space', '#peek'].map((id) => page.locator(id).boundingBox()));
+  expect(space.y).toBeGreaterThanOrEqual(answer.y + answer.height);
+  expect(button).toEqual(space);
+  await expectWholeRoute(map);
+  await expectNoSidewaysScroll(page);
+  await peek.tap();
+  await expect(map).toHaveClass(/full/);
+  await expect(map).toHaveJSProperty('inert', false);
+  // Closer, which leaves out the ends of the route.
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Zoom in' }).tap();
+  await page.getByRole('button', { name: 'Close map' }).tap();
+  await expect(map).not.toHaveClass(/full/);
+  await page.waitForTimeout(600); // Longer than the last zoom takes to end.
+  await expectWholeRoute(map);
+  await expect(peek).toBeFocused();
+});
+
+test('has the map below the tools on a wide screen, and the small one again on a narrow one', async ({ page }) => {
+  const { width, height } = page.viewportSize();
+  await showTrip(page);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const map = page.locator('#map');
+  await expect(map).toHaveJSProperty('inert', false);
+  await expect(page.locator('#peek')).toBeHidden();
+  const isBelowTools = () => page.evaluate(() => document.getElementById('map').getBoundingClientRect().top >= document.getElementById('bar').getBoundingClientRect().bottom);
+  expect(await isBelowTools()).toBe(true);
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Zoom in' }).tap();
+  // The focus stays on the button of the large map, and goes to the small one.
+  await page.getByRole('button', { name: 'Full screen' }).tap();
+  await page.locator('#map-size').focus();
+  await page.setViewportSize({ width, height });
+  await expect(page.locator('#map-space + #choices')).toHaveCount(1);
+  await expect(page.locator('#map-size')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#peek')).toBeFocused();
+  await expect(map).toHaveJSProperty('inert', true);
+  await expectWholeRoute(map);
+});
+
+test('fits the route again when the screen became wide while the map was open', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Open map' }).tap();
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(page.locator('#waffle-note + #map-space')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#map')).not.toHaveClass(/full/);
+  await expectWholeRoute(page.locator('#map'));
+});
+
+test('shows the trip without a map when its library does not load', async ({ page, context }) => {
+  await context.route(/leaflet.*\.js/, (route) => route.abort());
+  await page.reload();
+  await showTrip(page);
+  await expect(page.locator('#map-space')).toBeHidden();
+  await expect(page.locator('#open-map')).toBeHidden();
+});
+
 test('opens the map over the whole screen, and copies an address from it', async ({ page }) => {
   await showTrip(page);
   await showWaffles(page);
@@ -406,7 +481,9 @@ test('opens the map over the whole screen, and copies an address from it', async
   await expect(page.locator('.leaflet-popup')).toContainText(WAFFLE_HOUSE);
   await expect(page.locator('.leaflet-popup')).toContainText('Address copied');
   await page.getByRole('button', { name: 'Close map' }).tap();
-  await expect(page.locator('#map')).toBeHidden();
+  await expect(page.locator('#map')).not.toHaveClass(/full/);
+  await expect(page.locator('.leaflet-popup')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Map', exact: true })).toBeFocused();
 });
 
 test('shares a link that opens the same trip', async ({ page }) => {
@@ -499,6 +576,16 @@ test('keeps the trip on show when the one that was left is removed', async ({ pa
   await expect(page.locator('#places')).toHaveText('Miami to Key West');
 });
 
+test('shows the sample trips as road signs beside each other, unlike the choices above', async ({ page }) => {
+  const samples = page.locator('#samples a');
+  await expect(samples).toHaveText(['Miami to Key West', 'Denver to Moab', 'New York to Boston']);
+  const tops = await samples.evaluateAll((all) => all.map((item) => item.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+  await expect(samples.first()).toHaveCSS('background-color', 'rgb(11, 93, 59)');
+  await expect(page.locator('#type-link')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expectNoSidewaysScroll(page);
+});
+
 test('opens a sample trip with one tap, and keeps the way back to an own trip', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'New trip' }).tap();
@@ -548,7 +635,7 @@ test('tries a sample again after it did not load', async ({ page, context }) => 
   await sample.tap();
   await expect(page.locator('#status')).toHaveClass('error');
   await context.unroute(isForecast, fail);
-  await sample.tap();
+  await sample.locator('b').tap();
   await expect(page.locator('#places')).toHaveText('Miami to Key West');
 });
 
@@ -570,6 +657,8 @@ test('makes an official alert stand out, also on the map', async ({ page, contex
   const alert = page.getByRole('button', { name: /^Winter Storm Warning/ });
   await expect(alert).toContainText(/^Winter Storm Warning 3 stretches from 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM\s*$/);
   await expect(alert).toHaveCSS('background-color', 'rgb(179, 35, 26)');
+  // Danger comes before the small map.
+  await expect(page.locator('#alert-first + #map-space')).toBeVisible();
   // The verdict is about the same alert, so one button is enough.
   await expect(page.locator('#show-worst')).toBeHidden();
   await alert.tap();

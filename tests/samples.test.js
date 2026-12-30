@@ -8,7 +8,7 @@ import { nameTrip } from '../site/js/stops.js';
 test('every sample trip is a drive between known positions, with its own name', async () => {
   const page = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
   const [samples] = page.match(/<p id="samples">.*?<\/p>/s);
-  const links = [...samples.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)];
+  const links = [...samples.matchAll(/<a href="([^"]*)">(.*?)<\/a>/g)].map(([all, hash, name]) => [all, hash, name.replace(/<\/?b>/g, '')]);
   assert.equal(links.length, 3);
   for (const [, hash, name] of links) {
     const shared = readShareLink(hash);
