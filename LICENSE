@@ -1,16 +1,13 @@
-MIT License
+Copyright (c) 2026 Kaies Al Mahmud. All rights reserved.
 
-Copyright (c) 2026 Kaies Al Mahmud
+The source of Weathermile is public so that you can read it and learn how it
+works. No license is granted to copy, change, publish, distribute or sell it, or
+any part of it, except where the law or GitHub's Terms of Service allow it.
+Please ask before reusing it.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+This notice does not cover work by others. The font in site/fonts/ and the data
+in site/data/ keep the licenses of their sources. See site/fonts/LICENSE.txt and
+docs/PROJECT.md.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
