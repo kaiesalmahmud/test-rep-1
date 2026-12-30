@@ -1519,11 +1519,13 @@ function draw(points, forecasts, light, route, pieces) {
 
 function fitMap() {
   isFitting = true;
+  // Without `reset`, the map does nothing in the middle of a zoom.
+  const now = { animate: false, reset: true };
   // The small map has only its button at the top.
-  if ($('map').inert) map.fitBounds(fitted.bounds, { paddingTopLeft: [28, 64], paddingBottomRight: [28, 36], animate: false });
+  if ($('map').inert) map.fitBounds(fitted.bounds, { paddingTopLeft: [28, 64], paddingBottomRight: [28, 36], ...now });
   // The buttons of the large one lie along the top and the key along the bottom, so
   // the route is fitted between them.
-  else map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], animate: false });
+  else map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], ...now });
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
   isFitting = false;
 }
