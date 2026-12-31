@@ -64,6 +64,23 @@ test('suggests no other time before the alerts are known, or once the drive has 
   assert.ok(driveOf(planFor(), answersFor(rain), NOON).better);
 });
 
+test('looks for an earlier time when there is one to arrive, but not before now', () => {
+  const plan = frozen(planFor({ departure: NOON + 3 * HOUR, arriveBy: '2027-01-11T17:00', isByArrival: true }));
+  // Rain from 3 PM on.
+  const { places: [place], ...rest } = answersFor();
+  const wet = { ...place, hourly: { ...place.hourly, weather_code: place.hourly.time.map((at) => (at < NOON + 3 * HOUR ? 1 : 63)) } };
+  const answers = { ...rest, places: Array(5).fill(wet) };
+  const found = driveOf(plan, answers, NOON);
+  assert.deepEqual([(found.better.departure - NOON) / HOUR, found.hoursCompared], [0, 3]);
+  assert.deepEqual([driveOf(plan, answers, NOON + 2 * HOUR).hoursCompared], [1]);
+});
+
+test('takes chosen stops of both kinds in the order of the road', () => {
+  const plan = planFor({ chosen: true, kinds: { waffles: true, scenic: true } });
+  plan.route.scenic = [{ name: 'Overlook', distance: 50000, chosen: true }, { name: 'Falls', distance: 150000, chosen: false }];
+  assert.deepEqual(chosenOn(plan).map(({ name }) => name), ['Overlook', 'Waffle House']);
+});
+
 test('meets an alert later after a stop before it', () => {
   const [from, to] = [1.5, 2].map((hour) => ({ lat: 40, lon: -95 + hour, time: hour * HOUR, distance: hour * 100000 }));
   // Over by 2 PM, and an hour more for drives that run late.
@@ -93,6 +110,9 @@ test('leaves earlier for a stop to arrive on time, but not before now', () => {
   assert.deepEqual([(inTime.plan.departure - NOON) / HOUR, inTime.plan.isByArrival, inTime.isLate], [2, true, false]);
   const tooLate = countStops(plan, before, NOON + 2.5 * HOUR, false);
   assert.deepEqual([(tooLate.plan.departure - NOON) / HOUR, tooLate.plan.isByArrival, tooLate.isLate], [3, false, true]);
+  // Who left on time a moment ago is not late.
+  const justLeft = countStops({ ...plan, departure: NOON + 2 * HOUR }, before, NOON + 2 * HOUR + 60, false);
+  assert.deepEqual([(justLeft.plan.departure - NOON) / HOUR, justLeft.plan.isByArrival, justLeft.isLate], [2, true, false]);
   // Once under way, the drive only gets longer.
   const begun = countStops(plan, before, NOON + 4 * HOUR, true);
   assert.deepEqual([begun.plan.departure, begun.plan.arriveBy, begun.isLate], [plan.departure, null, false]);
