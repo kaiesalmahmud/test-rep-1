@@ -7,7 +7,7 @@ import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
 import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, shift, withPauses } from './stops.js';
-import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, stopImpact, leaveAt, leavingFor, timeDrive } from './plan.js';
+import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, stopImpact, leaveAt, leaveOn, leavingFor, timeDrive } from './plan.js';
 import { lightAlong } from './sun.js';
 import { loadStates, stateLines, rulesChanged } from './states.js';
 import { isFarDay, markZones, nameZone } from './zones.js';
@@ -48,6 +48,8 @@ let markers = [];
 // only as a whole, together with the drive that follows from them.
 let trip;
 let lastFound;
+// The answers for each route that was looked at, for as long as the page is open.
+const answersOn = new WeakMap();
 // The trip on show while another route or time for it is looked up, in case that fails.
 let held;
 // The route that could not be shown.
@@ -1036,21 +1038,20 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared, askFor(errand), isOpened && opened.isShared);
     if (id !== request) return;
     const kinds = chosenKinds();
-    const timed = timeDrive({ stops, route, kinds });
     // On another route, the time to arrive that was asked for stays, if it still can.
     const wanted = isUnderWay || isOld ? null : found?.arriveBy;
-    const now = thisMinute();
-    const leaving = wanted ? leavingFor(wanted, found.forecasts, timed.samples.at(-1).time) : null;
-    const isByArrival = leaving !== null && leaving >= now;
-    if (wanted) departure = isByArrival ? leaving : now;
+    const { timed, isByArrival, ...then } = leaveOn({ stops, route, kinds }, wanted, found?.forecasts, departure, thisMinute());
+    departure = then.departure;
+    const kept = isUpdate && found && route !== held?.plan.route ? newAnswersOn(route) : null;
+    const keptForecasts = kept && forecastsAt(timed.samples, kept.places, departure);
     // Until it is on show, the one that is stays the last.
     if (!isUpdate) lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
     if (isUpdate && found) $('progress').textContent = 'Getting the forecast…';
     else say('Getting the forecast…');
     // Alerts keep to the driving times, since the stops can change.
-    let official = NOT_YET;
-    const asked = getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)).then((answer) => (official = answer));
-    const { forecasts, places, fetched } = await getForecasts(timed.samples, departure, askFor(errand));
+    let official = keptForecasts ? kept.official : NOT_YET;
+    const asked = !keptForecasts && getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)).then((answer) => (official = answer));
+    const { forecasts, places, fetched } = keptForecasts ? { ...kept, forecasts: keptForecasts } : await getForecasts(timed.samples, departure, askFor(errand));
     if (id !== request) return;
     say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`].join(' ').trim());
     const plan = { link, stops, routes, route, mode, avoid, kinds, departure, isUnderWay, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival };
@@ -1141,6 +1142,23 @@ function noteRoute(text, failed) {
   $('route-status').textContent = text;
   $('route-status').classList.toggle('error', Boolean(failed));
   $('try-again').hidden = !failed;
+}
+
+// The answers for a route that was looked at, while they are new and none is missing.
+function newAnswersOn(route) {
+  const answers = answersOn.get(route);
+  const isNew = answers && ageOf(answers) < OLD && !answers.official.isPending && !answers.official.missing;
+  return isNew ? answers : null;
+}
+
+// The worst of the weather on a route that was looked at, for the time to leave on it now.
+function weatherOn(route) {
+  const answers = answersOn.get(route);
+  if (!answers || answers.official.isPending) return null;
+  const { plan, drive } = trip;
+  const { timed, departure } = leaveOn({ ...plan, route }, plan.arriveBy, drive.forecasts, plan.departure, thisMinute());
+  const forecasts = forecastsAt(timed.samples, answers.places, route === plan.route ? plan.departure : departure);
+  return forecasts && { ...gravestOf(forecasts, alertsFor({ official: answers.official, pauses: timed.pauses }, forecasts)), age: ageOf(answers) };
 }
 
 function takeRoute(route) {
@@ -2093,6 +2111,7 @@ function show(kept) {
   showTimes(shown);
   $('totals').replaceChildren(add(null, 'span', '', formatDuration(route.duration)), add(null, 'span', 'unseen', ' of driving, '), add(null, 'span', '', units.distance(route.distance)));
   const extras = [
+    route.name && `Via ${route.name}`,
     pauses.length && `${formatDuration(pauses.reduce((total, { seconds }) => total + seconds, 0))} more for stops`,
     route.tolls && !route.unavoided?.includes('tolls') && 'has tolls',
     route.unavoided?.length && `may use ${route.unavoided.join(' and ')}, which your link avoids`,
@@ -2101,6 +2120,7 @@ function show(kept) {
   $('open-routes').hidden = routes.length < 2;
   $('open-routes').textContent = routes.length === 2 ? 'Another route' : `${routes.length - 1} other routes`;
   if (routes.length < 2 && !$('routes').hidden) showChoice(null);
+  if (!isOffline) answersOn.set(route, answers);
   const place = [...$('route-list').children].indexOf(document.activeElement);
   $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
   if (place >= 0) $('route-list').children[place]?.focus({ preventScroll: true });
@@ -2141,6 +2161,17 @@ function routeButton(option, chosen, units) {
   const name = document.createElement('strong');
   name.textContent = option.name ? `Via ${option.name}` : 'Other route';
   button.append(name, ` ${units.distance(option.distance)}, ${formatDuration(option.duration)}${option.tolls ? ', tolls' : ''}`);
+  const looked = weatherOn(option);
+  if (looked) {
+    const { level, worst, alert, age } = looked;
+    button.append(' ');
+    const line = add(button, 'span', 'looked');
+    const mark = add(line, 'span', 'mark level');
+    mark.dataset.level = level;
+    mark.setAttribute('aria-hidden', true);
+    const weather = nameWorst(worst, units);
+    add(line, 'span', '', `${level === 0 ? 'No rough weather' : `${RISK[level]}: ${alert ? alert.event : weather.charAt(0).toUpperCase() + weather.slice(1)}`}${age >= OLD ? `, ${nameAge(age)}` : ''}`);
+  }
   button.addEventListener('click', () => chosen || takeRoute(option));
   return button;
 }

@@ -1732,6 +1732,56 @@ test('keeps the trip when the forecast for another route fails, and tries again'
   await expect(fast).toBeFocused();
 });
 
+test('keeps the weather of the routes that were looked at, and asks for it only once', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  // The slow route has snow, and tolls.
+  await context.route((url) => url.hostname === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('/route'), (route) => {
+    const trip = (time, name, toll) => {
+      const { trip: one } = drive();
+      Object.assign(one.summary, { time, has_toll: toll });
+      Object.assign(one.legs[0].maneuvers[0], { time, street_names: [name] });
+      return one;
+    };
+    return route.fulfill({ json: { trip: trip(3 * 3600, 'I 70', false), alternates: [{ trip: trip(3.5 * 3600, 'US 50', true) }] } });
+  });
+  let asked = 0;
+  await context.route(isForecast, (route) => {
+    asked += 1;
+    return route.fulfill({ json: forecast(new URL(route.request().url()).searchParams, asked === 1 ? 1 : 75) });
+  });
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
+  await expect(page.locator('#extras')).toHaveText('Via I-70');
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  const [fast, slow] = [0, 1].map((i) => page.locator('#route-list button').nth(i));
+  await expect(fast).toHaveText(/^Via I-70 200 mi, 3 h No rough weather$/);
+  await expect(slow).toHaveText(/^Via US 50 200 mi, 3 h 30 min, tolls$/);
+  await page.waitForTimeout(300);
+  expect(asked).toBe(1);
+  await slow.tap();
+  await expect(slow).toHaveText(/tolls Hazardous: Heavy snow$/);
+  await expect(fast).toHaveText(/3 h No rough weather$/);
+  await expect(page.locator('#extras')).toHaveText('Via US 50, has tolls');
+  await expect(page.locator('#alerts-status')).toContainText('No official alerts');
+  // Back and forth, without a question to any service.
+  const requests = [];
+  page.on('request', (request) => { if (!/localhost|tile/.test(new URL(request.url()).hostname)) requests.push(request.url()); });
+  await fast.tap();
+  await expect(fast).toHaveAttribute('aria-pressed', 'true');
+  await expect(fast).toBeFocused();
+  await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
+  await expect(slow).toHaveText(/tolls Hazardous: Heavy snow$/);
+  await slow.tap();
+  await expect(page.locator('#verdict')).toHaveText(/^Heavy snow/);
+  await expect(page.locator('#arrive')).toContainText('12:30 PM');
+  expect(requests).toEqual([]);
+  // An hour later, the forecast is no longer new.
+  await waitMinutes(page, 61);
+  await fast.tap();
+  await expect.poll(() => asked).toBe(3);
+});
+
 // Holds the next forecast back until it is let go.
 async function holdForecast(context) {
   let release;

@@ -70,7 +70,7 @@ Kaies turns `proposed` into `ready`.
 | --- | --- | --- | --- | --- |
 | [0076](../backlog/0076-good-windows.md) Show the good times to leave as windows | Medium | Opportunity: departure windows | 0046, 0051, 0070 | Done |
 | [0077](../backlog/0077-stop-impact.md) Say at once what a stop changes | Medium | Opportunity: stop impact | 0052 | Done |
-| [0078](../backlog/0078-compare-routes.md) Compare the routes | Medium | Opportunity: route comparison | 0053, 0054, 0059 | Ready |
+| [0078](../backlog/0078-compare-routes.md) Compare the routes | Medium | Opportunity: route comparison | 0053, 0054, 0059 | Done |
 | [0079](../backlog/0079-what-changed.md) Say what changed on a saved trip | Medium | N6 | 0047, 0050 | Ready |
 
 ### 7. Final audit
@@ -113,7 +113,7 @@ Kaies turns `proposed` into `ready`.
 | Phone concept | Day and clock, answer, choices, distances, time checked | [0068](../backlog/0068-name-the-clock.md), [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md), [0050](../backlog/0050-refresh-old-forecast.md) | Done |
 | Opportunity | Departure windows | [0076](../backlog/0076-good-windows.md) | Done |
 | Opportunity | Impact of a stop | [0077](../backlog/0077-stop-impact.md) | Done |
-| Opportunity | Route comparison | [0078](../backlog/0078-compare-routes.md) | Ready |
+| Opportunity | Route comparison | [0078](../backlog/0078-compare-routes.md) | Done |
 | Usability session | Try it with people | [0080](../backlog/0080-final-audit.md) | Ready |
 | N1 | Weather and alerts never update while the page stays open | [0050](../backlog/0050-refresh-old-forecast.md) | Done |
 | N2 | The week table is as sure about next Sunday as about tonight | [0051](../backlog/0051-far-ahead.md) | Done |
