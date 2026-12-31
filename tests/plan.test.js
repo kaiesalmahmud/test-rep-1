@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenOn, timeDrive, driveOf, alertsFor, leavingFor, leaveAt, leaveOn, countStops, goodTimes, stopImpact } from '../site/js/plan.js';
+import { chosenOn, timeDrive, driveOf, alertsFor, leavingFor, leaveAt, leaveOn, countStops, goodTimes, steadyAlerts, stopImpact } from '../site/js/plan.js';
 
 const HOUR = 3600;
 const NOON = Date.parse('2027-01-11T18:00:00Z') / 1000; // 12 PM in Chicago.
@@ -231,4 +231,13 @@ test('says when to leave on another route, with its stops', () => {
   // Too late to be there in time, it leaves now.
   const late = at(wanted, NOON + 2 * HOUR);
   assert.deepEqual([late.departure, late.isByArrival], [NOON + 2 * HOUR, false]);
+});
+
+test('finds the alerts that every time to leave meets', () => {
+  const [flood, wind, storm] = [{ event: 'Flood Warning', level: 1 }, { event: 'Wind Advisory', level: 1 }, { event: 'Ice Storm Warning', level: 2 }];
+  assert.deepEqual(steadyAlerts([[flood, wind], [wind, flood], [flood]]), ['Flood Warning']);
+  assert.deepEqual(steadyAlerts([[flood], []]), [], 'one that ends tells the times apart');
+  assert.deepEqual(steadyAlerts([[storm, flood], [storm, flood]]), ['Flood Warning'], 'a hazard marks the times itself');
+  assert.deepEqual(steadyAlerts([[flood], [{ ...flood, level: 2 }]]), [], 'it can become one');
+  assert.deepEqual(steadyAlerts([]), []);
 });

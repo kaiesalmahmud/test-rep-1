@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, nameWorst, nameDetails, nameFold, gravestOf, advise, nameBetter, nameChange, nameDangers, nameUnknown, nameGaps, nameAge } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameWorst, nameDetails, nameFold, gravestOf, advise, nameBetter, nameShorter, nameChange, nameDangers, nameUnknown, nameGaps, nameAge } from '../site/js/advice.js';
 import { skyAt } from '../site/js/road.js';
 
 const units = { speed: (k) => `${k} km/h` };
@@ -65,6 +65,24 @@ test('names the alert that a better time to leave misses', () => {
   assert.equal(nameBetter(point(1, 'Rain'), later(point(1, 'Rain')), units, { alertsNow }), 'Rain at worst, misses the Ice Storm Warning');
   // One of the same name can be less severe.
   assert.equal(nameBetter(point(1, 'Rain'), later(point(1, 'Rain')), units, { alertsNow, alerts: [{ event: 'Ice Storm Warning', level: 1 }] }), 'Rain at worst, but with a milder Ice Storm Warning');
+});
+
+test('says when a better time to leave only has less road under the same alert', () => {
+  const miles = { ...units, distance: (m) => `${Math.round(m / 1609)} mi` };
+  const flood = (...lengths) => ({ event: 'Flood Warning', level: 1, stretches: lengths.map((length) => ({ from: { distance: 1000 }, to: { distance: 1000 + length * 1609 } })) });
+  const say = (alertsNow, alerts, { now = [point(0)], then = [point(0)], ...rest } = {}) => nameShorter(now, { ...later(...then), ...rest }, miles, { alerts, alertsNow });
+  assert.deepEqual(say([flood(13, 4, 1)], [flood(4, 1)]), { event: 'Flood Warning', text: 'On 5 mi of the drive instead of 18 mi' });
+  // The one that shrinks most is named, of the kinds that both drives meet.
+  const wind = (length) => ({ ...flood(length), event: 'Wind Advisory' });
+  assert.equal(say([flood(5), wind(30)], [wind(10), flood(4)]).event, 'Wind Advisory');
+  assert.equal(say([{ ...flood(9), level: 2 }], [{ ...flood(3), level: 2 }]).text, 'On 3 mi of the drive instead of 9 mi, still hazardous');
+  // There is more to say, or no length to tell.
+  assert.equal(say([flood(9)], []), null, 'the alert is missed');
+  assert.equal(say([], []), null);
+  assert.equal(say([{ ...flood(9), level: 2 }], [flood(3)]), null, 'it is milder');
+  assert.equal(say([flood(9)], [flood(3)], { now: [point(1)] }), null, 'the weather is better too');
+  assert.equal(say([flood(9)], [flood(9)]), null);
+  assert.equal(say([flood(9)], [flood(0)]), null, 'known at one point only');
 });
 
 test('says when waiting does not help', () => {

@@ -87,6 +87,13 @@ export function alertsFor({ official, pauses }, forecasts) {
   return alertsAt(alerts, forecasts[0].arrival, forecasts.at(-1).drive / (forecasts.length - 1));
 }
 
+// The alerts that make no difference between the times to leave, since each of them meets
+// one. `lists` has the alerts met at each time. One that is hazardous at any of them still
+// marks the times itself.
+export function steadyAlerts([first = [], ...others]) {
+  return first.filter(({ event }) => [first, ...others].every((met) => met.some((alert) => alert.event === event && alert.level < 2))).map(({ event }) => event);
+}
+
 // How far the clock at a point is from UTC at any moment.
 export function clockOf({ zone, offset }) {
   return (seconds) => offsetAt(zone, seconds, offset);
