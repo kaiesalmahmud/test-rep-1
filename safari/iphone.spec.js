@@ -19,6 +19,8 @@ const test = base.extend({
 // The first page keeps the field folded where it can paste.
 async function typeLink(page, link) {
   const unfold = page.getByRole('button', { name: 'Type a link' });
+  // A computer has the field from the start, a moment after the window gets its size.
+  if (page.viewportSize().width >= 960) await expect(unfold).toBeHidden();
   if (await unfold.isVisible()) await unfold.tap();
   await page.getByLabel('Google Maps directions link').fill(link);
 }
@@ -265,14 +267,30 @@ test('shows the field for the link at once on a computer, and folds it on a phon
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(link).toBeHidden();
   await page.setViewportSize({ width: 1366, height: 768 });
-  // Not from under who is about to paste, as when a tablet is turned.
-  await link.focus();
-  await page.setViewportSize({ width: 820, height: 1180 });
-  await expect(link).toBeFocused();
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await link.fill(FULL_LINK);
-  await page.setViewportSize({ width: 393, height: 852 });
+  // A link that is there stays in sight.
+  await expect(link).toBeVisible();
+  const setLink = (value) => link.evaluate((input, text) => { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); }, value);
+  await setLink(FULL_LINK);
+  const unfold = page.getByRole('button', { name: 'Type a link' });
+  // Two frames after the page has learned of its new size.
+  const narrow = async () => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.waitForFunction(() => !matchMedia('(min-width: 60rem)').matches);
+    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+  };
+  await narrow();
+  await expect(link).toBeVisible();
   await expect(link).toHaveValue(FULL_LINK);
+  await setLink('');
+  await expect(link).toBeHidden();
+  // Nor does the field go from under who is about to paste, as when a tablet is turned.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(link).toBeVisible();
+  await link.focus();
+  await narrow();
+  await expect(link).toBeFocused();
+  await expect(unfold).toBeHidden();
+  await link.fill(FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await expectRain(page);
 });
@@ -296,7 +314,7 @@ test('says what the app does, and that the drive in the picture is an example', 
       expect(Math.min(Math.abs(pin.x - title.x - title.width), Math.abs(pin.y - title.y - title.height)), `close to the pin ${name}`).toBeLessThan(30);
       for (const part of [far.locator('g'), ...await far.locator('text:visible').all(), page.locator('#scene .pin-near:visible').first(), page.locator('#samples')]) expect(isOver(await at(part)), `over something ${name}`).toBe(false);
       expect(title.x, `the start of the title ${name}`).toBeGreaterThanOrEqual(0);
-      if (width > 300) expect(isOver(await at(page.locator('#scene .sun'))), `over the sun ${name}`).toBe(false);
+      if (width > 272) expect(isOver(await at(page.locator('#scene .sun'))), `over the sun ${name}`).toBe(false);
       const hills = await page.locator('#scene .hills path').evaluateAll((paths) => paths.map((path) => path.getBoundingClientRect()).map(({ left, right }) => [left, right]));
       expect(Math.max(...hills.map(([left]) => left)), `the hills from the left ${name}`).toBeLessThanOrEqual(0);
       expect(Math.min(...hills.map(([, right]) => right)), `the hills to the right ${name}`).toBeGreaterThanOrEqual(width);
