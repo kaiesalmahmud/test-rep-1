@@ -553,8 +553,12 @@ test('keeps the old forecast with its time when an update fails', async ({ page,
   await expect(page.locator('#checked')).toContainText('Weather checked 1 h ago');
   await expect(page.locator('#verdict')).toHaveText(/^Rain/);
   await expect(page.locator('#road > .weather')).toHaveCount(4);
-  // Not over and over by itself, but again when asked.
+  // Not over and over by itself, but once each time that the page comes back, since there
+  // may be a signal by then.
   expect(asked.weather).toBe(1);
+  await comeBack(page);
+  await expect.poll(() => asked.weather).toBe(2);
+  await expect(page.locator('#update-status')).toHaveText('Could not update.');
   await countRequests(context, 75);
   await page.getByRole('button', { name: 'Update' }).tap();
   await expect(page.locator('#verdict')).toHaveText(/^Heavy snow/);
@@ -573,13 +577,61 @@ test('keeps known alerts when they cannot be checked again', async ({ page, cont
   await expect(page.locator('#alert-first')).toContainText('Winter Storm Warning');
 });
 
-test('updates a trip that opened without a signal once there is one', async ({ page, context }) => {
+test('keeps known alerts when another question than before gets no answer', async ({ page, context }) => {
+  const storm = { properties: { ...STORM.properties, onset: '2027-01-11T15:00:00Z' } };
+  const answer = (isMissing, features) => context.route('https://api.weather.gov/**', (route) => {
+    const isStart = new URL(route.request().url()).searchParams.get('point') === '38.5000,-99.0000';
+    const isArea = !new URL(route.request().url()).searchParams.has('point');
+    return isMissing({ isStart, isArea }) ? route.abort() : route.fulfill({ json: { features: isStart ? [] : features } });
+  });
+  await answer(({ isStart }) => isStart, [storm]);
+  await typeLink(page, FULL_LINK);
+  await showWeather(page);
+  await expect(page.locator('#alert-first')).toContainText('Winter Storm Warning');
+  await waitMinutes(page, 90);
+  await answer(({ isArea }) => isArea, []);
+  await comeBack(page);
+  await expect(page.locator('#update-status')).toHaveText('Could not update.');
+  await expect(page.locator('#alert-first')).toContainText('Winter Storm Warning');
+});
+
+test('says nothing about the update of another trip', async ({ page, context }) => {
+  await showTrip(page);
+  const fail = (route) => route.abort();
+  await context.route('https://api.open-meteo.com/**', fail);
+  await waitMinutes(page, 90);
+  await comeBack(page);
+  await expect(page.locator('#update-status')).toHaveText('Could not update.');
+  await context.unroute('https://api.open-meteo.com/**', fail);
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.getByRole('link', { name: 'Miami to Key West' }).tap();
+  await expect(page.locator('#checked')).toContainText('Weather checked just now');
+  await expect(page.locator('#update-status')).toBeEmpty();
+});
+
+test('still knows a day later that the trip has started', async ({ page }) => {
+  await showTrip(page);
+  for (const hours of [2, 25]) {
+    await waitMinutes(page, hours * 60);
+    await comeBack(page);
+    await expect(page.locator('#checked')).toContainText('Weather checked just now');
+    await expect(page.locator('#advice')).toHaveText('This trip has already started.');
+    await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+  }
+});
+
+for (const canKeep of [true, false]) test(`updates a trip that opened without a signal once there is one${canKeep ? '' : ', where the browser keeps nothing for the tab'}`, async ({ page, context }) => {
+  if (!canKeep) {
+    await page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('Not here'); } }));
+    await page.reload();
+  }
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();
   const fail = (route) => route.abort();
   await context.route('https://api.open-meteo.com/**', fail);
   await waitMinutes(page, 90);
-  await page.reload();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.locator('#saved-list .open').tap();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
   await expect(page.locator('#checked')).toContainText('Weather checked 1 h ago');
   await context.unroute('https://api.open-meteo.com/**', fail);

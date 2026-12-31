@@ -97,7 +97,7 @@ $('use-position').addEventListener('click', usePosition);
 $('share').addEventListener('click', share);
 $('update').addEventListener('click', () => {
   $('places').focus({ preventScroll: true });
-  if (trip.isOffline) openLast();
+  if (trip.isOffline) open(readShareLink(trip.entry.hash), trip.entry);
   else update();
 });
 document.addEventListener('visibilitychange', () => {
@@ -407,14 +407,15 @@ function showSaved() {
 }
 
 // Shows a saved trip as it was, when there is no way to get a new forecast.
-function showOffline({ snapshot, checked }) {
+function showOffline(entry) {
+  const { snapshot, checked } = entry;
   dropSlide();
   const { stops, route, pauses, fetched } = snapshot;
   // The road shows what the places and pauses hold, so they must be the same ones.
   const own = [...stops, ...route.waffles, ...route.scenic ?? []];
   const same = ({ name, address, lat, lon }) => own.find((place) => place.name === name && place.address === address && place.lat === lat && place.lon === lon);
   for (const pause of pauses) pause.place = same(pause.place);
-  trip = { ...snapshot, routes: [route], road: withPauses(route.points, pauses), better: null, hoursCompared: 0, checked, isOffline: true };
+  trip = { ...snapshot, routes: [route], road: withPauses(route.points, pauses), better: null, hoursCompared: 0, checked, isOffline: true, entry };
   $('show-waffles').checked = route.waffles.length > 0;
   $('show-scenic').checked = route.scenic?.length > 0;
   $('status').classList.remove('error');
@@ -534,8 +535,9 @@ async function update() {
   ]).catch(() => null);
   if (updating === shown) updating = null;
   if (trip !== shown) return;
-  // Known alerts are better than none that could be checked.
-  const isDone = answers && answers[1].missing <= official.missing && showUpdate(...answers);
+  // Known alerts stay until every question is answered, since the open one may be theirs.
+  const isKnown = answers && (!answers[1].missing || (!official.alerts.length && answers[1].missing <= official.missing));
+  const isDone = isKnown && showUpdate(...answers);
   $('update-status').textContent = isDone ? '' : 'Could not update.';
   showAge();
 }
@@ -545,8 +547,8 @@ function showUpdate({ places, fetched }, official) {
   endSlide();
   const { places: oldPlaces, fetched: oldFetched, official: oldOfficial, forecasts: [{ arrival: departure }], isByArrival } = trip;
   Object.assign(trip, { places, fetched, official });
-  // By now the drive may have begun.
-  const { isUnderWay } = chooseDeparture(departure, departure, Date.now() / 1000);
+  // By now the drive may have begun, even more than a day ago.
+  const isUnderWay = departure < Date.now() / 1000 - OLD;
   let isShown;
   keepScroll(() => { isShown = leaveAt(departure, { isByArrival, isUnderWay }); });
   if (!isShown) Object.assign(trip, { places: oldPlaces, fetched: oldFetched, official: oldOfficial });
@@ -748,6 +750,7 @@ async function check(found, position, shared, saved) {
     const { better, hoursCompared } = compareTimes(timed.samples, places, departure, { alertsFor: (then) => alertsFor({ official, ...timed }, then) });
     trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
     $('arrival-status').textContent = '';
+    $('update-status').textContent = '';
     $('result').hidden = false;
     $('result').inert = false;
     const wasFormOpen = isFormOpen();
@@ -789,6 +792,7 @@ function isFormOpen() {
 
 function hideResult() {
   $('share-status').textContent = '';
+  $('update-status').textContent = '';
   $('result').hidden = true;
   $('result').inert = false;
   showChoice(null);
