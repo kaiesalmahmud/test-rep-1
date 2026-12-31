@@ -2457,13 +2457,10 @@ test('names what else is official beside the alert in the answer', async ({ page
   await context.route(isAlerts, (route) => route.fulfill({ json: { features: route.request().url().includes('point=') ? [{ properties: { ...STORM.properties, id: '9', event: 'Flood Warning', onset: '2027-01-11T12:00:00Z' } }, TORNADO] : [] } }));
   await typeLink(page, FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
-  await expect(page.locator('#verdict')).toHaveText(/ Warning$/);
-  const named = await page.locator('#verdict').textContent();
-  const other = named === 'Flood Warning' ? 'Tornado Warning' : 'Flood Warning';
-  await expect(page.locator('#alert-first')).toContainText(other);
-  await expect(page.locator('#alert-first')).not.toContainText(named);
+  await expect(page.locator('#verdict')).toHaveText('Tornado Warning');
+  await expect(page.locator('#alert-first')).toContainText('Flood Warning');
   await page.locator('#alert-first').tap();
-  await expect(page.locator('#road > .alert:focus')).toContainText(other);
+  await expect(page.locator('#road > .alert:focus')).toContainText('Flood Warning');
 });
 
 for (const isAlert of [true, false]) {
@@ -2488,35 +2485,95 @@ for (const isAlert of [true, false]) {
   });
 }
 
-test('keeps the slider in place when a longer answer needs more room', async ({ page, context }) => {
-  // Fog in a gale later, which takes more words than rain.
-  await context.route(isForecast, (route) => {
-    const places = forecast(new URL(route.request().url()).searchParams);
-    for (const { hourly } of places) {
-      const isLate = (i) => i > hourly.time.findIndex((time) => time >= Date.parse('2027-01-11T22:00:00Z') / 1000);
-      hourly.wind_gusts_10m = hourly.wind_gusts_10m.map((gusts, i) => (isLate(i) ? 95 : gusts));
-      if (hourly.visibility) hourly.visibility = hourly.visibility.map((view, i) => (isLate(i) ? 150 : view));
-    }
-    return route.fulfill({ json: places });
-  });
-  await page.setViewportSize({ width: 196, height: 500 });
-  await showTrip(page);
-  const slider = page.getByRole('slider', { name: 'When to leave' });
-  await slider.scrollIntoViewIfNeeded();
-  const moves = await slider.evaluate((input) => {
-    const top = () => input.getBoundingClientRect().top;
-    const before = top();
-    const room = [document.getElementById('answer').offsetHeight];
-    const by = [30, 0, 30].map((value) => {
-      input.value = value;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      room.push(document.getElementById('answer').offsetHeight);
-      return top() - before;
+for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled text', 196, 500], ['on a computer', 1280, 900]]) {
+  test(`keeps the slider in place when the words above it need more or less room, ${name}`, async ({ page, context }) => {
+    // Fog in a gale later, which takes more words than rain.
+    const late = Date.parse('2027-01-19T22:00:00Z') / 1000;
+    await context.route(isForecast, (route) => {
+      const places = forecast(new URL(route.request().url()).searchParams);
+      for (const { hourly } of places) {
+        const change = (key, value) => { hourly[key] = hourly[key].map((now, i) => (hourly.time[i] >= late ? value : now)); };
+        change('wind_gusts_10m', 95);
+        change('visibility', 150);
+      }
+      return route.fulfill({ json: places });
     });
-    return { by, room };
+    await page.setViewportSize({ width, height });
+    // On another day than a weekday can tell, which takes more words too.
+    await page.getByRole('button', { name: 'Leaving now' }).tap();
+    await page.getByLabel('Leaving').fill('2027-01-19T10:00');
+    await typeLink(page, FULL_LINK);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expect(page.locator('#verdict')).toHaveText(/^Rain/);
+    const slider = page.getByRole('slider', { name: 'When to leave' });
+    for (const start of ['the top of the page', 'the slider']) {
+      if (start === 'the slider') await slider.evaluate((input) => input.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const { by, words } = await slider.evaluate(async (input) => {
+        const top = () => input.getBoundingClientRect().top;
+        const before = top();
+        const by = [];
+        const words = [];
+        for (const value of [input.max, 0, input.max / 2, input.max]) {
+          input.value = value;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          by.push(top() - before);
+          words.push(document.getElementById('verdict').textContent);
+          // As when a phone hides its address bar.
+          dispatchEvent(new Event('resize'));
+          by.push(top() - before);
+        }
+        return { by, words };
+      });
+      expect(words[0].length).toBeGreaterThan(words[1].length);
+      for (const moved of by) expect(Math.abs(moved), `from ${start}: ${by}`).toBeLessThanOrEqual(1);
+      await page.waitForTimeout(400); // Until the slider has rested.
+    }
   });
-  expect(moves.room[1]).toBeGreaterThan(moves.room[0]);
-  for (const by of moves.by) expect(Math.abs(by)).toBeLessThanOrEqual(1);
+}
+
+test('goes to the danger that shows while the slider still moves', async ({ page, context }) => {
+  await standInStorm(context, [TORNADO]);
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#verdict')).toHaveText('Tornado Warning');
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error));
+  await page.evaluate(() => {
+    const slide = document.getElementById('slide');
+    slide.value = slide.max;
+    slide.dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById(document.getElementById('show-worst').hidden ? 'strip' : 'show-worst').click();
+  });
+  await expect(page.locator('#road > li:focus')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('has a ring around all of the answer for the keyboard', async ({ page }) => {
+  await showTrip(page);
+  await page.keyboard.press('Tab');
+  await page.locator('#show-worst').focus();
+  await expect(page.locator('#answer')).toHaveCSS('outline-style', 'solid');
+});
+
+test('shows what unfolds below the tools, but stays where a stop is ticked', async ({ page }) => {
+  await page.setViewportSize({ width: 196, height: 350 });
+  await showTrip(page);
+  await arriveBy(page, '2027-01-11T12:20');
+  await showWaffles(page);
+  await expect(page.locator('#show-waffles')).toBeInViewport({ ratio: 1 });
+  const stop = page.getByRole('checkbox', { name: /Waffle House, Midway/ });
+  await expect(stop).toBeAttached();
+  // The end of the tools is still on the screen.
+  await page.evaluate(() => {
+    document.getElementById('tools').scrollIntoView({ block: 'end', behavior: 'instant' });
+    scrollBy(0, innerHeight - 20);
+  });
+  const title = page.locator('#road-title');
+  const { y } = await title.boundingBox();
+  await stop.evaluate((box) => box.click());
+  await expect(page.locator('#share-status')).toHaveText('With your stops, you would arrive later than you asked for.');
+  // The note itself takes some room.
+  expect((await title.boundingBox()).y - y).toBeLessThan(100);
 });
 
 test('names the other alerts, and shows a milder one in yellow', async ({ page, context }) => {

@@ -132,11 +132,18 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(showAge, 60000);
 $('show-worst').addEventListener('click', showWorst);
-// The room for a longer answer was measured at another width.
-addEventListener('resize', dropRoom);
+// The room for longer words was measured at another width.
+let width = innerWidth;
+addEventListener('resize', () => {
+  if (innerWidth !== width) dropRoom();
+  width = innerWidth;
+});
 // Without an address of its own, since the page's holds the trip.
 $('skip').addEventListener('click', () => goTo($('road-title')));
-$('alert-first').addEventListener('click', () => goToAlert(otherAlerts(viewOf(trip))[0]));
+$('alert-first').addEventListener('click', () => {
+  endSlide();
+  goToAlert(otherAlerts(viewOf(trip))[0]);
+});
 for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
 $('strip').addEventListener('click', goAlong);
 // For the keyboard only: a time that moves away under a finger would miss the tap.
@@ -623,10 +630,11 @@ async function share() {
   showBar();
 }
 
-// What unfolds below the tools can be past the end of the screen, where they stand on it.
+// What unfolds below the tools can be past the end of the screen. The page stays for a
+// reader who is further down the road.
 function showBar() {
-  const { top, bottom } = $('tools').getBoundingClientRect();
-  if (bottom > 0 && top < innerHeight) $('bar').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  const { top, bottom } = $('bar').getBoundingClientRect();
+  if (top >= 0 && top < innerHeight && bottom > innerHeight) $('bar').scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
 
 function clearShare() {
@@ -842,14 +850,15 @@ function slide() {
 function keepSlider(change) {
   const top = () => $('slider').getBoundingClientRect().top;
   const before = top();
-  $('answer').style.minHeight = `${$('answer').offsetHeight}px`;
+  // The map on a computer would give up its room instead of letting the panel scroll.
+  for (const id of ['sign', 'answer', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
   change();
   const more = top() - before;
   if (more) (isWide.matches ? $('panel') : window).scrollBy({ top: more, behavior: 'instant' });
 }
 
 function dropRoom() {
-  $('answer').style.minHeight = '';
+  for (const id of ['sign', 'answer', 'map-space']) $(id).style.minHeight = '';
 }
 
 function endSlide() {
@@ -1245,6 +1254,8 @@ function localTime({ time }, forecasts) {
 
 // Goes to the row of what the verdict names.
 function showWorst() {
+  // The road already shows the time under the finger.
+  endSlide();
   const { forecasts } = trip.drive;
   const { alert } = gravestOf(forecasts, alertsFor(viewOf(trip), forecasts));
   if (alert) goToAlert(alert);
@@ -1280,6 +1291,7 @@ function showTime(button) {
 
 // Goes to the weather closest to where the small picture of the drive was tapped.
 function goAlong({ clientX }) {
+  endSlide();
   const { left, width } = $('strip').getBoundingClientRect();
   const distance = ((clientX - left) / width) * trip.plan.route.distance;
   const closest = trip.drive.forecasts.reduce((a, b) => (Math.abs(b.distance - distance) < Math.abs(a.distance - distance) ? b : a));

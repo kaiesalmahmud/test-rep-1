@@ -245,6 +245,8 @@ body:has(#result:not([hidden])) #example { display: none; }
 #choices:not(:has(:not([hidden]))) { display: none; }
 /* All of the card can be tapped. */
 #show-worst { grid-area: 1 / 3 / 3; display: grid; place-items: center; width: 1.75rem; padding: 0; color: inherit; background: none; }
+#show-worst:focus-visible { outline: none; }
+#answer:has(#show-worst:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
 #show-worst::after { content: ""; position: absolute; inset: 0; border-radius: .75rem; }
 /* Clear of the tools, which stay on top. */
 #road > li { scroll-margin-top: 6rem; }
