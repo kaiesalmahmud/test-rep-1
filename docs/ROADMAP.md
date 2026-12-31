@@ -71,7 +71,7 @@ Kaies turns `proposed` into `ready`.
 | [0076](../backlog/0076-good-windows.md) Show the good times to leave as windows | Medium | Opportunity: departure windows | 0046, 0051, 0070 | Done |
 | [0077](../backlog/0077-stop-impact.md) Say at once what a stop changes | Medium | Opportunity: stop impact | 0052 | Done |
 | [0078](../backlog/0078-compare-routes.md) Compare the routes | Medium | Opportunity: route comparison | 0053, 0054, 0059 | Done |
-| [0079](../backlog/0079-what-changed.md) Say what changed on a saved trip | Medium | N6 | 0047, 0050 | Ready |
+| [0079](../backlog/0079-what-changed.md) Say what changed on a saved trip | Medium | N6 | 0047, 0050 | Done |
 
 ### 7. Final audit
 
@@ -120,7 +120,7 @@ Kaies turns `proposed` into `ready`.
 | N3 | Missing wind or visibility counts as “Fine” | [0049](../backlog/0049-missing-numbers.md) | Done |
 | N4 | Dry stretches have a fold named “Rain and wind”, and single points can say “Until” their own time | [0075](../backlog/0075-road-events.md) | Done |
 | N5 | The “Full screen” button covers part of the map on a computer | [0072](../backlog/0072-desktop-layout.md) | Done |
-| N6 | A saved trip does not say what changed since | [0079](../backlog/0079-what-changed.md) | Ready |
+| N6 | A saved trip does not say what changed since | [0079](../backlog/0079-what-changed.md) | Done |
 
 ## Done differently from the review
 

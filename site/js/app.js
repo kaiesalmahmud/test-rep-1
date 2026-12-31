@@ -4,7 +4,7 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, FORECAST_DAYS } from './weather.js';
 import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks } from './leave.js';
 import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
-import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter } from './advice.js';
+import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter, nameChange } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, shift, withPauses } from './stops.js';
 import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, stopImpact, leaveAt, leaveOn, leavingFor, timeDrive } from './plan.js';
@@ -379,7 +379,7 @@ $('go-back').addEventListener('click', () => openKept(left));
 function startOver() {
   // An older forecast keeps the time that it is from.
   const onShow = trip ?? held;
-  const shown = onShow && !onShow.isOffline ? entryOf(onShow) : lastTrip(tabStorage);
+  const shown = onShow && !onShow.isOffline ? tabEntryOf(onShow) : lastTrip(tabStorage);
   request += 1;
   dropErrands();
   waffleRequest += 1;
@@ -538,15 +538,25 @@ function keepForReload(entry) {
   }
 }
 
+// Chosen places are known only once their list has loaded, and their time once the detour
+// is measured. Null means that it cannot be.
+const isWaiting = (plan) => (plan.kinds.waffles && !plan.route.waffles) || (plan.kinds.scenic && !plan.route.scenic) || chosenOn(plan).some(({ detour }) => detour === undefined);
+
+// The trip for this browser tab. Until all is known that is compared with the last look at
+// it, that one stays in there, or loading the page again would lose what changed.
+function tabEntryOf(shown) {
+  const entry = entryOf(shown);
+  const { last } = shown;
+  const isKnown = !isWaiting(shown.plan) && !shown.answers.official.isPending;
+  return isKnown || last?.hash !== entry.hash ? entry : { ...entry, checked: last.checked, snapshot: last.snapshot };
+}
+
 // What changed since is kept too. Nothing is said if there is no more room.
 function keepSaved(shown) {
   if (shown.isOffline) return;
-  keepForReload(entryOf(shown));
-  // Chosen places are known only once their list has loaded.
-  const { route, kinds } = shown.plan;
-  const isWaiting = (kinds.waffles && !route.waffles) || (kinds.scenic && !route.scenic);
+  keepForReload(tabEntryOf(shown));
   // The older copy may have alerts, which count more than a newer forecast.
-  if (isWaiting || shown.answers.official.isPending || !isSaved(shown)) return;
+  if (isWaiting(shown.plan) || shown.answers.official.isPending || !isSaved(shown)) return;
   try {
     updateTrip(storage, entryOf(shown));
   } catch {
@@ -775,10 +785,12 @@ async function update() {
   $('update-status').textContent = 'Updating…';
   showAge();
   const { plan: { route, departure }, drive: { samples }, errand } = shown;
+  let isGivenUp = false;
   const answers = await Promise.all([
     getForecasts(samples, departure, askFor(errand)),
-    getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)),
+    askAlerts(route, errand, () => !isGivenUp),
   ]).catch(() => null);
+  isGivenUp = true;
   if (updating === shown) updating = null;
   if (trip !== shown) return;
   // Known alerts stay until every question is answered, since the open one may be theirs.
@@ -795,11 +807,13 @@ function showUpdate({ places, fetched }, official) {
   endSlide();
   // It compares with the weather that was known then.
   dropImpact();
-  const { plan } = trip;
+  const { plan, last } = trip;
+  trip.last = null;
   // By now the drive may have begun, even more than a day ago.
   const next = leaveAt(plan, plan.departure, { isByArrival: plan.isByArrival, isUnderWay: hasStarted(plan.departure) });
   let isShown;
   keepScroll(() => { isShown = showPlan(next, { places, fetched, official }); });
+  if (!isShown) trip.last = last;
   return isShown;
 }
 
@@ -893,6 +907,7 @@ function slide() {
     showAlerts(shown, units);
     // These are about the time before.
     $('advice').textContent = '';
+    $('since').textContent = '';
     for (const button of offerButtons) button.hidden = true;
     saySlide(shown);
   });
@@ -1056,13 +1071,15 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     else say('Getting the forecast…');
     // Alerts keep to the driving times, since the stops can change.
     let official = keptForecasts ? kept.official : NOT_YET;
-    const asked = !keptForecasts && getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)).then((answer) => (official = answer));
+    const asked = !keptForecasts && askAlerts(route, errand).then((answer) => (official = answer));
     const { forecasts, places, fetched } = keptForecasts ? { ...kept, forecasts: keptForecasts } : await getForecasts(timed.samples, departure, askFor(errand));
     if (id !== request) return;
     say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`].join(' ').trim());
     const plan = { link, stops, routes, route, mode, avoid, kinds, departure, isUnderWay, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival };
     const answers = { places, fetched, official };
     trip = { plan, answers, drive: { ...timed, forecasts, ...betterFor(plan, answers, timed, Date.now() / 1000) }, errand };
+    // As it was when it was last looked at.
+    if (saved?.snapshot?.official) trip.last = saved;
     dropErrands(errand);
     held = null;
     if (isUpdate) forgetLink();
@@ -1277,6 +1294,45 @@ async function findRoutes(say, position, shared, ask, isStartShared) {
 }
 
 // Shows the alerts once they are known, which can be long after the forecast.
+// A page that is left sees its questions fail, which says nothing about their answers. If
+// it comes back as it was, what has failed is asked again while it `isWanted`.
+let leavings = 0;
+let comeBack;
+let isBack;
+addEventListener('pagehide', () => {
+  leavings += 1;
+  isBack = new Promise((resolve) => { comeBack = resolve; });
+});
+addEventListener('pageshow', () => comeBack?.());
+async function askAgain(ask, hasFailed, isWanted) {
+  const before = leavings;
+  const answer = await ask();
+  if (!hasFailed(answer) || !isWanted()) return answer;
+  // Safari lets them fail a moment before the page knows that it is left.
+  await new Promise((resolve) => { setTimeout(resolve, 300); });
+  if (leavings === before) return answer;
+  await isBack;
+  return isWanted() ? askAgain(ask, hasFailed, isWanted) : answer;
+}
+
+const askAlerts = (route, errand, isWanted = () => true) => askAgain(
+  () => getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)),
+  ({ missing }) => missing > 0,
+  () => isWanted() && !errand.signal.aborted,
+);
+
+// Calls `found` with each detour, and at the end with null for those that cannot be measured.
+async function askDetours({ plan: { route, avoid }, errand }, places, found, isShown) {
+  let left = places;
+  await askAgain(async () => {
+    const missed = [];
+    await measureDetours(route.points, left, avoid, (place, seconds) => (seconds === null ? missed.push(place) : found(place, seconds)), isShown, askFor(errand));
+    left = missed;
+    return missed;
+  }, (missed) => missed.length > 0, isShown);
+  if (isShown()) for (const place of left) found(place, null);
+}
+
 async function addAlerts(shown, asked) {
   const official = await asked;
   // An update can have asked again, and been faster.
@@ -1542,7 +1598,7 @@ function chosenUnits() {
 async function addWaffles(shown) {
   if (shown.isOffline) return;
   const id = ++waffleRequest;
-  const { route, avoid } = shown.plan;
+  const { route } = shown.plan;
   const isShown = () => id === waffleRequest;
   if (shown.plan.kinds.waffles && !route.waffles) {
     $('waffle-note').textContent = '';
@@ -1562,17 +1618,22 @@ async function addWaffles(shown) {
   // Chosen ones are stops, so they come and go with their time.
   if (!countChanged(shown)) {
     showPlaces(shown);
+    showSince(shown);
     keepSaved(shown);
   }
   if (!shown.plan.kinds.waffles) return;
   // Null means it was tried and cannot be measured.
   const unknown = route.waffles.filter((place) => place.detour === undefined);
-  await measureDetours(route.points, unknown, avoid, (place, seconds) => {
+  if (!unknown.length) return;
+  await askDetours(shown, unknown, (place, seconds) => {
     place.detour = seconds;
     if (place.chosen && countChanged(shown)) return;
     detourLines.get(place).textContent = nameDetour(place);
     showStopPlan(shown.plan);
-  }, isShown, askFor(shown.errand));
+  }, isShown);
+  if (!isShown() || countChanged(shown)) return;
+  showSince(shown);
+  keepSaved(shown);
 }
 
 // Suggests scenic stops if the option is on. Which ones are best depends on their
@@ -1580,7 +1641,7 @@ async function addWaffles(shown) {
 async function addScenic(shown) {
   if (shown.isOffline) return;
   const id = ++scenicRequest;
-  const { route, avoid } = shown.plan;
+  const { route } = shown.plan;
   const isShown = () => id === scenicRequest;
   if (shown.plan.kinds.scenic && !route.scenic) {
     $('scenic-note').textContent = '';
@@ -1600,14 +1661,16 @@ async function addScenic(shown) {
   }
   if (!countChanged(shown)) {
     showPlaces(shown);
+    showSince(shown);
     keepSaved(shown);
   }
   if (!shown.plan.kinds.scenic) return;
   const unknown = route.scenic.filter((place) => place.detour === undefined);
   if (!unknown.length) return;
-  await measureDetours(route.points, unknown, avoid, (place, seconds) => { place.detour = seconds; }, isShown, askFor(shown.errand));
+  await askDetours(shown, unknown, (place, seconds) => { place.detour = seconds; }, isShown);
   if (!isShown() || countChanged(shown)) return;
   showPlaces(shown);
+  showSince(shown);
   keepSaved(shown);
 }
 
@@ -2134,6 +2197,21 @@ function showOffers(offers, shown, units) {
   });
 }
 
+// What changed on a trip that was kept, for the same time to leave and the same stops, once
+// all is known.
+function nameSince({ plan, answers: { official }, drive, last }, units) {
+  if (!last || official.isPending || isWaiting(plan)) return '';
+  const { snapshot } = last;
+  const isSamePause = ({ time, seconds }, i) => Math.abs(time - snapshot.pauses[i].time) < 60 && Math.abs(seconds - snapshot.pauses[i].seconds) < 60;
+  const isSame = snapshot.forecasts[0].arrival === drive.forecasts[0].arrival && snapshot.pauses.length === drive.pauses.length && drive.pauses.every(isSamePause);
+  if (!isSame) return '';
+  const [was, is] = [snapshot, { ...drive, official }].map((one) => ({ forecasts: one.forecasts, alerts: alertsFor(one, one.forecasts) }));
+  const [wasUnknown, isUnknown] = [snapshot, { ...drive, official }].map((one) => one.official.missing > 0 && one.official.outside < one.forecasts.length);
+  return nameChange(was, is, units, { ago: nameAge(Math.max(Date.now() / 1000 - (snapshot.fetched ?? last.checked), 60)), isUnknown, wasUnknown });
+}
+
+const showSince = (shown) => { $('since').textContent = nameSince(shown, chosenUnits()); };
+
 function show(kept) {
   const { plan, answers, drive } = kept;
   const shown = viewOf(kept);
@@ -2166,6 +2244,7 @@ function show(kept) {
   const offers = isOffline ? [] : goodTimes(plan, answers, drive, slides);
   showOffers(offers, shown, units);
   $('advice').textContent = isOffline || offers.length ? '' : isUnderWay ? 'This trip has already started.' : shown.official.isPending ? '' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
+  showSince(kept);
   // What was asked for stays, though the drive can end a minute before it.
   if (!wanted) $('arrive-by').value = toField(forecasts.at(-1));
   $('open-times').hidden = isOffline;
