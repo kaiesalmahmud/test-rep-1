@@ -1,6 +1,6 @@
 ---
 title: Say at once what a stop changes
-status: ready
+status: done
 owner: claude
 depends: 0052
 ---
@@ -13,8 +13,8 @@ Priority: Medium. Covers Opportunity: stop impact of the [review roadmap](../doc
 
 ## Acceptance criteria
 
-- [ ] Beside the stop, the page says how much longer the trip takes, the new arrival, and a new warning if there is one
-- [ ] Undo brings back the trip as it was
+- [x] Beside the stop, the page says how much longer the trip takes, the new arrival, and a new warning if there is one
+- [x] Undo brings back the trip as it was
 
 ## How to check
 

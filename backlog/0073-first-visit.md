@@ -1,6 +1,6 @@
 ---
 title: Say what the app does, and how to start
-status: ready
+status: done
 owner: claude
 depends: 0067
 ---
@@ -13,10 +13,10 @@ Priority: Medium. Covers First visit of the [review roadmap](../docs/ROADMAP.md)
 
 ## Acceptance criteria
 
-- [ ] The line below the name is true: the weather along your drive, timed to when you get there
-- [ ] The way to paste by hand is easy to find on a computer
-- [ ] The pins in the picture are marked as an example
-- [ ] The open sky, the sunrise and the three road signs stay
+- [x] The line below the name is true: the weather along your drive, timed to when you get there
+- [x] The way to paste by hand is easy to find on a computer
+- [x] The pins in the picture are marked as an example
+- [x] The open sky, the sunrise and the three road signs stay
 
 ## How to check
 

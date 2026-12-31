@@ -139,11 +139,12 @@ body:not(.has-trip) #start {
 /* Room for the drive before its script has run, so that nothing jumps. */
 #example { position: relative; min-height: 60rem; }
 body:has(#result:not([hidden])) #example { display: none; }
-#example-title { position: absolute; left: calc(var(--lane) + 1.875rem); bottom: 100%; margin: 0; padding-bottom: .25rem; font-size: .875rem; font-weight: 400; color: #fff; }
+/* Beside the farthest pin in the picture, whose places are in pixels. */
+#example-title { position: absolute; left: calc(var(--lane) + 62px); bottom: calc(100% + 245px); translate: calc(-100% - .5rem) 50%; margin: 0; padding: .125rem .625rem; font-size: .875rem; font-weight: 500; white-space: nowrap; color: #fff; background: rgb(16 20 47 / .8); border-radius: 1rem; }
 #example-road > li:first-child { padding-top: 0; }
 #example-road > li:first-child .lane::before { top: 0; border-radius: 0; }
 
-/* A trip on show: the title and the form fold away. Change unfolds the form alone. */
+/* A trip on show: the title and the form fold away. “Edit trip” unfolds the form alone. */
 .has-trip header { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .has-trip:not(.is-changing) #trip { display: none; }
 .has-trip #trip { padding: 1rem 1rem .5rem; }
@@ -171,7 +172,7 @@ body:has(#result:not([hidden])) #example { display: none; }
 #totals { align-self: center; text-align: center; }
 #totals span:not(.unseen) { display: block; }
 #totals span:last-child { margin-top: .1875rem; padding-top: .1875rem; border-top: 1px solid rgb(255 255 255 / .5); }
-#extras { padding-top: .5rem; font-size: .9375rem; }
+#extras { padding-top: .375rem; overflow-wrap: anywhere; font-size: .9375rem; }
 /* Shown only to the keyboard, beside “New trip”. */
 #skip { position: absolute; z-index: 1; top: 0; right: .75rem; width: auto; margin: 0; font-weight: 400; text-decoration: underline; color: inherit; background: none; }
 #skip:not(:focus) { width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
@@ -199,17 +200,22 @@ body:has(#result:not([hidden])) #example { display: none; }
 #strip .ends { display: flex; justify-content: space-between; gap: 1rem; padding-top: .125rem; font-size: .875rem; font-weight: 500; }
 #strip .ends span:last-child { text-align: right; }
 /* When to leave. The line shows how rough each drive is, and the knob covers it. */
-#slider { position: relative; }
-#slider .levels { position: absolute; inset: 1.125rem .875rem auto; }
+#slide-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; margin-bottom: -.25rem; }
+#slide-title strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+#slide-line { position: relative; }
+#slide-line > div { position: absolute; inset: 1.125rem .875rem auto; }
+/* Ticks as on a clock, where the road has its dashes. */
+#slide-line > .hours { top: 1.75rem; height: .4375rem; }
+#slide-line .hours span { position: absolute; height: 100%; margin-left: -.75px; border-left: 1.5px solid; }
+#slide-line .signs span { position: absolute; top: -1rem; margin-left: -1.25rem; scale: .8; }
 #slider .levels span { translate: 0 -50%; top: 50%; }
 /* Yellow alone is hard to see on a bright sky. */
 #slider .levels [data-level="1"] { box-shadow: 0 0 0 1px #6b4e00; }
 #slide { appearance: none; -webkit-appearance: none; position: relative; margin: 0; padding: 0; height: 2.75rem; background: none; border: 0; cursor: pointer; touch-action: pan-y; }
 #slide::-webkit-slider-thumb { -webkit-appearance: none; width: 1.75rem; height: 1.75rem; background: #fff; border: .4375rem solid #0e5a38; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 1px 5px 2px rgb(0 0 0 / .35); }
 #slide::-moz-range-thumb { box-sizing: border-box; width: 1.75rem; height: 1.75rem; background: #fff; border: .4375rem solid #0e5a38; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 1px 5px 2px rgb(0 0 0 / .35); }
-#slider p { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font-size: .875rem; }
-#slider p span { flex: 1; font-variant-numeric: tabular-nums; }
-#slider p span:last-child { text-align: right; }
+#slider .ends { display: flex; justify-content: space-between; gap: .5rem; font-size: .875rem; font-variant-numeric: tabular-nums; }
+#slider .ends span:last-child { text-align: right; }
 /* The answer, in the color of its danger. It points at the place on the strip below it,
    and has room for three lines, so that the slider stays under the finger. */
 #answer { --level: var(--card); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .625rem; align-content: center; align-items: center; min-height: 5.75rem; margin-bottom: .75rem; padding: .5rem .75rem; background: var(--level); border-radius: .75rem; }
@@ -227,24 +233,30 @@ body:has(#result:not([hidden])) #example { display: none; }
 #verdict:has(+ #worst-at:empty) { grid-row: 1 / 3; }
 #about { color: var(--quiet); font-size: .9375rem; }
 #about p:not(.unseen):not(:empty) { display: inline; }
+/* Always there for screen readers, but out of the way while it says nothing. */
+#since:empty { position: absolute; margin: 0; }
+#about #since:not(:empty) { display: block; margin-bottom: .25rem; font-weight: 600; color: var(--text); }
 /* As tall as a finger, without making the line taller. */
 #update { width: auto; min-height: 0; margin: -.75rem -.375rem; padding: .75rem .375rem; font-weight: 600; color: var(--text); text-decoration: underline; background: none; }
 #leave-later { width: calc(100% - 2rem); min-height: 3.25rem; padding-inline: 1rem; text-align: left; font-size: 1.0625rem; font-weight: 600; line-height: 1.3; color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
-#leave-later span { display: block; font-size: .9375rem; font-weight: 400; }
+#leave-other { width: calc(100% - 2rem); min-height: 2.75rem; padding: .375rem 1rem; text-align: left; font-size: 1rem; font-weight: 600; line-height: 1.3; color: var(--text); background: none; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); }
+:is(#leave-later, #leave-other) span { display: block; font-size: .9375rem; font-weight: 400; }
 /* An official alert that the answer does not name. A tap goes to its place on the road. */
 #alert-first { display: flex; align-items: center; gap: .75rem; width: calc(100% - 2rem); min-height: 3.25rem; padding: .5rem 1rem; text-align: left; font-size: .9375rem; font-weight: 400; line-height: 1.3; color: #0e1a22; background: #ffc21a; }
 #alert-first[data-level="2"] { color: #fff; background: #b3231a; }
 #alert-first > span { flex: 1; min-width: 0; }
 #alert-first span > * { display: block; }
 #alert-first strong { font-size: 1.0625rem; font-weight: 600; }
-#choices { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-block: -.5rem 0; }
-#choices button { width: auto; padding: 0; font-weight: 500; color: var(--text); background: none; }
+#choices { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-block: -.5rem 0; }
+#choices button { width: auto; padding: 0; font-size: .9375rem; font-weight: 500; text-align: left; color: var(--text); background: none; }
 /* A small arrow, which points up once the button has unfolded something. */
 #choices button::after, .more summary::after { content: ""; display: inline-block; width: .4375rem; height: .4375rem; margin: 0 .125rem .1875rem .5rem; border: solid; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
 #choices [aria-expanded="true"]::after, .more[open] summary::after { margin-bottom: -.0625rem; rotate: 225deg; }
 #choices:not(:has(:not([hidden]))) { display: none; }
 /* All of the card can be tapped. */
 #show-worst { grid-area: 1 / 3 / 3; display: grid; place-items: center; width: 1.75rem; padding: 0; color: inherit; background: none; }
+#show-worst:focus-visible { outline: none; }
+#answer:has(#show-worst:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
 #show-worst::after { content: ""; position: absolute; inset: 0; border-radius: .75rem; }
 /* Clear of the tools, which stay on top. */
 #road > li { scroll-margin-top: 6rem; }
@@ -253,6 +265,12 @@ body:has(#result:not([hidden])) #example { display: none; }
 #arrival button { grid-column: auto; }
 #arrive-by { -webkit-appearance: none; appearance: none; min-width: 0; }
 #arrival-status, #route-status { font-weight: 600; }
+/* The drive that is chosen, beside the week. */
+#chosen { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .625rem; min-height: 4.25rem; margin-top: .625rem; padding: .5rem .75rem; background: var(--card); border-radius: .75rem; }
+#chosen p > * { display: block; line-height: 1.3; }
+#chosen strong { font-weight: 600; }
+#times-to-leave #chosen .mark { background: none; }
+#undo-time { width: auto; margin-bottom: .5rem; font-weight: 500; color: var(--text); background: var(--card); border: 1px solid var(--quiet); }
 #leave-table { width: 100%; margin-block: .5rem; border-collapse: separate; border-spacing: .125rem; table-layout: fixed; }
 #leave-table th { padding: 0; font-size: .8125rem; line-height: 1.15; font-weight: 600; }
 #leave-table [scope="row"] { text-align: left; }
@@ -271,9 +289,13 @@ body:has(#result:not([hidden])) #example { display: none; }
 #leave-far { margin-top: .375rem; }
 #leave-key span + span { margin-left: .5rem; }
 #route-list { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: .5rem; }
-#route-list button { width: auto; text-align: left; font-size: .9375rem; font-weight: 400; color: var(--text); background: var(--card); border: 1px solid var(--quiet); }
+#route-list button { width: auto; max-width: 100%; overflow-wrap: anywhere; text-align: left; font-size: .9375rem; font-weight: 400; color: var(--text); background: var(--card); border: 1px solid var(--quiet); }
 #route-list button[aria-pressed="true"] { border-color: var(--fine); box-shadow: inset 0 0 0 2px var(--fine); }
 #route-list strong { display: block; }
+#route-list .looked { display: flex; align-items: center; gap: .25rem; margin-left: -.25rem; }
+#route-list .looked .mark { width: 1.5rem; height: 1.5rem; font-size: .8125rem; padding-top: .125rem; }
+#route-list .looked .mark::after { inset: .25rem; }
+#route-list .looked .mark[data-level="2"]::before { font-size: .6875rem; }
 #route-status:not(:empty) { margin-top: .5rem; }
 #try-again { width: auto; margin-top: .5rem; scroll-margin: .5rem; }
 #paste { flex: none; width: auto; }
@@ -341,6 +363,12 @@ body:has(#result:not([hidden])) #example { display: none; }
 #map.leaflet-container { font-family: inherit; }
 body:has(#large-map[open]) { overflow: hidden; }
 #map-size { width: auto; }
+/* Beside each other, so that they cover one line of the map. */
+@media (min-width: 20rem) {
+  #map .leaflet-control-zoom { display: flex; }
+  #map .leaflet-control-zoom a { width: 2.75rem; height: 2.5rem; line-height: 2.5rem; border-bottom: 0; border-radius: 0; }
+  #map .leaflet-control-zoom a + a { border-left: 1px solid #ccc; }
+}
 /* Above the map's credit, which takes the bottom line. */
 .leaflet-left #map-key { display: flex; flex-wrap: wrap; gap: .125rem .75rem; margin: 0 .625rem 1.75rem; padding: .375rem .625rem; list-style: none; font-size: .875rem; font-weight: 600; line-height: 1.4; color: #0e1a22; background: #fff; border-radius: .375rem; box-shadow: 0 .0625rem .3125rem rgb(14 26 34 / .4); }
 .leaflet-bottom.leaflet-left { max-width: 100%; }
@@ -378,6 +406,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 .when span { display: block; white-space: nowrap; }
 .when .day { white-space: normal; }
 .when .day, .when .time { font-size: .9375rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.when .time { font-weight: 700; }
 .lane { position: relative; display: flex; justify-content: center; padding-top: .75rem; }
 .lane::before { content: ""; position: absolute; inset: 0 .25rem; background: repeating-linear-gradient(var(--dash, #fff) 0 .875rem, transparent .875rem 2rem) center / 3px 100% no-repeat, var(--asphalt, #454d54); }
 [data-surface="wet"] { --asphalt: #587082; }
@@ -392,8 +421,8 @@ body:has(#large-map[open]) { overflow: hidden; }
 .mark:is(.food, .view) .icon { width: 1.25rem; height: 1.25rem; }
 .mark.sun { color: #0e1a22; background: #ffd042; border-radius: 50%; }
 /* Not known yet, so neither calm nor rough. */
-.is-checking #verdict-sign[data-level="0"]::before { content: "?"; }
-.is-checking #verdict-sign[data-level="0"]::after { background: #56636d; }
+.is-checking :is(#verdict-sign, #chosen .mark)[data-level="0"]::before { content: "?"; }
+.is-checking :is(#verdict-sign, #chosen .mark)[data-level="0"]::after { background: #56636d; }
 /* Warning signs: a square on its corner, with the mark upright. */
 .mark.level { color: #0e1a22; isolation: isolate; width: 2.5rem; height: 2.5rem; font-size: 1.375rem; font-weight: 800; line-height: 1; padding-top: .1875rem; }
 .lane .mark.level { margin-top: -.375rem; }
@@ -414,8 +443,11 @@ body:has(#large-map[open]) { overflow: hidden; }
 .weather-line .label { flex: 1 0 100%; }
 /* Small enough for a range such as “100 to 108°F” to stay beside the icon. */
 .temperature { white-space: nowrap; font-size: clamp(1.25rem, calc((100vw - 13.4rem) * .165), 2rem); font-weight: 400; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.weather .when { padding-top: 1.25rem; }
-.weather .lane { padding-top: 1.125rem; }
+/* The example has no places. Else the time and the sign are level with the place. */
+#example-road .weather .when { padding-top: 1.25rem; }
+#example-road .weather .lane { padding-top: 1.125rem; }
+#road .weather .lane { padding-top: .6875rem; }
+#road > :first-child .lane::before { top: .375rem; }
 .when .distance { font-size: .8125rem; }
 /* What is told only on a tap. */
 .more summary { display: inline-block; font-size: .9375rem; list-style: none; }
@@ -423,7 +455,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 .more :is(p, ul) { margin: 0; padding-bottom: .25rem; font-size: .9375rem; line-height: 1.4; }
 .more ul { padding-left: 1.125rem; }
 .hazards { font-weight: 500; font-size: .9375rem; }
-.place { min-height: 1.45em; font-size: .9375rem; }
+.place { min-height: 1.35em; font-size: 1rem; font-weight: 700; line-height: 1.35; }
 .detail { font-size: .9375rem; line-height: 1.4; }
 .dark .what, .alert .what, .scenic .what, .waffle .what { padding-block: .5rem; }
 .dark .what { padding-top: .875rem; }
@@ -434,7 +466,12 @@ body:has(#large-map[open]) { overflow: hidden; }
 .what input { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; accent-color: #0b4ea2; }
 .sun-note { font-weight: 700; }
 .stay { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; font-size: .9375rem; }
-.stay select { width: auto; margin: 0; color: #0e1a22; background: #fff; }
+.stay label { flex-wrap: wrap; }
+.stay select { width: auto; max-width: 100%; margin: 0; color: #0e1a22; background: #fff; }
+.impact { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-block: .375rem .25rem; padding: .5rem .75rem; font-size: .9375rem; line-height: 1.4; color: #0e1a22; background: #fff; border-radius: .75rem; }
+.impact div { flex: 1 1 10rem; min-width: 0; }
+.impact .news { font-weight: 700; }
+.impact button { width: auto; font-weight: 500; color: inherit; background: none; border: 1px solid #56636d; }
 .dark strong, .group summary { font-weight: 500; }
 .group label + label { margin-top: .5rem; }
 .alert-box { color: #0e1a22; background: #fff; border: 2px solid #8f5300; border-radius: .375rem; }
@@ -468,21 +505,25 @@ body:has(#large-map[open]) { overflow: hidden; }
   .road > li { grid-template-columns: 6rem 2.5rem minmax(0, 38rem); column-gap: 1rem; padding-inline: 2rem; }
 }
 @media (min-width: 60rem) {
+  /* There is room for the field, also before the app starts, so that nothing moves then. */
+  body:not(.has-started) #link-part { display: block !important; }
+  body:not(.has-started) #type-link { display: none; }
   body:not(.has-trip) #start { --land: 18.75rem; --glow: 24rem; min-height: min(92vh, 60rem); padding: 1rem 0 calc(var(--land) + 13rem); }
   h1 { font-size: 5.25rem; }
   header p { font-size: 1.5rem; }
   #scene .narrow { display: none; }
   #scene .broad { display: block; left: calc(var(--lane) - 196px); }
+  #example-title { left: calc(var(--lane) + 264px); bottom: calc(100% + 330px); font-size: 1rem; }
   #scene .sun { width: 4rem; height: 4rem; margin-left: -2rem; }
   #scene .shower { left: 82%; width: 17rem; }
   .way text { font-size: 1.125rem; }
   .way text + text { font-size: .9375rem; }
   #result { display: grid; grid-template-columns: 27rem minmax(0, 1fr); align-items: start; }
   /* Its own scrolling, for a window too low to hold it. */
-  #panel { position: sticky; top: 0; display: flex; flex-direction: column; gap: 1rem; max-height: 100vh; padding: 1.5rem; overflow-y: auto; }
+  #panel { position: sticky; top: 0; display: flex; flex-direction: column; gap: 1rem; height: 100vh; padding: 1.5rem; overflow-y: auto; }
   #panel > * { flex: none; margin: 0; }
   #skip { top: 1.5rem; right: 1.5rem; }
-  #alert-first, #leave-later { width: 100%; }
+  #alert-first, #leave-later, #leave-other { width: 100%; }
   #answer::after { display: none; }
   .has-trip footer > * { max-width: none; padding-inline: 1.5rem; }
   #notes { padding-inline: 2rem; }
@@ -490,6 +531,12 @@ body:has(#large-map[open]) { overflow: hidden; }
   #tools { padding-inline: 0; }
   #open-map, #peek, #strip { display: none; }
   #map-space { position: static; flex: 1 1 18rem; min-height: 17rem; }
+}
+/* The map has its own column, beside the road. */
+@media (min-width: 80rem) {
+  #result { grid-template-columns: 27rem minmax(33rem, 7fr) minmax(0, 5fr); }
+  #drive { grid-area: 1 / 2; }
+  #map-space { position: sticky; top: 0; grid-area: 1 / 3; height: 100vh; min-height: 20rem; padding: 1.5rem; }
 }
 /* Large text: the screen is narrow for its letters, whether they or the whole page were
    made larger. The usual size is 20rem or more on every phone. */
@@ -501,6 +548,7 @@ body:has(#large-map[open]) { overflow: hidden; }
   /* The week scrolls in its own box. Its days stay, and no time stops below them. */
   #leave-scroll { overflow-x: auto; margin-inline: -.375rem; padding: .25rem .375rem; }
   #leave-table { width: 20rem; }
+  #slide-line .signs span { scale: .5; }
   #leave-table td:nth-child(2) { padding-left: .25rem; }
   #leave-table [scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--page); box-shadow: -.375rem 0 var(--page); }
 }
@@ -515,20 +563,21 @@ body:has(#large-map[open]) { overflow: hidden; }
   #saved-list .open { flex-basis: 100%; }
   #scene, #example-title { --lane: 1.5rem; }
   .way text + text { display: none; }
+  /* No room beside the pin, so above its letters. */
+  #example-title { left: .75rem; bottom: calc(100% + 244px + 1.5rem); translate: none; }
   #panel > * { margin-inline: .5rem; }
   #sign { margin-inline: .375rem; padding-inline: .875rem; }
   #places { font-size: 1.25rem; -webkit-hyphens: auto; hyphens: auto; }
   #skip { right: .375rem; margin: 0; }
   #skip:focus { background: var(--page); }
   #strip .sky span:nth-child(even) { display: none; }
-  #slider p { flex-wrap: wrap; }
-  #slider label { flex: 1 0 100%; order: -1; }
+  #chosen { grid-template-columns: minmax(0, 1fr); }
   /* The sign and the arrow stand above the words, which need the whole width. */
   #verdict, #worst-at { grid-column: 1 / -1; }
   #verdict:has(+ #worst-at:empty) { grid-row: 2; }
   #verdict-sign { grid-row: 1; }
   #show-worst { grid-area: 1 / 3; }
-  #alert-first, #leave-later { width: calc(100% - 1rem); }
+  #alert-first, #leave-later, #leave-other { width: calc(100% - 1rem); }
   /* On two lines the tools would cover too much of the road. */
   #bar { position: static; margin-inline: 0; }
   #tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -547,7 +596,6 @@ body:has(#large-map[open]) { overflow: hidden; }
   .temperature { font-size: 1.375rem; white-space: normal; }
   .what label { flex-wrap: wrap; }
   .what label > span { flex-basis: 100%; }
-  .stay select { max-width: 100%; }
   #stop-plan, #notes { padding-inline: .5rem; }
   #departure, #arrive-by { padding-inline: .375rem; font-size: .8125rem; }
 }

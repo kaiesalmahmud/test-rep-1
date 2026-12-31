@@ -41,12 +41,22 @@ export function nameDangers(point, units) {
   return [...(point.gusts >= WINDY && !isTold ? [`gusts to ${units.speed(point.gusts)}`] : []), ...nameHazards(point, units)];
 }
 
+// The chance of rain in percent and the gusts in km/h that are worth a word.
+const LIKELY = 20;
+const BREEZY = 40;
+
 // The chance of rain and the wind, where they are worth a word.
 export function nameDetails({ rainChance, wind, gusts }, units) {
   return [
-    rainChance >= 20 && `${rainChance}% chance of rain or snow`,
-    gusts >= 40 && `${Number.isFinite(wind) ? `wind ${units.speed(wind)}, ` : ''}gusts ${units.speed(gusts)}`,
+    rainChance >= LIKELY && `${rainChance}% chance of rain or snow`,
+    gusts >= BREEZY && `${Number.isFinite(wind) ? `wind ${units.speed(wind)}, ` : ''}gusts ${units.speed(gusts)}`,
   ].filter(Boolean).join(', ');
+}
+
+// What a fold with these details is called.
+export function nameFold({ rainChance, gusts }) {
+  const text = [rainChance >= LIKELY && 'rain or snow chance', gusts >= BREEZY && 'wind'].filter(Boolean).join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // What is missing where the weather would otherwise look fine.
@@ -92,6 +102,32 @@ export function nameBetter(worst, better, units, { alerts = [], alertsNow = [], 
     isUnknown && 'official alerts not known',
   ].filter(Boolean).join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// Whether a drive is better or worse than it was when it was last looked at, in one line.
+// Both have their `forecasts` for the same time to leave and the `alerts` met on them.
+// Empty if nothing that matters changed. `isUnknown` and `wasUnknown` say if some
+// alerts could not be checked now or then: one may still be there, or not be new.
+export function nameChange(before, after, units, { ago, isUnknown = false, wasUnknown = false }) {
+  const [was, is] = [before, after].map(({ forecasts, alerts }) => gravestOf(forecasts, alerts));
+  const name = ({ level, worst, alert }) => (alert ? alert.event : level === 0 ? 'no rough weather' : nameWorst(worst, units));
+  const sameIn = (all, one) => all.find(({ event }) => event === one?.event);
+  const added = after.alerts.find((one) => !sameIn(before.alerts, one));
+  const gone = before.alerts.find((one) => !sameIn(after.alerts, one));
+  // One that cannot be checked now could hide nothing graver than there was.
+  if ((gone && isUnknown && is.level <= was.level) || (added && wasUnknown)) return '';
+  const [worse, better] = [`Worse than ${ago}: `, `Better than ${ago}: `];
+  // The same alert can become graver or milder.
+  const [graver, milder] = [`${worse}@ is more severe.`, `${better}@ is less severe.`].map((text) => ({ event }) => text.replace('@', event));
+  if (is.level > was.level) return sameIn(before.alerts, is.alert) ? graver(is.alert) : `${worse}${name(is)}, was ${name(was)}.`;
+  if (is.level < was.level) return sameIn(after.alerts, was.alert) ? milder(was.alert) : `${better}${name(is)}, was ${name(was)}.`;
+  if (added) return gone ? `Changed since ${ago}: ${added.event}, was ${gone.event}.` : `${worse}${added.event} is new.`;
+  const raised = after.alerts.find((one) => one.level > sameIn(before.alerts, one).level);
+  if (raised) return graver(raised);
+  // It was the graver one, if another is over as well.
+  const eased = after.alerts.find((one) => one.level < sameIn(before.alerts, one).level);
+  if (eased) return milder(eased);
+  return gone ? `${better}${gone.event} is over.` : '';
 }
 
 // Tired drivers and dark roads are a danger of their own.

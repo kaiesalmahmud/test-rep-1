@@ -22,7 +22,7 @@
         <svg class="stars" viewBox="0 0 1440 340" preserveAspectRatio="xMidYMin slice"><path stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7" d="M991 178h.1M1308 83h.1M478 24h.1M1264 6h.1M1331 130h.1M992 302h.1M1264 15h.1M1180 9h.1M586 24h.1M854 21h.1M1327 278h.1M1282 278h.1M1307 225h.1M397 1h.1M358 9h.1M2 168h.1M1288 17h.1M705 0h.1M1315 175h.1M1328 1h.1M1296 32h.1M1395 148h.1M978 52h.1M813 5h.1M1108 201h.1M1028 124h.1M47 15h.1M1323 19h.1M991 282h.1M1240 327h.1M1374 227h.1M1048 277h.1M1432 174h.1M1256 293h.1M1362 119h.1M37 61h.1M1041 59h.1M618 9h.1M1113 251h.1M1318 289h.1M981 311h.1M36 226h.1M1293 3h.1M196 10h.1M156 10h.1M14 163h.1M1362 33h.1M972 46h.1M1115 90h.1M600 7h.1M1403 24h.1M1333 128h.1M868 28h.1M453 0h.1M9 96h.1M1331 232h.1M1100 104h.1M1231 313h.1M1153 185h.1M1039 186h.1M1274 261h.1M1423 104h.1M1404 78h.1M1271 204h.1"/></svg>
         <span class="sun"></span>
         <svg class="shower" viewBox="0 0 200 140"><path fill="url(#rain)" d="M44 30h112l-28 110H16z"/><path fill="url(#rain)" d="M36 30h128l-28 110H8z"/><g fill="url(#cloud)"><ellipse cx="100" cy="30" rx="98" ry="22"/><ellipse cx="66" cy="22" rx="46" ry="20"/><ellipse cx="126" cy="20" rx="58" ry="20"/></g></svg>
-        <svg class="hills" viewBox="0 0 1440 310" preserveAspectRatio="xMidYMax slice">
+        <svg class="hills" viewBox="0 0 1430 310" preserveAspectRatio="xMidYMax slice">
           <defs>
             <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a3f6b"/><stop offset="0.35" stop-color="#352c5c"/><stop offset="1" stop-color="#10142f"/></linearGradient>
             <linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f2855" stop-opacity="0.6"/><stop offset="1" stop-color="#10142f"/></linearGradient>
@@ -55,7 +55,7 @@
       </div>
       <header>
         <h1>Weathermile</h1>
-        <p>The weather at each mile, as you reach it.</p>
+        <p>The weather along your drive, timed to when you get there.</p>
       </header>
       <form id="trip" tabindex="-1">
         <div id="link-part" class="wide" hidden>
@@ -120,23 +120,30 @@
           <p class="ends"><span></span> <span></span></p>
         </div>
         <div id="slider">
-          <div class="levels" aria-hidden="true"></div>
-          <input id="slide" type="range" min="0" step="1">
-          <p><span></span> <label for="slide">When to leave</label> <span></span></p>
+          <p id="slide-title"><label for="slide">When to leave</label> <strong aria-hidden="true"></strong></p>
+          <div id="slide-line">
+            <div class="hours" aria-hidden="true"></div>
+            <div class="levels" aria-hidden="true"></div>
+            <div class="signs" aria-hidden="true"></div>
+            <input id="slide" type="range" min="0" step="1">
+          </div>
+          <p class="ends"><span></span> <span></span></p>
         </div>
         <button id="alert-first" type="button" hidden><span><strong></strong> <span></span> <span></span></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
         <button id="leave-later" type="button" hidden></button>
+        <button id="leave-other" type="button" hidden></button>
         <div id="about">
+          <p id="since" role="status"></p>
           <p id="advice"></p>
           <p id="alerts-status"></p>
           <p id="alerts-news" class="unseen" role="status"></p>
           <p id="checked"><span></span> <span id="update-status" role="status"></span> <button id="update" type="button" hidden>Update</button></p>
         </div>
         <div id="choices">
-          <button id="open-times" type="button" aria-expanded="false" aria-controls="times-to-leave">Other times</button>
+          <button id="open-times" type="button" aria-expanded="false" aria-controls="times-to-leave">Compare times or set arrival</button>
           <button id="open-routes" type="button" aria-expanded="false" aria-controls="routes"></button>
         </div>
-        <div id="times-to-leave" role="group" aria-label="Other times to leave, or when to arrive" hidden>
+        <div id="times-to-leave" role="group" aria-label="Times to leave, or when to arrive" hidden>
           <form id="arrival">
             <label>Arrive by, in local time there
               <input id="arrive-by" type="datetime-local" required>
@@ -145,14 +152,20 @@
           </form>
           <p id="arrival-status" role="status"></p>
           <div id="leave-choice">
-            <p class="note" id="leave-note">Or pick a time to leave. Each mark is the roughest weather or alert on that drive.</p>
-            <div id="leave-scroll"><table id="leave-table" aria-describedby="leave-note"></table></div>
+            <p class="note" id="leave-note">Or pick a time to leave<span id="leave-clock"></span>. Each mark is the roughest weather or alert on that drive.</p>
+            <div id="chosen">
+              <span class="mark level" aria-hidden="true"></span>
+              <p><strong></strong><span class="unseen"></span><span></span></p>
+            </div>
+            <p id="chosen-news" class="unseen" role="status"></p>
+            <div id="leave-scroll"><table id="leave-table" tabindex="-1" aria-describedby="leave-note"></table></div>
+            <button id="undo-time" type="button" hidden></button>
             <p class="note" id="leave-key"><span data-level="0">✓</span> Fine <span data-level="1">!</span> Take care <span data-level="2">!!</span> Hazardous</p>
             <p class="note" id="leave-far"><span class="far" data-level="0">✓</span> More than 3 days ahead: less certain, and too early for official alerts</p>
           </div>
         </div>
         <div id="routes" hidden>
-          <p class="note" id="routes-title">Choose the one that matches Google Maps.</p>
+          <p class="note" id="routes-title">Choose the one that matches Google Maps. Its weather stays here once you have looked at it.</p>
           <div id="route-list" role="group" aria-labelledby="routes-title"></div>
           <p id="route-status" role="status"></p>
           <button id="try-again" type="button" hidden>Try again</button>
@@ -163,7 +176,7 @@
             <button id="open-stops" type="button" aria-expanded="false" aria-controls="stop-kinds"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Stops</button>
             <button id="save" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17L12 16l-5.5 4.5z"/></svg><span id="save-label">Save</span></button>
             <button id="share" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-3.5L16 7M6 11H4.5v9.5h15V11H18"/></svg>Share</button>
-            <button id="change" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Change</button>
+            <button id="change" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Edit trip</button>
           </div>
           <div id="stop-kinds" role="group" aria-label="Stops to show" hidden>
             <label><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 19 9 7.5l4 7 2.5-4L21.5 19z"/><circle cx="17.5" cy="5.5" r="1.8"/></svg><span><strong>Scenic stops</strong> <small>Parks and viewpoints</small></span><input id="show-scenic" type="checkbox" role="switch"></label>
@@ -186,6 +199,7 @@
       <div id="drive">
         <h3 id="road-title" tabindex="-1">The drive, from start to finish</h3>
         <ol id="road" class="road" aria-labelledby="road-title"></ol>
+        <p id="stop-news" class="unseen" role="status"></p>
         <p id="stop-plan" hidden><span id="stop-total"></span> <a id="stop-link" target="_blank" rel="noopener">Open in Google Maps</a></p>
         <div id="notes">
           <p id="caution-more">Forecasts can be wrong, or miss weather between the points shown. Check road conditions before you leave. Do not use this while driving.</p>

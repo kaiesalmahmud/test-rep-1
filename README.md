@@ -11,7 +11,7 @@ It is free, and has no accounts, ads or visitor tracking.
 
 1. In Google Maps, get directions, then tap Share and Copy.
 2. Open [weathermile.com](https://weathermile.com/) and press **Paste link and show
-   weather**, or tap **Type a link**. Some browsers show the field for the link at once.
+   weather**, or paste it into the field yourself, which **Type a link** opens on a phone.
 3. Slide **When to leave** to see how the drive changes over the next 24 hours.
 
 On a phone, you can add it to the Home Screen from the browser's menu.
@@ -21,7 +21,7 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 **At the top:**
 
 - the worst weather on the drive, and when and where you meet it
-- a better time to leave in the next 24 hours, if there is one, by day where it can
+- up to two good times to leave in the next 24 hours, as windows such as “between Mon 1:00 PM and 2:30 PM”, with the best time in each and what it costs
 - the gravest official alert. Tap it to go to its place on the road
 - the whole drive in one small picture, on a phone. Tap it to go to that place
 - the route on a map, with the weather along it. On a phone, tap it for the large one
@@ -43,20 +43,21 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 
 ## What you can do
 
-- **Compare times.** Other times opens a table with a departure every three hours
-  over the next week. Or say when you need to arrive, and get the time to leave.
-- **Pick another route** if Google Maps shows a different one. Links that avoid
+- **Compare times or set arrival.** See a table with a departure every three hours
+  over the next week, or say when you need to arrive and get the time to leave.
+- **Pick another route** if Google Maps shows a different one. The routes that you
+  looked at keep their worst weather in the list. Links that avoid
   tolls or highways are followed where possible.
 - **Start from where you are.** A link that starts from “Your location”, or a link to
   one place, can use your current position.
 - **Plan stops.** Tap Stops to show places, tick the ones to stop at, and set how long
-  you stay. Everything after a stop moves along. Then open the trip with its stops
+  you stay. Everything after a stop moves along, and beside it the page says what it changes, with Undo. Then open the trip with its stops
   in Google Maps. Tap a Waffle House on the map to copy its address.
 - **Save a trip** on your device. It opens with one tap, also without a signal, with
-  its last forecast.
+  its last forecast, and says if the weather for it got better or worse since.
 - **Share a trip** as a link. Anyone who has the link can see the places and
   times in it, and your position if you started from it.
-- **Change** the link, the start time or the units.
+- **Edit the trip**: the link, the start time or the units.
 - **Start over** with New trip. The first page keeps a way back to the trip you left.
 - **Try a sample trip** from the first page, with the weather of the moment.
 
@@ -129,7 +130,9 @@ tell that a real service has changed. Try those on an iPhone.
 ## Publishing
 
 Every change merged to `main` is published to GitHub Pages once the `check`
-and `safari` jobs pass. If one of them fails, the site stays as it was.
+and `safari` jobs pass. If one of them fails, the site stays as it was. After several
+merges in a row, only the newest is published, with all of them in it. The runs before it
+are listed as cancelled.
 
 ## Publish the short link helper
 

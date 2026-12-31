@@ -4,7 +4,8 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 const EVERY = 3 * HOUR;
 const MOST_DAYS = 7;
-const SLIDE_EVERY = HOUR / 2;
+export const SLIDE_EVERY = HOUR / 2;
+const SIGN_GAP = 14; // Percent of the slider that one sign takes.
 
 // Days of times to leave, by the clock at the start. `offsetAt(seconds)` is how
 // far that clock is from UTC, which can change on the way. `rate(departure)` gives
@@ -55,6 +56,36 @@ export function slideLevels(times) {
     else parts.push({ level, from: parts.at(-1)?.to ?? 0, to });
   });
   return parts;
+}
+
+// Where the worst stretches of the slider have their sign, the longest ones first where
+// they are too close to each other. None if the drive is fine at any time.
+export function slideSigns(parts) {
+  const worst = Math.max(...parts.map(({ level }) => level));
+  const signs = [];
+  if (worst === 0) return signs;
+  for (const { level, from, to } of parts.filter((part) => part.level === worst).sort((a, b) => (b.to - b.from) - (a.to - a.from))) {
+    const at = (from + to) / 2;
+    if (signs.every((other) => Math.abs(other.at - at) >= SIGN_GAP)) signs.push({ level, at });
+  }
+  return signs.sort((a, b) => a.at - b.at);
+}
+
+// The good times in a row, from the first to the last one. A single time is no window.
+export function goodWindows(times) {
+  const windows = [];
+  times.forEach(({ departure, level }, i) => {
+    if (level !== 0) return;
+    if (times[i - 1]?.level === 0) windows.at(-1).to = departure;
+    else windows.push({ from: departure, to: departure });
+  });
+  return windows.filter(({ from, to }) => to > from);
+}
+
+// Where the slider has a tick, in percent of its length: at each three hours of the
+// clock, such as noon and 3 PM.
+export function slideTicks(times, offsetAt) {
+  return times.flatMap(({ departure }, i) => ((departure + offsetAt(departure)) % EVERY === 0 ? [(100 * i) / (times.length - 1)] : []));
 }
 
 // When to leave to arrive at the time in the field, which is by the clock at the

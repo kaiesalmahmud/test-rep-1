@@ -1,6 +1,6 @@
 ---
 title: Make each stop on the road easier to scan
-status: ready
+status: done
 owner: claude
 depends: 0059
 ---
@@ -13,10 +13,10 @@ Priority: Low. Covers Mobile results: road events, N4 of the [review roadmap](..
 
 ## Acceptance criteria
 
-- [ ] Time and place stand out as the anchors of a row
-- [ ] The fold is named for what it holds
-- [ ] “Until” shows only for a stretch that lasts
-- [ ] Folded forecasts, sunrise, sunset and grouped stops stay
+- [x] Time and place stand out as the anchors of a row
+- [x] The fold is named for what it holds
+- [x] “Until” shows only for a stretch that lasts
+- [x] Folded forecasts, sunrise, sunset and grouped stops stay
 
 ## How to check
 

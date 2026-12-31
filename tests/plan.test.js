@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenOn, timeDrive, driveOf, alertsFor, leavingFor, leaveAt, countStops } from '../site/js/plan.js';
+import { chosenOn, timeDrive, driveOf, alertsFor, leavingFor, leaveAt, leaveOn, countStops, goodTimes, stopImpact } from '../site/js/plan.js';
 
 const HOUR = 3600;
 const NOON = Date.parse('2027-01-11T18:00:00Z') / 1000; // 12 PM in Chicago.
@@ -55,6 +55,61 @@ test('counts a chosen stop only while its kind is switched on', () => {
   const without = { ...plan, kinds: { waffles: false, scenic: false } };
   assert.deepEqual(timeDrive(without).pauses, []);
   assert.deepEqual(hoursOf(driveOf(without, answersFor(), NOON)), [0, 0.5, 1, 1.5, 2]);
+});
+
+// The rough hours, counted from noon.
+function roughIn(...hours) {
+  const answers = answersFor();
+  const { hourly } = answers.places[0];
+  hourly.weather_code = hourly.time.map((time) => (hours.some(([from, to]) => time >= NOON + from * HOUR && time < NOON + to * HOUR) ? 63 : 1));
+  return answers;
+}
+
+test('gives at most two windows of good times, the best one first', () => {
+  const offers = (answers, more = {}) => {
+    const plan = frozen(planFor(more));
+    const times = Array.from({ length: 49 }, (_, i) => NOON + (i * HOUR) / 2)
+      .map((departure) => ({ departure, level: Math.max(...driveOf({ ...plan, departure }, answers, NOON).forecasts.map(({ level }) => level)) }));
+    return goodTimes(plan, answers, driveOf(plan, answers, NOON), times)
+      .map(({ departure, window }) => [departure, window?.from, window?.to].map((time) => time && (time - NOON) / HOUR));
+  };
+  // Rain at noon, in the evening and in the night.
+  const answers = roughIn([-6, 1], [6, 9], [14, 17]);
+  assert.deepEqual(offers(answers), [[1, 1, 3.5], [9, 9, 11.5]]);
+  assert.deepEqual(offers(roughIn([-6, 48])), []);
+  // Nothing to offer for a drive that is fine.
+  assert.deepEqual(offers(answers, { departure: NOON + 2 * HOUR }), []);
+  assert.deepEqual(offers(answers, { isUnderWay: true }), []);
+  assert.deepEqual(offers({ ...answers, official: { ...answers.official, isPending: true } }), []);
+  // For a trip by its arrival, only what is not later. Else an earlier time counts too.
+  assert.deepEqual(offers(answers, { departure: NOON + 7 * HOUR, isByArrival: true }), [[3.5, 1, 3.5]]);
+  assert.deepEqual(offers(roughIn([5, 48]), { departure: NOON + 6 * HOUR }), [[2.5, 0, 2.5]]);
+});
+
+test('offers no stretch of good times twice, and the best time of each', () => {
+  const answers = roughIn([-6, 2], [4, 6], [9, 10]);
+  for (let minutes = 0; minutes < 60; minutes += 5) {
+    const plan = frozen(planFor({ departure: NOON + minutes * 60 }));
+    const at = (departure) => driveOf({ ...plan, departure }, answers, NOON);
+    const times = Array.from({ length: 49 }, (_, i) => NOON + (i * HOUR) / 2).map((departure) => ({ departure, level: Math.max(...at(departure).forecasts.map(({ level }) => level)) }));
+    const offers = goodTimes(plan, answers, at(plan.departure), times);
+    assert.equal(offers.length, 2, `${minutes}`);
+    const [first, second] = offers;
+    assert.ok(first.cost <= second.cost);
+    const [a, b] = offers.map(({ departure, window }) => window ?? { from: departure, to: departure }).sort((one, other) => one.from - other.from);
+    assert.ok(b.from - a.to > HOUR / 2, `${minutes}`);
+    for (const { forecasts } of offers) assert.ok(forecasts.every(({ level }) => level === 0));
+  }
+});
+
+test('offers no good times that cost more in the dark than they are worth', () => {
+  // One rainy point on arrival, against two hours in the dark.
+  const answers = roughIn([2, 7], [12, 48]);
+  const plan = frozen(planFor());
+  const drive = driveOf(plan, answers, NOON);
+  assert.equal(drive.better, null);
+  const times = [0, 7, 7.5, 8].map((hours) => ({ departure: NOON + hours * HOUR, level: hours ? 0 : 1 }));
+  assert.deepEqual(goodTimes(plan, answers, drive, times), []);
 });
 
 test('suggests no other time before the alerts are known, or once the drive has begun', () => {
@@ -116,4 +171,48 @@ test('leaves earlier for a stop to arrive on time, but not before now', () => {
   // Once under way, the drive only gets longer.
   const begun = countStops(plan, before, NOON + 4 * HOUR, true);
   assert.deepEqual([begun.plan.departure, begun.plan.arriveBy, begun.isLate], [plan.departure, null, false]);
+});
+
+test('tells what a stop changes', () => {
+  const alert = { event: 'Winter Storm Warning', level: 2, start: NOON + 3.25 * HOUR, end: NOON + 6 * HOUR, stretches: [{ from: { time: 1.5 * HOUR, distance: 150000 }, to: { time: 2 * HOUR, distance: 200000 } }] };
+  const tripFor = (plan, answers) => ({ plan, drive: driveOf(plan, answers, NOON) });
+  const calm = answersFor();
+  const before = frozen(tripFor(planFor(), calm));
+  assert.deepEqual(stopImpact(before, before, calm.official), { longer: 0, isMoved: false, late: 0, alert: null, worst: null });
+  // An hour there meets an alert that starts more than an hour after the arrival before.
+  const official = { alerts: [alert], missing: 0, outside: 0, isPending: false };
+  const after = frozen(tripFor(planFor({ chosen: true }), calm));
+  const met = stopImpact(before, after, official);
+  assert.equal(met.longer, HOUR);
+  assert.equal(met.alert.event, 'Winter Storm Warning');
+  // Taking the stop out again has nothing new.
+  assert.deepEqual(stopImpact(after, before, official), { longer: -HOUR, isMoved: false, late: 0, alert: null, worst: null });
+  // Arriving by 2 PM is an hour out of reach.
+  assert.equal(stopImpact(before, tripFor(planFor({ chosen: true, arriveBy: '2027-01-11T14:00' }), calm), calm.official).late, HOUR);
+  // To arrive by 4 PM, it can leave an hour earlier instead.
+  const wanted = { arriveBy: '2027-01-11T16:00', isByArrival: true };
+  const moved = stopImpact(tripFor(planFor({ ...wanted, departure: NOON + 2 * HOUR }), calm), tripFor(planFor({ ...wanted, chosen: true, departure: NOON + HOUR }), calm), calm.official);
+  assert.deepEqual([moved.longer, moved.isMoved, moved.late], [HOUR, true, 0]);
+  // The same alert is news again where it is graver.
+  const milder = { ...official, alerts: [{ ...alert, level: 1, start: NOON }, alert] };
+  assert.equal(stopImpact(before, after, milder).alert.level, 2);
+  // Rain that starts at 3 PM.
+  const wet = answersFor();
+  for (const place of wet.places) place.hourly = { ...place.hourly, weather_code: place.hourly.time.map((time) => (time >= NOON + 3 * HOUR ? 63 : 1)) };
+  const { worst } = stopImpact(tripFor(planFor(), wet), tripFor(planFor({ chosen: true }), wet), wet.official);
+  assert.equal(worst.arrival, NOON + 3 * HOUR);
+});
+
+test('says when to leave on another route, with its stops', () => {
+  const plan = planFor();
+  const { forecasts } = driveOf(plan, answersFor());
+  const at = (wanted, now, route = plan) => leaveOn(route, wanted, forecasts, NOON, now);
+  assert.deepEqual([at(null, NOON).departure, at(null, NOON).isByArrival], [NOON, false]);
+  const wanted = '2027-01-11T15:00';
+  assert.deepEqual([at(wanted, NOON).departure, at(wanted, NOON).isByArrival], [NOON + HOUR, true]);
+  // An hour at a stop has to be left for, too.
+  assert.equal(at(wanted, NOON, planFor({ chosen: true })).departure, NOON);
+  // Too late to be there in time, it leaves now.
+  const late = at(wanted, NOON + 2 * HOUR);
+  assert.deepEqual([late.departure, late.isByArrival], [NOON + 2 * HOUR, false]);
 });

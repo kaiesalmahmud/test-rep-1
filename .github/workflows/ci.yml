@@ -3,6 +3,12 @@ name: CI
 # Every push, so a task branch is checked before its pull request is even open.
 on: push
 
+# A newer merge to main stops the run of the one before, so the newest is the one that goes
+# live. Other branches run every push.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -26,6 +32,27 @@ jobs:
   safari:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:safari
+
+  deploy:
+    needs: [check, safari]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
