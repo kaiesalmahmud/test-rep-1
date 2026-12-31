@@ -31,9 +31,11 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 - up to two good times to leave, as windows such as “between Mon 1:00 PM and 2:30 PM”,
   with the best time in each and what it costs, such as more driving in the dark. They
   take official alerts into account, and name one that you would still meet
-- how old the forecast is. After an hour you can update it
+- how old the forecast is, with a button to check the weather again
 - the route on a map, with the weather along it. On a computer it stays beside the
   road. On a phone, tap it or **Map** for the large one
+- the other routes of the trip right at the map, and in grey on it
+- the tools in a bar of their own, always at the bottom of a phone's screen
 
 **On the road, in the order you meet them:**
 
@@ -56,9 +58,11 @@ On a phone, you can add it to the Home Screen from the browser's menu.
   over the next week, or say when you need to arrive and get the time to leave. Your trip
   stays in sight above the table, and one tap brings the first time back. Times more
   than three days ahead are too early for official alerts, and are marked as less certain.
-- **Compare routes** if Google Maps shows a different one. The routes that you looked at
-  keep their worst weather in the list. An arrival that you set stays when you change
-  the route. Links that avoid tolls or highways are followed where possible.
+  An alert that you would meet at every one of those times is told once above the table,
+  which then compares the weather. A hazardous one stays in the table as well.
+- **Compare routes** if Google Maps shows a different one. Tap one by the map to see its
+  road, time and weather. The routes that you looked at keep their worst weather there. An
+  arrival that you set stays when you change the route. Links that avoid tolls or highways are followed where possible.
 - **Start from where you are.** A link that starts from “Your location”, or a link to
   one place, can use your current position.
 - **Plan stops.** Tap **Stops** to show places, tick the ones to stop at, and set how long
@@ -105,6 +109,7 @@ The map has a key with the ones your trip needs. Official alerts color the line 
 | Red | Hazardous, such as snow, ice or heavy rain |
 | Yellow edge | The low sun is straight ahead |
 | Dark blue edge | It is dark |
+| Thin grey line | Another route |
 
 ## How it is made
 

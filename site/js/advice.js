@@ -112,6 +112,23 @@ export function nameBetter(worst, better, units, { alerts = [], alertsNow = [], 
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+// The alert that a `better` departure meets on less of the road, if that is all that is better
+// about it: its `event`, and what to expect. Null if there is more to say. The alerts are as
+// in `nameBetter`.
+export function nameShorter(now, better, units, { alerts, alertsNow }) {
+  const isSame = alerts.length === alertsNow.length && alerts.every(({ event, level }) => alertsNow.some((other) => other.event === event && other.level === level));
+  const rough = (forecasts) => forecasts.filter(({ level }) => level >= 1).map(({ level, label }) => `${level} ${label}`).sort().join();
+  if (!isSame || rough(now) !== rough(better.forecasts) || nameGaps(better.forecasts)) return null;
+  const lengthOf = ({ stretches }) => stretches.reduce((sum, { from, to }) => sum + to.distance - from.distance, 0);
+  const all = alerts.map((alert) => ({ ...alert, then: lengthOf(alert), before: lengthOf(alertsNow.find(({ event }) => event === alert.event)) })).sort((a, b) => (b.before - b.then) - (a.before - a.then));
+  if (!all.length || all.some(({ then, before }) => then > before)) return null;
+  const [most] = all;
+  const [then, before] = [most.then, most.before].map(units.distance);
+  // Known at one point only, it has no length.
+  if (most.then >= most.before || then === before || parseInt(then, 10) === 0) return null;
+  return { event: most.event, text: [`On ${then} of the drive instead of ${before}`, nameDark(better), gravestOf(better.forecasts, alerts).level === 2 && 'still hazardous'].filter(Boolean).join(', ') };
+}
+
 // Whether a drive is better or worse than it was when it was last looked at, in one line.
 // Both have their `forecasts` for the same time to leave and the `alerts` met on them.
 // Empty if nothing that matters changed. `isUnknown` and `wasUnknown` say if some
