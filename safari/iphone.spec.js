@@ -843,6 +843,37 @@ test('still says that a route is too slow after a stop came and went', async ({ 
   }
 });
 
+test('blames the route and not a stop, where the link has a stop too', async ({ page, context }) => {
+  await offerSlowRoute(context, true);
+  const link = FULL_LINK.replace('/38.5,-95.4', '/38.5,-97.2/38.5,-95.4');
+  await page.goto(`./#${new URLSearchParams({ link, leave: NOW / 1000, stays: 35, units: 'imperial' })}`);
+  await expect(page.locator('#arrive')).toContainText('12:35 PM');
+  // Without the stop of the link, the slow route would be fast enough.
+  await arriveBy(page, '2027-01-11T12:40');
+  await takeRoute(page, 2);
+  const note = page.locator('#route-status');
+  await expect(note).toHaveText(/^This route is too slow to arrive by Mon\s12:40\sPM\./);
+  await showWaffles(page);
+  const stop = page.getByRole('checkbox', { name: /Waffle House, Midway/ });
+  for (const time of ['1:40', '1:05']) {
+    await stop.tap();
+    await expect(page.locator('#arrive')).toContainText(`${time} PM`);
+    await expect(note).toHaveText(new RegExp(`there at about Mon\\s${time}\\sPM\\.$`));
+    await expect(page.locator('#share-status')).toBeEmpty();
+  }
+});
+
+test('blames a stop and not the route, a minute after leaving on time', async ({ page }) => {
+  await showTrip(page);
+  await arriveBy(page, '2027-01-11T12:00');
+  await waitMinutes(page, 2);
+  await showWaffles(page);
+  await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
+  await expect(page.locator('#arrive')).toContainText('12:35 PM');
+  await expect(page.locator('#share-status')).toHaveText('With that stop, you would arrive later than you asked for.');
+  await expect(page.locator('#route-status')).toBeEmpty();
+});
+
 for (const isUpdated of [true, false]) test(`keeps a drive that has started on another route${isUpdated ? ', after an update' : ''}`, async ({ page, context }) => {
   await offerSlowRoute(context);
   // As shared, so that the address knows the time to leave as well.
