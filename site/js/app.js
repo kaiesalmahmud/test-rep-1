@@ -851,9 +851,9 @@ function slide() {
 function keepSlider(change) {
   const top = () => $('slider').getBoundingClientRect().top;
   const before = top();
+  for (const id of ['sign', 'answer', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
   // The map on a computer would give and take room instead of letting the panel scroll.
   $('map-space').style.flex = isWide.matches ? 'none' : '';
-  for (const id of ['sign', 'answer', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
   change();
   const scroll = () => (isWide.matches ? $('panel') : window).scrollBy({ top: top() - before, behavior: 'instant' });
   scroll();

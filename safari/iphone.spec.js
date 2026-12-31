@@ -2523,11 +2523,12 @@ for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled te
       // On a computer, this gives back the room of the move before.
       if (width >= 960) await page.evaluate(() => { dispatchEvent(new Event('resize')); });
       if (start === 'the slider') await slider.evaluate((input) => input.scrollIntoView({ block: 'center', behavior: 'instant' }));
-      const { by, words } = await slider.evaluate(async (input) => {
+      const { by, words, map } = await slider.evaluate(async (input) => {
         const top = () => input.getBoundingClientRect().top;
         const before = top();
         const by = [];
         const words = [];
+        const map = document.getElementById('map-space').offsetHeight;
         for (const value of [input.max, 0, input.max / 2, input.max]) {
           input.value = value;
           input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -2537,9 +2538,10 @@ for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled te
           if (innerWidth < 960) dispatchEvent(new Event('resize'));
           by.push(top() - before);
         }
-        return { by, words };
+        return { by, words, map: [map, document.getElementById('map-space').offsetHeight] };
       });
       expect(words[0].length).toBeGreaterThan(words[1].length);
+      expect(map[1], 'the height of the map').toBe(map[0]);
       for (const moved of by) expect(Math.abs(moved), `from ${start}: ${by}`).toBeLessThanOrEqual(1);
     }
   });
