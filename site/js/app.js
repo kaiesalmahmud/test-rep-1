@@ -1601,9 +1601,10 @@ function countChanged(shown) {
   const { pauses } = timeDrive(shown.plan);
   const list = (all) => all.map(({ time, seconds }) => `${time} ${seconds}`).join();
   if (list(pauses) === list(shown.drive.pauses)) return false;
-  // What another stop takes is no part of what the last change did.
+  // A detour that is known late belongs to the last change only if that added the stop.
   const others = (all) => list(all.filter(({ place }) => place !== impact?.place));
-  if (others(pauses) !== others(shown.drive.pauses)) dropImpact();
+  const isAdded = impact?.place.chosen && 'chosen' in impact.was;
+  if (!isAdded || others(pauses) !== others(shown.drive.pauses)) dropImpact();
   if (recount()) {
     sayImpact();
     return true;
@@ -1658,7 +1659,7 @@ function impactParts() {
   const { longer, isMoved, late, alert, worst } = stopImpact(impact, trip, trip.answers.official);
   const [start, end] = [forecasts[0], forecasts.at(-1)];
   // The day too, where it is not the same one all along.
-  const isOneDay = [impact.drive.forecasts[0], end].every((point) => formatDay(point) === formatDay(start));
+  const isOneDay = [impact.drive.forecasts[0], end, worst ?? end].every((point) => formatDay(point) === formatDay(start));
   const when = isOneDay ? formatClock : formatTime;
   const isSame = Math.abs(longer) < 30;
   return {
