@@ -217,6 +217,8 @@ window.addEventListener('hashchange', openShared);
 // Opens a trip from the first page, instead of the one that the address may hold.
 function openKept(entry) {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  // Before its weather is in, since the page may load again by then.
+  keepForReload(entry);
   open(readShareLink(entry.hash), entry);
 }
 // Going back from a sample leads to the first page, where its link was.
@@ -322,14 +324,18 @@ function showSaveButton() {
   $('save-label').textContent = isOn ? 'Saved' : 'Save';
 }
 
-// What changed since is kept too. Nothing is said if there is no more room.
-function keepSaved(shown) {
-  if (shown.isOffline) return;
+function keepForReload(entry) {
   try {
-    keepLast(tabStorage, entryOf(shown));
+    keepLast(tabStorage, entry);
   } catch {
     // Loading the page again then starts from the first page.
   }
+}
+
+// What changed since is kept too. Nothing is said if there is no more room.
+function keepSaved(shown) {
+  if (shown.isOffline) return;
+  keepForReload(entryOf(shown));
   // Chosen places are known only once their list has loaded.
   const isWaiting = ($('show-waffles').checked && !shown.route.waffles) || ($('show-scenic').checked && !shown.route.scenic);
   if (isWaiting || !isSaved(shown)) return;

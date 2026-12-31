@@ -27,7 +27,7 @@ Kaies turns `proposed` into `ready`.
 | [0052](../backlog/0052-keep-arrival.md) Keep the time to arrive when the route changes | High | F04 | 0046 | Ready |
 | [0053](../backlog/0053-keep-working-trip.md) Keep the trip on show when an update fails | High | F06 | - | Ready |
 | [0054](../backlog/0054-route-after-reload.md) Keep the chosen route after the page loads again | High | F07 | - | Ready |
-| [0055](../backlog/0055-reload-while-opening.md) Do not lose a trip that is still opening | Medium | E06 | - | Ready |
+| [0055](../backlog/0055-reload-while-opening.md) Do not lose a trip that is still opening | Medium | E06 | - | Done |
 | [0056](../backlog/0056-shared-start.md) Name the start of a shared trip for the person who reads it | High | F08 | - | Ready |
 | [0057](../backlog/0057-saved-limit.md) Ask before a saved trip is pushed out | Medium | F14 | - | Ready |
 
@@ -103,7 +103,7 @@ Kaies turns `proposed` into `ready`.
 | E03 | Plan apart from the page | [0061](../backlog/0061-plan-and-view.md) | Ready |
 | E04 | Slow connections | [0058](../backlog/0058-slow-services.md), [0053](../backlog/0053-keep-working-trip.md) | Ready |
 | E05 | Sparse and detailed routes | [0059](../backlog/0059-detailed-routes.md) | Ready |
-| E06 | Reload test that fails by chance | [0055](../backlog/0055-reload-while-opening.md) | Ready |
+| E06 | Reload test that fails by chance | [0055](../backlog/0055-reload-while-opening.md) | Done |
 | E07 | Browser tests before publishing | [0062](../backlog/0062-browser-checks-first.md) | Proposed |
 | First visit | Honest line, one paste action, example marked | [0073](../backlog/0073-first-visit.md), [0067](../backlog/0067-link-help.md) | Proposed |
 | Mobile results | Decision first, two scales, shorter way to detail | [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md) | Proposed |
