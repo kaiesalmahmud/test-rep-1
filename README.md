@@ -54,7 +54,7 @@ On a phone, you can add it to the Home Screen from the browser's menu.
   you stay. Everything after a stop moves along, and beside it the page says what it changes, with Undo. Then open the trip with its stops
   in Google Maps. Tap a Waffle House on the map to copy its address.
 - **Save a trip** on your device. It opens with one tap, also without a signal, with
-  its last forecast.
+  its last forecast, and says if the weather for it got better or worse since.
 - **Share a trip** as a link. Anyone who has the link can see the places and
   times in it, and your position if you started from it.
 - **Edit the trip**: the link, the start time or the units.

@@ -1670,6 +1670,43 @@ test('keeps a time that was chosen, and offers the days that there are by now', 
   await expect(page.locator('#leave')).toContainText('Leave Mon 10:30 AM');
 });
 
+test('says what changed on a saved trip since it was last looked at', async ({ page, context }) => {
+  let code = 63;
+  await context.route(isForecast, (route) => route.fulfill({ json: forecast(new URL(route.request().url()).searchParams, code) }));
+  const since = page.locator('#since');
+  const reopen = async () => {
+    await page.getByRole('button', { name: 'New trip' }).tap();
+    await page.locator('#saved-list .open').tap();
+    await expect(page.locator('#leave')).toBeVisible();
+    await expect(page.locator('#alerts-status')).toContainText('No official alerts');
+  };
+  await showTrip(page);
+  await expect(since).toBeEmpty();
+  // For the evening, so that it is ahead for a while.
+  await page.locator('#slide').evaluate((slider) => { slider.value = 20; slider.dispatchEvent(new Event('input')); slider.dispatchEvent(new Event('change')); });
+  await expect(page.locator('#leave')).toContainText('Leave Mon 7:00 PM');
+  await page.getByRole('button', { name: 'Save', exact: true }).tap();
+  await reopen();
+  await expect(since).toBeEmpty();
+  await waitMinutes(page, 180);
+  code = 75;
+  await reopen();
+  await expect(since).toHaveText('Worse than 3 h ago: heavy snow, was rain.');
+  // For another time to leave, there is nothing to compare.
+  await page.locator('#slide').evaluate((slider) => { slider.value = 0; slider.dispatchEvent(new Event('input')); });
+  await expect(since).toBeEmpty();
+  await page.locator('#slide').evaluate((slider) => { slider.dispatchEvent(new Event('change')); });
+  await expect(page.locator('#leave')).toContainText('Leave Mon 12:00 PM');
+  await expect(since).toBeEmpty();
+  // It was looked at now, so the same weather is no news.
+  await reopen();
+  await expect(page.locator('#verdict')).toHaveText(/^Heavy snow/);
+  await expect(since).toBeEmpty();
+  code = 1;
+  await reopen();
+  await expect(since).toHaveText('Better than 1 min ago: no rough weather, was heavy snow.');
+});
+
 test('keeps the time of a saved and of a shared trip', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();

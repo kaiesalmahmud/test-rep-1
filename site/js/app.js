@@ -4,7 +4,7 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, FORECAST_DAYS } from './weather.js';
 import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks } from './leave.js';
 import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
-import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter } from './advice.js';
+import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter, nameChange } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, shift, withPauses } from './stops.js';
 import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, stopImpact, leaveAt, leaveOn, leavingFor, timeDrive } from './plan.js';
@@ -534,15 +534,15 @@ function keepForReload(entry) {
   }
 }
 
+// Chosen places are known only once their list has loaded.
+const isWaiting = ({ route, kinds }) => (kinds.waffles && !route.waffles) || (kinds.scenic && !route.scenic);
+
 // What changed since is kept too. Nothing is said if there is no more room.
 function keepSaved(shown) {
   if (shown.isOffline) return;
   keepForReload(entryOf(shown));
-  // Chosen places are known only once their list has loaded.
-  const { route, kinds } = shown.plan;
-  const isWaiting = (kinds.waffles && !route.waffles) || (kinds.scenic && !route.scenic);
   // The older copy may have alerts, which count more than a newer forecast.
-  if (isWaiting || shown.answers.official.isPending || !isSaved(shown)) return;
+  if (isWaiting(shown.plan) || shown.answers.official.isPending || !isSaved(shown)) return;
   try {
     updateTrip(storage, entryOf(shown));
   } catch {
@@ -889,6 +889,7 @@ function slide() {
     showAlerts(shown, units);
     // These are about the time before.
     $('advice').textContent = '';
+    $('since').textContent = '';
     for (const button of offerButtons) button.hidden = true;
     saySlide(shown);
   });
@@ -1059,6 +1060,8 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     const plan = { link, stops, routes, route, mode, avoid, kinds, departure, isUnderWay, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival };
     const answers = { places, fetched, official };
     trip = { plan, answers, drive: { ...timed, forecasts, ...betterFor(plan, answers, timed, Date.now() / 1000) }, errand };
+    // As it was when it was last looked at.
+    if (saved?.snapshot?.official) trip.before = { ...saved.snapshot, seen: saved.snapshot.fetched ?? saved.checked };
     dropErrands(errand);
     held = null;
     if (isUpdate) forgetLink();
@@ -2113,6 +2116,16 @@ function showOffers(offers, shown, units) {
   });
 }
 
+// What changed on a trip that was kept, for the same time to leave and as many stops, once
+// all is known.
+function nameSince({ plan, answers: { official }, drive, before }, units) {
+  if (!before || official.isPending || isWaiting(plan)) return '';
+  const isSame = before.forecasts[0].arrival === drive.forecasts[0].arrival && before.pauses.length === drive.pauses.length;
+  if (!isSame) return '';
+  const [was, is] = [before, { ...drive, official }].map((one) => ({ forecasts: one.forecasts, alerts: alertsFor(one, one.forecasts) }));
+  return nameChange(was, is, units, { ago: nameAge(Math.max(Date.now() / 1000 - before.seen, 60)), isUnknown: official.missing > 0, wasUnknown: before.official.missing > 0 });
+}
+
 function show(kept) {
   const { plan, answers, drive } = kept;
   const shown = viewOf(kept);
@@ -2147,6 +2160,7 @@ function show(kept) {
   const offers = isOffline ? [] : goodTimes(plan, answers, drive, slides);
   showOffers(offers, shown, units);
   $('advice').textContent = isOffline || offers.length ? '' : isUnderWay ? 'This trip has already started.' : shown.official.isPending ? '' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
+  $('since').textContent = nameSince(kept, units);
   // What was asked for stays, though the drive can end a minute before it.
   if (!wanted) $('arrive-by').value = toField(forecasts.at(-1));
   $('open-times').hidden = isOffline;

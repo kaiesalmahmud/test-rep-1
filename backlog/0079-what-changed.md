@@ -1,6 +1,6 @@
 ---
 title: Say what changed on a saved trip
-status: ready
+status: done
 owner: claude
 depends: 0047, 0050
 ---
@@ -13,9 +13,9 @@ Priority: Medium. Covers N6 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] Opening a saved trip says what changed since it was last looked at, in one line
-- [ ] Nothing is said when nothing that matters changed
-- [ ] Both forecasts are compared for the same time to leave
+- [x] Opening a saved trip says what changed since it was last looked at, in one line
+- [x] Nothing is said when nothing that matters changed
+- [x] Both forecasts are compared for the same time to leave
 
 ## How to check
 

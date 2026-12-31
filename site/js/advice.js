@@ -104,6 +104,25 @@ export function nameBetter(worst, better, units, { alerts = [], alertsNow = [], 
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+// Whether a drive is better or worse than it was when it was last looked at, in one line.
+// Both have their `forecasts` for the same time to leave and the `alerts` met on them.
+// Empty if nothing that matters changed. `isUnknown` and `wasUnknown` say if some
+// alerts could not be checked now or then: one may still be there, or not be new.
+export function nameChange(before, after, units, { ago, isUnknown = false, wasUnknown = false }) {
+  const [was, is] = [before, after].map(({ forecasts, alerts }) => gravestOf(forecasts, alerts));
+  const name = ({ level, worst, alert }) => (alert ? alert.event : level === 0 ? 'no rough weather' : nameWorst(worst, units));
+  // An alert counts as new where it is graver than before.
+  const lacks = (all) => ({ event, level }) => !all.some((other) => other.event === event && other.level >= level);
+  const added = after.alerts.find(lacks(before.alerts));
+  const gone = before.alerts.find(({ event }) => after.alerts.every((other) => other.event !== event));
+  if ((gone && isUnknown) || (added && wasUnknown)) return '';
+  const [worse, better] = [`Worse than ${ago}: `, `Better than ${ago}: `];
+  if (is.level !== was.level) return `${is.level > was.level ? worse : better}${name(is)}, was ${name(was)}.`;
+  if (added && gone) return `Changed since ${ago}: ${added.event}, was ${gone.event}.`;
+  if (added) return `${worse}${added.event} is new.`;
+  return gone ? `${better}${gone.event} is over.` : '';
+}
+
 // Tired drivers and dark roads are a danger of their own.
 function nameDark({ dark = 0, moreDark = 0, forecasts }) {
   if (moreDark < 0.5) return '';

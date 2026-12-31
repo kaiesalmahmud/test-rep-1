@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, nameWorst, nameDetails, nameFold, gravestOf, advise, nameBetter, nameDangers, nameUnknown, nameAge } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameWorst, nameDetails, nameFold, gravestOf, advise, nameBetter, nameChange, nameDangers, nameUnknown, nameAge } from '../site/js/advice.js';
 import { skyAt } from '../site/js/road.js';
 
 const units = { speed: (k) => `${k} km/h` };
@@ -162,4 +162,25 @@ test('says what is not known only where the weather would look fine', () => {
 test('says how long ago the weather was checked', () => {
   const names = [[-5, 'just now'], [59, 'just now'], [60, '1 min ago'], [3599, '59 min ago'], [3600, '1 h ago'], [47.9 * 3600, '47 h ago'], [48 * 3600, '2 days ago']];
   for (const [seconds, name] of names) assert.equal(nameAge(seconds), name);
+});
+
+test('says what changed since a trip was last looked at, if it matters', () => {
+  const [storm, wind] = [{ event: 'Winter Storm Warning', level: 2 }, { event: 'Wind Advisory', level: 1 }];
+  const drive = (level, label, ...alerts) => ({ forecasts: [{ ...point(0, 'Clear'), code: 1 }, { ...point(level, label), code: [1, 63, 75][level] }], alerts });
+  const say = (before, after, more) => nameChange(before, after, units, { ago: '3 h ago', ...more });
+  const [clear, rain, snow] = [drive(0, 'Clear'), drive(1, 'Rain'), drive(2, 'Heavy snow')];
+  assert.equal(say(rain, snow), 'Worse than 3 h ago: heavy snow, was rain.');
+  assert.equal(say(snow, clear), 'Better than 3 h ago: no rough weather, was heavy snow.');
+  assert.equal(say(rain, rain), '');
+  assert.equal(say(clear, clear), '');
+  // Another place or kind of the same danger is no news.
+  assert.equal(say(rain, drive(1, 'Fog')), '');
+  assert.equal(say(rain, drive(1, 'Rain', storm)), 'Worse than 3 h ago: Winter Storm Warning, was rain.');
+  assert.equal(say(rain, drive(1, 'Rain', wind)), 'Worse than 3 h ago: Wind Advisory is new.');
+  assert.equal(say(drive(1, 'Rain', wind), rain), 'Better than 3 h ago: Wind Advisory is over.');
+  assert.equal(say(drive(1, 'Rain', wind), drive(1, 'Rain', { event: 'Flood Advisory', level: 1 })), 'Changed since 3 h ago: Flood Advisory, was Wind Advisory.');
+  // An alert that could not be checked may still be there, or not be new.
+  assert.equal(say(drive(1, 'Rain', storm), rain, { isUnknown: true }), '');
+  assert.equal(say(rain, drive(1, 'Rain', wind), { wasUnknown: true }), '');
+  assert.equal(say(rain, snow, { isUnknown: true, wasUnknown: true }), 'Worse than 3 h ago: heavy snow, was rain.');
 });
