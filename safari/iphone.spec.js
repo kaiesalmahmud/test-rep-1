@@ -730,6 +730,83 @@ test('leaves now when the position came after a wait', async ({ page, context })
   await expect(page.locator('#leave')).toContainText('Leave Mon 9:45 AM');
 });
 
+const NO_START = 'https://www.google.com/maps/dir//38.5,-95.4/';
+const SHARED_START = `./#${new URLSearchParams({ link: NO_START, leave: NOW / 1000, from: '38.5,-99', units: 'imperial' })}`;
+
+test('names the start of a shared trip for the reader, and asks for no position', async ({ page, context }) => {
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = () => { window.wasAsked = true; }; });
+  await page.goto(SHARED_START);
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  await expect(page.locator('#use-position')).toBeHidden();
+  // It stays so in this tab and on this device.
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await expect(page.locator('#saved-list')).toContainText('Near Great Bend');
+  await page.locator('#saved-list .open').tap();
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  await page.reload();
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  expect(await page.evaluate(() => window.wasAsked)).toBeUndefined();
+  // Without a town, it is still not the reader's own.
+  await context.route('**/data/towns/**', (route) => route.abort());
+  await page.goto('about:blank');
+  await page.goto(SHARED_START);
+  await expect(page.locator('#places')).toHaveText(/^Shared start to/);
+});
+
+test('starts a shared trip from the reader’s own position when asked to', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 38.5, longitude: -98 });
+  await page.addInitScript(() => { navigator.share = async ({ title }) => { window.title = title; }; });
+  await page.goto('about:blank');
+  await page.goto(SHARED_START);
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Start from my position' }).tap();
+  await expect(page.locator('#places')).toHaveText('Your location to near Ottawa');
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await expect(page.locator('#use-position')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#places')).toHaveText('Your location to near Ottawa');
+  // Whoever gets it is somewhere else.
+  await page.getByRole('button', { name: 'Share', exact: true }).tap();
+  await page.getByRole('button', { name: 'Share it anyway' }).tap();
+  await expect.poll(() => page.evaluate(() => window.title)).toBe('Weather on the drive to near Ottawa');
+});
+
+test('keeps the shared start for another time in the form', async ({ page }) => {
+  await page.goto(SHARED_START);
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  for (const hour of ['10', '11']) {
+    await page.getByRole('button', { name: 'Change' }).tap();
+    await page.getByLabel('Leaving', { exact: true }).fill(`2027-01-11T${hour}:00`);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expect(page.locator('#leave')).toContainText(`Leave Mon ${hour}:00 AM`);
+    await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  }
+});
+
+test('says that a link holds the exact start before it is shared', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.shared = [];
+    navigator.share = async ({ url }) => { window.shared.push(url); };
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (url) => { window.shared.push(url); } } });
+  });
+  const count = () => page.evaluate(() => window.shared.length);
+  await page.goto('about:blank');
+  await page.goto(SHARED_START);
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  await page.getByRole('button', { name: 'Share', exact: true }).tap();
+  await expect(page.locator('#share-status')).toHaveText('This link holds the exact place where the trip starts. Anyone who has it can see that.');
+  expect(await count()).toBe(0);
+  await expectNoSidewaysScroll(page);
+  await page.getByRole('button', { name: 'Share it anyway' }).tap();
+  await expect.poll(count).toBe(1);
+  expect(await page.evaluate(() => window.shared[0])).toContain('from=38.5');
+  await expect(page.getByRole('button', { name: 'Share it anyway' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeFocused();
+});
+
 test('keeps a time that was chosen, and offers the days that there are by now', async ({ page }) => {
   await waitMinutes(page, 45);
   await page.getByRole('button', { name: 'Leaving now' }).tap();

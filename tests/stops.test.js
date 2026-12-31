@@ -51,6 +51,13 @@ test('calls a stop that is only a position after a town close to it', () => {
   for (const name of ['Your location', '12 Main St, 30303', '30, Main St']) assert.equal(nameStop({ name, town: 'Springfield' }), name);
 });
 
+test('names the start that someone else shared after a town close to it', () => {
+  const start = { name: 'Your location', lat: 30.1234567, lon: -90.7654321, isShared: true };
+  assert.ok(isPositionOnly(start));
+  assert.equal(nameTrip([start, { name: 'Shelbyville' }]), 'Shared start to Shelbyville');
+  assert.equal(nameTrip([{ ...start, town: 'Springfield' }, { name: 'Shelbyville' }], true), 'Near Springfield to Shelbyville');
+});
+
 test('shortens an address to its town where the names stay different', () => {
   const trip = (...names) => nameTrip(names.map((name) => ({ name })), true);
   assert.equal(trip('100 Main St, Springfield, MO 65806', 'Shelbyville, TN'), 'Springfield to Shelbyville');

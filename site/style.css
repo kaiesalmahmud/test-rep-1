@@ -297,6 +297,9 @@ body:has(#result:not([hidden])) #example { display: none; }
 #stop-kinds input:checked { background: var(--service); border-color: var(--service); }
 #stop-kinds input:checked::after { inset: .25rem .25rem .25rem auto; background: #fff; }
 #share-status { overflow-wrap: anywhere; }
+#share-anyway { width: auto; margin: 0 1rem .75rem; }
+.has-trip:not(.is-changing) #use-position { display: none; }
+.is-changing #use-position { margin: .75rem 1rem; }
 #alerts-status:empty, #share-status:empty, #scenic-status:empty, #scenic-note:empty, #waffle-status:empty, #waffle-note:empty, #advice:empty, #light:empty { display: none; }
 
 /* A small picture of the route, which opens the map. */

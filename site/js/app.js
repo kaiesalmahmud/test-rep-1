@@ -79,7 +79,7 @@ $('trip').addEventListener('submit', (event) => {
   const onShow = trip ?? held;
   const isPlanned = lastFound?.link === $('link').value
     && (lastFound.departure !== $('departure').value || [...lastFound.stops, ...lastFound.route.waffles ?? [], ...lastFound.route.scenic ?? []].some(({ chosen, stay }) => chosen || stay)
-      || (onShow && onShow.stops[0].name !== 'Your location'));
+      || (onShow && !isOwnStart(onShow.stops[0])));
   // Only after that, since a later minute is no other start time.
   leaveNow();
   // The page now shows more than the shared link it was opened with.
@@ -100,7 +100,20 @@ $('arrival').addEventListener('submit', (event) => {
 });
 
 $('use-position').addEventListener('click', usePosition);
-$('share').addEventListener('click', share);
+$('share').addEventListener('click', () => {
+  // Said before the link leaves, since it cannot be taken back.
+  if (trip.stops[0].name !== 'Your location') {
+    share();
+    return;
+  }
+  $('share-status').textContent = 'This link holds the exact place where the trip starts. Anyone who has it can see that.';
+  $('share-anyway').hidden = false;
+});
+$('share-anyway').addEventListener('click', () => {
+  clearShare();
+  $('share').focus({ preventScroll: true });
+  share();
+});
 $('update').addEventListener('click', () => {
   $('places').focus({ preventScroll: true });
   if (trip.isOffline) open(readShareLink(trip.entry.hash), trip.entry);
@@ -254,8 +267,10 @@ function open(shared, saved) {
   setDeparture(shared.leave ?? Date.now() / 1000);
   $('show-waffles').checked = shared.waffles;
   $('show-scenic').checked = shared.scenic;
-  opened = { ...shared, departure: $('departure').value };
-  check(null, shared.from, shared, saved);
+  // A trip that was kept here can still start where somebody else was.
+  const from = shared.from && (!saved || saved.isShared) ? { ...shared.from, isShared: true } : shared.from;
+  opened = { ...shared, from, departure: $('departure').value };
+  check(null, from, shared, saved);
 }
 window.addEventListener('hashchange', openShared);
 
@@ -340,6 +355,8 @@ function noteLeft() {
   }
 }
 
+// Where the viewer is, and not the one who shared the trip.
+const isOwnStart = ({ name, isShared }) => name === 'Your location' && !isShared;
 // The link and its start are what makes it the same trip.
 const idOf = ({ link, stops: [start] }) => tripId(link, start.name === 'Your location' ? start : undefined);
 const isSaved = (shown) => listTrips(storage).some(({ id }) => id === idOf(shown));
@@ -348,6 +365,7 @@ function entryOf(shown) {
   return {
     id: idOf(shown),
     name: nameTrip(shown.stops),
+    isShared: shown.stops[0].isShared,
     hash: new URL(linkTo(shown)).hash,
     when: formatTime(shown.forecasts[0]),
     checked: shown.checked,
@@ -469,12 +487,15 @@ function linkTo({ link, stops, route, forecasts }) {
 
 async function share() {
   const url = linkTo(trip);
+  const [start, end] = [trip.stops[0], nameStop(trip.stops.at(-1))];
+  // “Your location” would be that of the reader.
+  const title = isOwnStart(start) ? `Weather on the drive to ${end}` : `Weather from ${nameStop(start)} to ${end}`;
   const warning = 'Anyone who has it can see the places in your trip.';
   // Phones have a share menu worth using. Elsewhere, copying is quicker.
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     noteShare(warning.replace('it', 'the link'));
     try {
-      await navigator.share({ title: `Weather from ${nameStop(trip.stops[0])} to ${nameStop(trip.stops.at(-1))}`, url });
+      await navigator.share({ title, url });
       return;
     } catch (error) {
       // Closing the menu is a choice, not a problem.
@@ -485,8 +506,14 @@ async function share() {
   else $('share-status').textContent = `Copy this link to share the trip. ${warning} ${url}`;
 }
 
+function clearShare() {
+  $('share-status').textContent = '';
+  $('share-anyway').hidden = true;
+}
+
 // The bar it stands in covers the road, so it leaves once it has been read.
 function noteShare(text) {
+  clearShare();
   $('share-status').textContent = text;
   setTimeout(() => {
     if ($('share-status').textContent === text) $('share-status').textContent = '';
@@ -898,7 +925,7 @@ function isFormOpen() {
 
 function hideResult() {
   held = null;
-  $('share-status').textContent = '';
+  clearShare();
   $('update-status').textContent = '';
   $('result').hidden = true;
   $('result').inert = false;
@@ -934,6 +961,7 @@ function usePosition() {
   const explain = () => {
     $('status').textContent = 'Your position is not available. In Google Maps, type a place instead of “Your location” as the start, then copy the link again.';
     $('status').classList.add('error');
+    if (trip) $('use-position').hidden = !trip.stops[0].isShared;
   };
   // Browsers leave this out on pages without a secure connection.
   if (!navigator.geolocation) {
@@ -943,7 +971,12 @@ function usePosition() {
   // A newer check wins over a slow or late answer.
   const unlessReplaced = (action) => (answer) => id === request && action(answer);
   navigator.geolocation.getCurrentPosition(
-    unlessReplaced(({ coords }) => check(null, { lat: coords.latitude, lon: coords.longitude })),
+    unlessReplaced(({ coords }) => {
+      // It is no longer the trip that was shared.
+      forgetLink();
+      opened = undefined;
+      check(null, { lat: coords.latitude, lon: coords.longitude });
+    }),
     unlessReplaced(explain),
     { timeout: 15000, maximumAge: 300000 },
   );
@@ -1615,7 +1648,9 @@ function show(shown) {
   const units = chosenUnits();
   const { lines } = linesOf(shown);
   $('rules-note').hidden = lines.length === 0;
-  $('share-status').textContent = '';
+  clearShare();
+  // Another choice for a trip that starts where somebody else was.
+  $('use-position').hidden = !stops[0].isShared;
   $('places').textContent = nameTrip(stops, true);
   showTimes(shown);
   $('totals').replaceChildren(add(null, 'span', '', formatDuration(route.duration)), add(null, 'span', 'unseen', ' of driving, '), add(null, 'span', '', units.distance(route.distance)));

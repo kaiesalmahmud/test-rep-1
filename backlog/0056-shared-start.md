@@ -1,6 +1,6 @@
 ---
 title: Name the start of a shared trip for the person who reads it
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,10 +13,10 @@ Priority: High. Covers F08 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] The reader sees a town near it, or “Shared start” until that is known
-- [ ] No position is asked for when the link opens, and starting from their own position is a separate choice
-- [ ] Before sharing such a trip, the page says that the link holds the exact start
-- [ ] Saved trips and links made before this keep working
+- [x] The reader sees a town near it, or “Shared start” until that is known
+- [x] No position is asked for when the link opens, and starting from their own position is a separate choice
+- [x] Before sharing such a trip, the page says that the link holds the exact start
+- [x] Saved trips and links made before this keep working
 
 ## How to check
 

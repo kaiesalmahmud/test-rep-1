@@ -28,7 +28,7 @@ Kaies turns `proposed` into `ready`.
 | [0053](../backlog/0053-keep-working-trip.md) Keep the trip on show when an update fails | High | F06 | - | Done |
 | [0054](../backlog/0054-route-after-reload.md) Keep the chosen route after the page loads again | High | F07 | - | Done |
 | [0055](../backlog/0055-reload-while-opening.md) Do not lose a trip that is still opening | Medium | E06 | - | Done |
-| [0056](../backlog/0056-shared-start.md) Name the start of a shared trip for the person who reads it | High | F08 | - | Ready |
+| [0056](../backlog/0056-shared-start.md) Name the start of a shared trip for the person who reads it | High | F08 | - | Done |
 | [0057](../backlog/0057-saved-limit.md) Ask before a saved trip is pushed out | Medium | F14 | - | Ready |
 
 ### 3. Reliability and engineering
@@ -90,7 +90,7 @@ Kaies turns `proposed` into `ready`.
 | F05 | Missing temperatures show as 32°F | [0049](../backlog/0049-missing-numbers.md) | Done |
 | F06 | A failed route hides the trip | [0053](../backlog/0053-keep-working-trip.md) | Done |
 | F07 | Reloading undoes the route | [0054](../backlog/0054-route-after-reload.md) | Done |
-| F08 | The sender’s start is “Your location” | [0056](../backlog/0056-shared-start.md) | Ready |
+| F08 | The sender’s start is “Your location” | [0056](../backlog/0056-shared-start.md) | Done |
 | F09 | Clocks change without a name | [0068](../backlog/0068-name-the-clock.md) | Ready |
 | F10 | The link to copy fills the phone | [0066](../backlog/0066-share-by-hand.md) | Ready |
 | F11 | Focus leaves the map, and the strip needs a pointer | [0063](../backlog/0063-map-dialog.md), [0064](../backlog/0064-reach-the-road.md) | Ready |
