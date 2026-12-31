@@ -260,6 +260,11 @@ test('shows the field for the link at once on a computer, and folds it on a phon
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(link).toBeHidden();
   await page.setViewportSize({ width: 1366, height: 768 });
+  // Not from under who is about to paste, as when a tablet is turned.
+  await link.focus();
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(link).toBeFocused();
+  await page.setViewportSize({ width: 1366, height: 768 });
   await link.fill(FULL_LINK);
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(link).toHaveValue(FULL_LINK);
@@ -269,20 +274,29 @@ test('shows the field for the link at once on a computer, and folds it on a phon
 
 test('says what the app does, and that the drive in the picture is an example', async ({ page }) => {
   await expect(page.locator('header')).toContainText('The weather along your drive, timed to when you get there.');
-  for (const [width, height] of [[320, 568], [393, 852], [820, 1180], [1366, 768], [1920, 1080], [2560, 1440]]) {
-    await page.setViewportSize({ width, height });
-    const at = (part) => part.boundingBox();
-    const title = await at(page.getByRole('heading', { name: 'An example drive' }));
-    const pins = page.locator('#scene .pin-far text:visible').first();
-    const pin = await at(pins);
-    // Right above the pin that is farthest up the road, below what can be tapped.
-    expect(title.y + title.height, `above the pin at ${width}`).toBeLessThanOrEqual(pin.y);
-    expect(pin.y - title.y - title.height, `close to the pin at ${width}`).toBeLessThan(24);
-    expect(title.y, `below the samples at ${width}`).toBeGreaterThan((await at(page.locator('#samples'))).y + (await at(page.locator('#samples'))).height);
-    // The hills reach both sides.
-    const hills = await page.locator('#scene .hills path').evaluateAll((paths) => paths.map((path) => path.getBoundingClientRect().right));
-    expect(Math.min(...hills), `the hills at ${width}`).toBeGreaterThanOrEqual(width);
-    await expectNoSidewaysScroll(page);
+  const at = (part) => part.boundingBox();
+  // Real large text makes the letters larger, but not the picture.
+  for (const letters of ['', '24px']) {
+    await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, letters);
+    for (const [width, height] of [[196, 500], [274, 500], [320, 568], [393, 852], [820, 1180], [1366, 768], [1920, 1080], [2560, 1440]]) {
+      // The narrow layouts for large text go by the setting itself, which a test cannot change.
+      if (letters && width < 800) continue;
+      await page.setViewportSize({ width, height });
+      const name = `at ${width}${letters && ' with large text'}`;
+      const title = await at(page.getByRole('heading', { name: 'An example drive' }));
+      const isOver = (box) => box.x < title.x + title.width && box.x + box.width > title.x && box.y < title.y + title.height && box.y + box.height > title.y;
+      const far = page.locator('#scene .pin-far:visible');
+      const pin = await at(far.locator('g'));
+      // Close to the pin that is farthest up the road, and over nothing else.
+      expect(Math.min(Math.abs(pin.x - title.x - title.width), Math.abs(pin.y - title.y - title.height)), `close to the pin ${name}`).toBeLessThan(30);
+      for (const part of [far.locator('g'), ...await far.locator('text:visible').all(), page.locator('#scene .pin-near:visible').first(), page.locator('#samples')]) expect(isOver(await at(part)), `over something ${name}`).toBe(false);
+      expect(title.x, `the start of the title ${name}`).toBeGreaterThanOrEqual(0);
+      if (width > 300) expect(isOver(await at(page.locator('#scene .sun'))), `over the sun ${name}`).toBe(false);
+      const hills = await page.locator('#scene .hills path').evaluateAll((paths) => paths.map((path) => path.getBoundingClientRect()).map(({ left, right }) => [left, right]));
+      expect(Math.max(...hills.map(([left]) => left)), `the hills from the left ${name}`).toBeLessThanOrEqual(0);
+      expect(Math.min(...hills.map(([, right]) => right)), `the hills to the right ${name}`).toBeGreaterThanOrEqual(width);
+      await expectNoSidewaysScroll(page);
+    }
   }
 });
 

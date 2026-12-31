@@ -264,7 +264,11 @@ $('set-leaving').addEventListener('click', () => {
   $('departure').focus();
 });
 showLink();
-isWide.addEventListener('change', fitForm);
+isWide.addEventListener('change', () => {
+  // The field stays for who is about to paste into it.
+  if ($('link-part').contains(document.activeElement)) isTyping = true;
+  fitForm();
+});
 $('open-stops').addEventListener('click', () => showStopKinds($('stop-kinds').hidden));
 $('stop-kinds').addEventListener('change', nameStopsButton);
 for (const [id, addPlaces, list] of [['show-waffles', addWaffles, 'waffles'], ['show-scenic', addScenic, 'scenic']]) {

@@ -139,8 +139,8 @@ body:not(.has-trip) #start {
 /* Room for the drive before its script has run, so that nothing jumps. */
 #example { position: relative; min-height: 60rem; }
 body:has(#result:not([hidden])) #example { display: none; }
-/* Above the farthest pin in the picture, whose places are in pixels. The sun may be behind it. */
-#example-title { position: absolute; left: calc(var(--lane) + 62px); bottom: calc(100% + 266px); margin: 0; padding: .125rem .625rem; font-size: .875rem; font-weight: 500; white-space: nowrap; color: #fff; background: rgb(16 20 47 / .8); border-radius: 1rem; }
+/* Beside the farthest pin in the picture, whose places are in pixels. */
+#example-title { position: absolute; left: calc(var(--lane) + 62px); bottom: calc(100% + 245px); translate: calc(-100% - .5rem) 50%; margin: 0; padding: .125rem .625rem; font-size: .875rem; font-weight: 500; white-space: nowrap; color: #fff; background: rgb(16 20 47 / .8); border-radius: 1rem; }
 #example-road > li:first-child { padding-top: 0; }
 #example-road > li:first-child .lane::before { top: 0; border-radius: 0; }
 
@@ -493,7 +493,7 @@ body:has(#large-map[open]) { overflow: hidden; }
   header p { font-size: 1.5rem; }
   #scene .narrow { display: none; }
   #scene .broad { display: block; left: calc(var(--lane) - 196px); }
-  #example-title { left: calc(var(--lane) + 264px); bottom: calc(100% + 358px); font-size: 1rem; }
+  #example-title { left: calc(var(--lane) + 264px); bottom: calc(100% + 330px); font-size: 1rem; }
   #scene .sun { width: 4rem; height: 4rem; margin-left: -2rem; }
   #scene .shower { left: 82%; width: 17rem; }
   .way text { font-size: 1.125rem; }
@@ -543,7 +543,8 @@ body:has(#large-map[open]) { overflow: hidden; }
   #saved-list .open { flex-basis: 100%; }
   #scene, #example-title { --lane: 1.5rem; }
   .way text + text { display: none; }
-  #example-title { left: .75rem; }
+  /* No room beside the pin, so above its letters. */
+  #example-title { left: .75rem; bottom: calc(100% + 244px + 1.5rem); translate: none; }
   #panel > * { margin-inline: .5rem; }
   #sign { margin-inline: .375rem; padding-inline: .875rem; }
   #places { font-size: 1.25rem; -webkit-hyphens: auto; hyphens: auto; }
