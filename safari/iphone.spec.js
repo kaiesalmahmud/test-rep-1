@@ -2650,3 +2650,5 @@ test.describe('without a connection', () => {
     expect(await page.evaluate(() => Boolean(window.L)), 'the map library is kept too').toBe(true);
   });
 });
+
+test('TRIAL needs a second try', async ({}, info) => { expect(info.retry).toBe(1); });
