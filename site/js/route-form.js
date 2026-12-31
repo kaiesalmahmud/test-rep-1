@@ -21,6 +21,7 @@ let isShared = false; // The link starts where somebody else was.
 let open = null; // The field that has suggestions.
 let shown = [];
 let at = -1;
+let isPointedAt = false; // Somebody went to a suggestion with the arrows.
 let isPasting = false;
 // The full links behind the short ones that were looked up.
 const full = new Map();
@@ -47,7 +48,7 @@ export function showRoute(link, isSharedStart = false) {
   for (const field of ['from', 'to']) $(field).value = chosen[field]?.label ?? '';
   $('link').value = isTowns ? '' : link;
   isShared = isSharedStart;
-  markLink(false);
+  resetLink();
   openSide(!isTowns);
 }
 
@@ -90,6 +91,13 @@ export function markLink(isWrong, reason = 'status') {
   $('link').setAttribute('aria-describedby', isWrong ? reason : 'link-help');
 }
 
+// The field as it is with nothing to say about its link.
+function resetLink() {
+  markLink(false);
+  say('');
+  $('link-help').textContent = HELP;
+}
+
 export function focusRoute() {
   $(!byLink ? 'from' : $('found').hidden ? 'link' : 'clear-link').focus();
 }
@@ -104,6 +112,7 @@ export async function expandLink(link, fetchFn) {
 // Says what is missing and goes there. True if anything is.
 export function asksForMore() {
   say('');
+  for (const field of ['from', 'to']) settle(field);
   close();
   if (byLink) {
     if ($('link').value.trim()) return false;
@@ -134,6 +143,7 @@ function suggest(field) {
   const text = $(field).value.trim();
   shown = text ? searchTowns(towns ?? [], text) : field === 'from' ? [OWN] : [];
   at = text && shown.length ? 0 : -1;
+  isPointedAt = false;
   draw(text && towns && !shown.length);
 }
 
@@ -186,6 +196,17 @@ function choose(field, place) {
   else $('check').focus({ preventScroll: true });
 }
 
+// Who went on without a tap meant the suggestion that the arrows went to, or the first one
+// if the whole name was typed. The field then shows it.
+function settle(field) {
+  if (chosen[field]) return;
+  const [best] = searchTowns(towns ?? [], $(field).value);
+  const place = open === field && isPointedAt ? shown[at] : best && isNamed(best, $(field).value) ? best : null;
+  if (!place) return;
+  chosen[field] = place;
+  $(field).value = place.label;
+}
+
 async function load(field) {
   if (towns) return;
   try {
@@ -212,12 +233,7 @@ for (const field of ['from', 'to']) {
     load(field);
   });
   input.addEventListener('blur', () => {
-    // Who typed a whole name and went on meant the first suggestion, which the field then shows.
-    const [best] = searchTowns(towns ?? [], input.value);
-    if (best && !chosen[field] && isNamed(best, input.value)) {
-      chosen[field] = best;
-      input.value = best.label;
-    }
+    settle(field);
     if (open === field) close();
   });
   input.addEventListener('keydown', (event) => {
@@ -230,6 +246,7 @@ for (const field of ['from', 'to']) {
       event.preventDefault();
       const isDown = event.key === 'ArrowDown';
       at = at < 0 ? (isDown ? 0 : shown.length - 1) : (at + (isDown ? 1 : -1) + shown.length) % shown.length;
+      isPointedAt = true;
       draw(false);
     }
   });
@@ -255,6 +272,8 @@ sides.forEach((tab, i) => {
   tab.addEventListener('click', () => {
     if (byLink === Boolean(i)) return;
     say('');
+    // Its reason is gone with the words.
+    if ($('link').getAttribute('aria-describedby') === 'plan-status') markLink(false);
     openSide(Boolean(i));
   });
   tab.addEventListener('keydown', (event) => {
@@ -287,15 +306,13 @@ $('paste').addEventListener('click', async () => {
 });
 $('link').addEventListener('input', ({ inputType }) => {
   isShared = false;
-  markLink(false);
-  say('');
-  $('link-help').textContent = HELP;
+  resetLink();
   if (inputType === 'insertFromPaste') takePasted();
 });
 $('clear-link').addEventListener('click', () => {
   $('link').value = '';
   isShared = false;
-  say('');
+  resetLink();
   showEnds();
   $('link').focus();
 });
@@ -304,8 +321,7 @@ $('clear-link').addEventListener('click', () => {
 async function takePasted() {
   const link = $('link').value;
   isShared = false;
-  markLink(false);
-  say('');
+  resetLink();
   $('link-help').textContent = 'Looking up the route…';
   let address;
   // The button for the weather tries again, and says it if that fails too.

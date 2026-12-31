@@ -297,6 +297,42 @@ test('takes the towns with the keyboard alone', async ({ page }) => {
   await expect(page.locator('#places')).toHaveText('Portland to Boston');
 });
 
+test('takes the town that the arrows went to, or a whole name, without a tap on it', async ({ page }) => {
+  const [from, to] = ['From', 'To'].map((name) => page.getByRole('combobox', { name }));
+  await from.focus();
+  await page.keyboard.type('portland');
+  await expect(page.getByRole('listbox').getByRole('option', { selected: true })).toHaveText('Portland Oregon');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await expect(from).toHaveValue('Portland, ME');
+  await to.focus();
+  await page.keyboard.type('boston');
+  await expect(page.getByRole('listbox').getByRole('option').first()).toHaveText('Boston Massachusetts');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#places')).toHaveText('Portland to Boston');
+});
+
+test('forgets what was wrong with a link on the other side, and a lookup for another trip', async ({ page, context }) => {
+  const link = page.getByLabel('Google Maps link');
+  const help = 'In Google Maps, tap Share, then Copy.';
+  await pasteRoute(page, 'https://www.google.com/search?q=Austin');
+  await expect(link).toHaveAttribute('aria-invalid', 'true');
+  await page.getByRole('tab', { name: 'Set destination' }).tap();
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  await expect(link).not.toHaveAttribute('aria-invalid');
+  await expect(link).toHaveAccessibleDescription(help);
+  // A short link whose answer never comes.
+  await context.route((url) => url.hostname.startsWith('route-weather-links.'), () => {});
+  await pasteRoute(page, SHORT_LINK);
+  await expect(page.locator('#link-help')).toHaveText('Looking up the route…');
+  await page.getByRole('link', { name: 'Miami to Key West' }).tap();
+  await expect(page.locator('#places')).toHaveText('Miami to Key West');
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  await expect(link).toHaveAccessibleDescription(help);
+});
+
 test('changes between the sides with the arrows', async ({ page }) => {
   const [towns, route] = ['Set destination', 'Paste route'].map((name) => page.getByRole('tab', { name }));
   await towns.focus();
@@ -320,7 +356,10 @@ test('starts from the own position when that is picked, and asks for it only wit
   const show = page.getByRole('button', { name: 'Show weather', exact: true });
   await show.tap();
   await expect(page.locator('#status')).toHaveText('Finding your position…');
+  // The answer is about what was asked, though the other side is open by now.
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
   await page.evaluate(() => window.refuse());
+  await page.getByRole('tab', { name: 'Set destination' }).tap();
   await expect(page.locator('#status')).toHaveText('Your position is not available. Type a town in “From” instead.');
   await show.tap();
   await page.evaluate(() => window.found({ coords: { latitude: 38.5, longitude: -99 } }));
@@ -377,7 +416,7 @@ for (const [width, height] of [[393, 659], [320, 568]]) {
   test(`has the sun and the button on the first screen of a phone, ${width} pixels wide`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await expect(page.getByRole('button', { name: 'Show weather', exact: true })).toBeInViewport({ ratio: 1 });
-    if (height > 600) await expect(page.locator('#scene .sun')).toBeInViewport({ ratio: 1 });
+    if (height > 600) for (const part of ['.sun', '.hills', '.narrow .pin-far g']) await expect(page.locator(`#scene ${part}`)).toBeInViewport({ ratio: part === '.hills' ? 0.3 : 1 });
     await expectNoSidewaysScroll(page);
   });
 }

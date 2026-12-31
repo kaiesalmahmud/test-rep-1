@@ -1207,8 +1207,10 @@ function usePosition() {
   $('use-position').hidden = true;
   $('status').textContent = 'Finding your position…';
   $('status').classList.remove('error');
+  // The other side of the form may be open by the time of the answer.
+  const isFromTowns = startsHere();
   const explain = () => {
-    $('status').textContent = `Your position is not available. ${startsHere() ? 'Type a town in “From” instead.' : 'In Google Maps, type a place instead of “Your location” as the start, then copy the link again.'}`;
+    $('status').textContent = `Your position is not available. ${isFromTowns ? 'Type a town in “From” instead.' : 'In Google Maps, type a place instead of “Your location” as the start, then copy the link again.'}`;
     $('status').classList.add('error');
     if (!trip) return;
     $('use-position').hidden = !trip.plan.stops[0].isShared;

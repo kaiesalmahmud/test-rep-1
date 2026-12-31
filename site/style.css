@@ -564,7 +564,7 @@ body:has(#large-map[open]) { overflow: hidden; }
   #leaving-name { padding-left: .25rem; }
   #samples a { min-height: 3.125rem; padding-block: .25rem; }
 }
-@media (max-width: 22rem) { #options:has(#leaving-part:not([hidden])) { flex-wrap: wrap; } #leaving-part { flex-basis: 12rem; } #link-help { font-size: .8125rem; white-space: nowrap; } #samples a { padding-inline: .5rem; font-size: .8125rem; } #tools { gap: 0; } #tools > * { font-size: .75rem; } }
+@media (max-width: 22rem) { h1 span { font-size: .9375rem; } #options:has(#leaving-part:not([hidden])) { flex-wrap: wrap; } #leaving-part { flex-basis: 12rem; } #link-help { font-size: .8125rem; white-space: nowrap; } #samples a { padding-inline: .5rem; font-size: .8125rem; } #tools { gap: 0; } #tools > * { font-size: .75rem; } }
 @media (max-width: 22rem) {
   body { --lane: 6.875rem; }
   .road > li { grid-template-columns: 4.25rem 2rem minmax(0, 1fr); column-gap: .625rem; }
