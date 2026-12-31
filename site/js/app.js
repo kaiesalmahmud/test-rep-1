@@ -538,13 +538,9 @@ function keepForReload(entry) {
   }
 }
 
-// Chosen places are known only once their list has loaded.
-const isWaiting = ({ route, kinds }) => (kinds.waffles && !route.waffles) || (kinds.scenic && !route.scenic);
-
-// A page that is left can still see its questions fail, which says nothing about the trip.
-let isGone = false;
-addEventListener('pagehide', () => { isGone = true; });
-addEventListener('pageshow', () => { isGone = false; });
+// Chosen places are known only once their list has loaded, and their time once the detour
+// is measured. Null means that it cannot be.
+const isWaiting = (plan) => (plan.kinds.waffles && !plan.route.waffles) || (plan.kinds.scenic && !plan.route.scenic) || chosenOn(plan).some(({ detour }) => detour === undefined);
 
 // The trip for this browser tab. Until all is known that is compared with the last look at
 // it, that one stays in there, or loading the page again would lose what changed.
@@ -557,7 +553,7 @@ function tabEntryOf(shown) {
 
 // What changed since is kept too. Nothing is said if there is no more room.
 function keepSaved(shown) {
-  if (shown.isOffline || isGone) return;
+  if (shown.isOffline) return;
   keepForReload(tabEntryOf(shown));
   // The older copy may have alerts, which count more than a newer forecast.
   if (isWaiting(shown.plan) || shown.answers.official.isPending || !isSaved(shown)) return;
@@ -791,7 +787,7 @@ async function update() {
   const { plan: { route, departure }, drive: { samples }, errand } = shown;
   const answers = await Promise.all([
     getForecasts(samples, departure, askFor(errand)),
-    getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)),
+    askAlerts(route, errand),
   ]).catch(() => null);
   if (updating === shown) updating = null;
   if (trip !== shown) return;
@@ -809,12 +805,13 @@ function showUpdate({ places, fetched }, official) {
   endSlide();
   // It compares with the weather that was known then.
   dropImpact();
+  const { plan, last } = trip;
   trip.last = null;
-  const { plan } = trip;
   // By now the drive may have begun, even more than a day ago.
   const next = leaveAt(plan, plan.departure, { isByArrival: plan.isByArrival, isUnderWay: hasStarted(plan.departure) });
   let isShown;
   keepScroll(() => { isShown = showPlan(next, { places, fetched, official }); });
+  if (!isShown) trip.last = last;
   return isShown;
 }
 
@@ -1072,7 +1069,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     else say('Getting the forecast…');
     // Alerts keep to the driving times, since the stops can change.
     let official = keptForecasts ? kept.official : NOT_YET;
-    const asked = !keptForecasts && getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)).then((answer) => (official = answer));
+    const asked = !keptForecasts && askAlerts(route, errand).then((answer) => (official = answer));
     const { forecasts, places, fetched } = keptForecasts ? { ...kept, forecasts: keptForecasts } : await getForecasts(timed.samples, departure, askFor(errand));
     if (id !== request) return;
     say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`].join(' ').trim());
@@ -1295,6 +1292,24 @@ async function findRoutes(say, position, shared, ask, isStartShared) {
 }
 
 // Shows the alerts once they are known, which can be long after the forecast.
+// A page that is left sees its questions fail, which says nothing about the alerts. If it
+// comes back as it was, they are asked again.
+let leavings = 0;
+let comeBack;
+let isBack;
+addEventListener('pagehide', () => {
+  leavings += 1;
+  isBack = new Promise((resolve) => { comeBack = resolve; });
+});
+addEventListener('pageshow', () => comeBack?.());
+async function askAlerts(route, errand) {
+  const before = leavings;
+  const official = await getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand));
+  if (!official.missing || leavings === before) return official;
+  await isBack;
+  return askAlerts(route, errand);
+}
+
 async function addAlerts(shown, asked) {
   const official = await asked;
   // An update can have asked again, and been faster.
@@ -1586,12 +1601,16 @@ async function addWaffles(shown) {
   if (!shown.plan.kinds.waffles) return;
   // Null means it was tried and cannot be measured.
   const unknown = route.waffles.filter((place) => place.detour === undefined);
+  if (!unknown.length) return;
   await measureDetours(route.points, unknown, avoid, (place, seconds) => {
     place.detour = seconds;
     if (place.chosen && countChanged(shown)) return;
     detourLines.get(place).textContent = nameDetour(place);
     showStopPlan(shown.plan);
   }, isShown, askFor(shown.errand));
+  if (!isShown() || countChanged(shown)) return;
+  showSince(shown);
+  keepSaved(shown);
 }
 
 // Suggests scenic stops if the option is on. Which ones are best depends on their
@@ -1628,6 +1647,7 @@ async function addScenic(shown) {
   await measureDetours(route.points, unknown, avoid, (place, seconds) => { place.detour = seconds; }, isShown, askFor(shown.errand));
   if (!isShown() || countChanged(shown)) return;
   showPlaces(shown);
+  showSince(shown);
   keepSaved(shown);
 }
 
@@ -2154,7 +2174,7 @@ function showOffers(offers, shown, units) {
   });
 }
 
-// What changed on a trip that was kept, for the same time to leave and as many stops, once
+// What changed on a trip that was kept, for the same time to leave and the same stops, once
 // all is known.
 function nameSince({ plan, answers: { official }, drive, last }, units) {
   if (!last || official.isPending || isWaiting(plan)) return '';

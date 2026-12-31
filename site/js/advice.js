@@ -124,9 +124,10 @@ export function nameChange(before, after, units, { ago, isUnknown = false, wasUn
   if (added) return gone ? `Changed since ${ago}: ${added.event}, was ${gone.event}.` : `${worse}${added.event} is new.`;
   const raised = after.alerts.find((one) => one.level > sameIn(before.alerts, one).level);
   if (raised) return graver(raised);
-  if (gone) return `${better}${gone.event} is over.`;
+  // It was the graver one, if another is over as well.
   const eased = after.alerts.find((one) => one.level < sameIn(before.alerts, one).level);
-  return eased ? milder(eased) : '';
+  if (eased) return milder(eased);
+  return gone ? `${better}${gone.event} is over.` : '';
 }
 
 // Tired drivers and dark roads are a danger of their own.
