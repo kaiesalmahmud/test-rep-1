@@ -72,16 +72,57 @@ label { font-size: .875rem; font-weight: 500; min-width: 0; }
 .wide, button { grid-column: 1 / -1; }
 input, select, button { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; font: inherit; font-size: 1rem; border-radius: .75rem; }
 input, select { display: block; margin-top: .25rem; font-weight: 400; color: inherit; background: var(--card); border: 1px solid var(--quiet); }
-#link-row { display: flex; gap: .5rem; align-items: end; }
-#link { min-width: 0; }
-#link-help { margin: 0; font-size: .9375rem; }
-#paste-status { margin: 0; }
-#check { min-height: 3.5rem; border-radius: 2rem; font-size: 1.125rem; font-weight: 600; }
+#check { min-height: 3.25rem; border-radius: 2rem; font-size: 1.125rem; font-weight: 600; }
+#plan-status { margin: 0; }
+/* The route, as two towns or a link, then the time to leave, in one box that keeps its size. */
+#plan { --rule: color-mix(in srgb, var(--text) 28%, transparent); position: relative; background: var(--card); border: 1px solid var(--quiet); border-radius: 1rem; }
+/* Two words with a line under the open one, but as tall as a finger. */
+#ways { display: flex; gap: 1.5rem; margin: 0 .75rem .5rem; border-bottom: 1px solid var(--rule); }
+#ways button { position: relative; width: auto; min-height: 2.75rem; padding: .125rem .25rem 0; font-weight: 400; color: var(--quiet); background: none; border-radius: .25rem; }
+#ways [aria-selected="true"] { font-weight: 600; color: var(--text); }
+#ways [aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--text); }
+/* Keeps its width when the letters get bolder, so that the words stay still. */
+#ways button::before { content: attr(data-name) / ""; display: block; height: 0; overflow: hidden; font-weight: 600; visibility: hidden; }
+/* The two ends of the drive, joined by a piece of road. */
+.way-in { position: relative; height: 6.5rem; }
+#plan .trail { position: absolute; left: .75rem; top: .0625rem; width: 1.5rem; height: 6.5rem; padding-top: .75rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; pointer-events: none; }
+#plan .dash { stroke-width: 2.5; stroke-dasharray: 6 5; }
+.stop-field { position: relative; height: 3.25rem; margin: 0 3.5rem 0 0; }
+.stop-field + .stop-field::before { content: ""; position: absolute; left: 3rem; right: 0; top: 0; border-top: 1px solid var(--rule); }
+.stop-field > :is(label, span) { position: absolute; left: 3rem; top: .4375rem; font-size: .8125rem; font-weight: 400; line-height: 1; color: var(--quiet); pointer-events: none; }
+.stop-field input { height: 100%; margin: 0; padding: 1.25rem .25rem .1875rem 3rem; font-size: 1.125rem; font-weight: 500; text-overflow: ellipsis; background: none; border: 0; border-radius: 0; }
+.stop-field strong { display: block; overflow: hidden; padding: 1.25rem .25rem 0 3rem; font-size: 1.125rem; font-weight: 500; line-height: 1.7rem; white-space: nowrap; text-overflow: ellipsis; }
+#plan input::placeholder { font-weight: 300; color: var(--quiet); opacity: .85; }
+.stop-field input:focus { outline: none; }
+#plan:has(.stop-field input:focus-visible) { outline: 2px solid var(--text); }
+#swap, #clear-link { position: absolute; right: .25rem; top: 1.875rem; display: grid; place-items: center; width: 2.75rem; padding: 0; color: var(--text); background: none; }
+/* Over the page, so that nothing below jumps while typing. */
+#towns { position: absolute; z-index: 3; inset-inline: -1px; margin: 0; padding: .25rem 0; list-style: none; color: #0e1a22; background: #fff; border-radius: 1rem; box-shadow: 0 .75rem 2rem rgb(0 0 0 / .45); overflow: hidden; }
+#towns li { display: flex; align-items: center; gap: .75rem; min-height: 2.875rem; padding: .3125rem 1rem .3125rem .75rem; line-height: 1.25; cursor: pointer; }
+#towns [aria-selected="true"] { background: #e3ebe6; }
+#towns .icon, #towns small { color: #41525c; }
+#towns b { font-weight: 700; }
+#towns small { font-size: .9375rem; }
+#towns .none { cursor: default; }
+#link-part { padding: .875rem .75rem 0; }
+#link-row { position: relative; }
+#link { margin: 0; padding-right: 5rem; }
+/* Inside the field, with a tap area as tall as it. */
+#paste { position: absolute; inset: 0 0 0 auto; width: auto; padding: 0 1rem; font-weight: 600; color: var(--text); background: none; }
+#paste::before { content: ""; position: absolute; left: 0; inset-block: .625rem; border-left: 1px solid var(--rule); }
+#link-help { margin: .375rem 0 0; font-size: .9375rem; }
 /* Quiet choices that look like text, but are as tall as a finger. */
-#options { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 0 .5rem; }
-#options button { width: auto; padding: 0; font-weight: 400; color: inherit; background: none; text-decoration: underline 1px; text-underline-offset: .25em; }
-#leaving-part { flex: 1 1 11rem; }
-#units-part { position: relative; }
+#options { display: flex; justify-content: space-between; align-items: center; gap: 0 .5rem; margin: 0 .75rem; border-top: 1px solid var(--rule); }
+#options .icon { margin-right: .75rem; }
+#set-leaving, #leaving-part { display: flex; align-items: center; min-height: 2.875rem; }
+#set-leaving { width: auto; padding: 0; font-weight: 400; color: inherit; background: none; }
+#set-leaving::after { content: ""; width: .4375rem; height: .4375rem; margin: -.25rem 0 0 .625rem; border: solid; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+#leaving-part { flex: 1 1 auto; flex-wrap: wrap; }
+#departure { flex: 1 1 8rem; width: 0; min-height: 2.25rem; margin: 0; padding: 0 .25rem; background: none; border: 0; border-radius: .25rem; }
+/* Below the field, and only where it is not clear whose clock is meant. */
+#leaving-name { order: 1; flex: 1 0 100%; padding: 0 0 .375rem 2.5rem; font-weight: 400; }
+#leaving-name:has(#field-clock:empty) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+#units-part { position: relative; flex: none; }
 #units-part::after { content: ""; position: absolute; right: .125rem; bottom: 1.25rem; width: .4375rem; height: .4375rem; border: solid; border-width: 0 1.5px 1.5px 0; rotate: 45deg; pointer-events: none; }
 #units { appearance: none; width: auto; margin: 0; padding: 0 1.125rem 0 0; background: none; border: 0; }
 #units option { color: #0e1a22; background: #fff; }
@@ -92,7 +133,7 @@ button { border: 0; background: var(--action); color: var(--on-action); font-wei
 .icon { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 [hidden] { display: none !important; }
-#status:empty, #arrival-status:empty, #progress:empty, #paste-status:empty { display: none; }
+#status:empty, #arrival-status:empty, #progress:empty, #plan-status:empty { display: none; }
 .error { color: var(--hazard); }
 :where(#result) :is(p, h2) { margin: 0; }
 summary { min-height: 2.75rem; padding-block: .625rem; cursor: pointer; }
@@ -117,7 +158,7 @@ body:not(.has-trip) #start {
   --land: 13.5rem;
   --glow: 15rem;
   --horizon: calc(100% - var(--land) - 1.5rem);
-  position: relative; isolation: isolate; overflow: hidden; min-height: 42rem; padding-bottom: calc(var(--land) + 12.5rem);
+  position: relative; isolation: isolate; overflow: hidden; min-height: 42rem; padding-bottom: calc(var(--land) + 8.25rem);
   color-scheme: dark; color: #fff;
   --text: #fff; --quiet: #e6e3f2; --card: rgb(16 20 47 / .45); --hazard: #ffb8ae; --action: #fff; --on-action: #10142f;
   background: linear-gradient(#10142f, #2b2f6b calc(var(--horizon) - 13rem), #7a4a86 calc(var(--horizon) - 7.5rem), #d8695f calc(var(--horizon) - 3.5rem), #ffc46b calc(var(--horizon) + .5rem));
@@ -312,16 +353,14 @@ body:has(#result:not([hidden])) :is(#example, #how) { display: none; }
 #route-list .looked .mark[data-level="2"]::before { font-size: .6875rem; }
 #route-status:not(:empty) { margin-top: .5rem; }
 #try-again { width: auto; margin-top: .5rem; scroll-margin: .5rem; }
-#paste { flex: none; width: auto; }
 #use-position { width: auto; margin-inline: 1.5rem; padding-inline: 1.25rem; }
-#paste { font-weight: 500; color: var(--text); background: var(--card); border: 1px solid var(--quiet); }
 #status { padding-inline: 1.5rem; }
 .has-trip #status { padding-inline: 1rem; }
 #saved { max-width: 32rem; padding: .5rem 1.5rem 0; }
 .has-trip #saved { padding-inline: 1rem; }
 .has-trip:not(.is-changing) #saved { display: none; }
 /* Each is a small road sign, like the one of the trip it opens. */
-#samples { display: flex; flex-wrap: wrap; gap: .5rem; max-width: 32rem; margin: 0; padding: 1rem 1.5rem 0; font-size: .875rem; }
+#samples { display: flex; flex-wrap: wrap; gap: .5rem; max-width: 32rem; margin: 0; padding: .5rem 1.5rem 0; font-size: .875rem; }
 #samples span { flex: 1 0 100%; font-size: .9375rem; }
 #samples a { flex: 1 1 auto; display: grid; align-content: center; min-height: 3.5rem; padding: .5rem .75rem; font-weight: 600; line-height: 1.25; text-decoration: none; color: #fff; background: var(--sign); border-radius: .625rem; box-shadow: inset 0 0 0 .1875rem var(--sign), inset 0 0 0 .25rem rgb(255 255 255 / .7); }
 #samples a b { display: block; font-weight: inherit; }
@@ -507,7 +546,25 @@ body:has(#large-map[open]) { overflow: hidden; }
 #notes { padding: 1.25rem 1rem .5rem; }
 #notes p { max-width: 45rem; margin-bottom: .5rem; }
 
-@media (max-width: 22rem) { #samples a { padding-inline: .5rem; font-size: .8125rem; } #tools { gap: 0; } #tools > * { font-size: .75rem; } }
+/* Closer together on a phone, so that the road stays on the first screen. */
+@media (max-width: 59.9rem) {
+  body:not(.has-trip) header { padding-top: 1.25rem; }
+  #trip { gap: .5rem; }
+  body:not(.has-trip) #trip { padding-block: 1rem .25rem; }
+  .way-in { height: 6rem; }
+  .stop-field { height: 3rem; }
+  .stop-field > :is(label, span) { top: .3125rem; }
+  .stop-field input { padding-top: 1.125rem; padding-bottom: .125rem; }
+  .stop-field strong { padding-top: 1.0625rem; }
+  #plan .trail { top: -.1875rem; }
+  #swap, #clear-link { top: 1.625rem; }
+  #link-part { padding-top: .625rem; }
+  /* iPhones write the date in long letters. */
+  #leaving-part .icon { display: none; }
+  #leaving-name { padding-left: .25rem; }
+  #samples a { min-height: 3.125rem; padding-block: .25rem; }
+}
+@media (max-width: 22rem) { #options:has(#leaving-part:not([hidden])) { flex-wrap: wrap; } #leaving-part { flex-basis: 12rem; } #link-help { font-size: .8125rem; white-space: nowrap; } #samples a { padding-inline: .5rem; font-size: .8125rem; } #tools { gap: 0; } #tools > * { font-size: .75rem; } }
 @media (max-width: 22rem) {
   body { --lane: 6.875rem; }
   .road > li { grid-template-columns: 4.25rem 2rem minmax(0, 1fr); column-gap: .625rem; }
@@ -522,10 +579,7 @@ body:has(#large-map[open]) { overflow: hidden; }
   .road > li { grid-template-columns: 6rem 2.5rem minmax(0, 38rem); column-gap: 1rem; padding-inline: 2rem; }
 }
 @media (min-width: 60rem) {
-  /* There is room for the field, also before the app starts, so that nothing moves then. */
-  body:not(.has-started) #link-part { display: block !important; }
-  body:not(.has-started) #type-link { display: none; }
-  body:not(.has-trip) #start { --land: 18.75rem; --glow: 24rem; min-height: min(92vh, 60rem); padding: 1rem 0 calc(var(--land) + 13rem); }
+  body:not(.has-trip) #start { --land: 18.75rem; --glow: 24rem; min-height: min(92vh, 60rem); padding: 1rem 0 calc(var(--land) + 8.25rem); }
   h1 { font-size: 5.25rem; }
   h1 span { font-size: 1.5rem; }
   #scene .narrow { display: none; }
@@ -576,7 +630,21 @@ body:has(#large-map[open]) { overflow: hidden; }
   #status, .has-trip #status { padding-inline: .75rem; }
   #go-back { width: calc(100% - 1.5rem); margin-inline: .75rem; }
   #trip, #arrival { grid-template-columns: minmax(0, 1fr); }
-  #link-row, #by-hand, #saved-list li { flex-wrap: wrap; }
+  #ways, #options { flex-wrap: wrap; gap: 0 1rem; }
+  #link-help { white-space: normal; }
+  #link { padding-right: .75rem; }
+  #paste { position: static; padding: 0 .25rem; }
+  #paste::before { display: none; }
+  .way-in { height: auto; min-height: 6rem; }
+  /* The names need the room of the road beside them. */
+  #plan .trail { display: none; }
+  .stop-field { margin-right: 2.5rem; }
+  .stop-field > :is(label, span), .stop-field + .stop-field::before { left: .75rem; }
+  .stop-field :is(input, strong) { padding-left: .75rem; }
+  .stop-field strong { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+  .stop-field:has(strong) { height: auto; min-height: 3rem; }
+  #swap, #clear-link { right: 0; width: 2.5rem; }
+  #by-hand, #saved-list li { flex-wrap: wrap; }
   #saved-list .open { flex-basis: 100%; }
   #scene, #example-title { --lane: 1.5rem; }
   .way text + text { display: none; }

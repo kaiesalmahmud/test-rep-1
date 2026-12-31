@@ -7,7 +7,7 @@ const LIBRARY = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/';
 const FRESH = { cache: 'no-cache' };
 const FILES = [
   './', 'style.css', 'privacy.html', 'manifest.webmanifest', 'fonts/overpass.woff2', 'data/states.json',
-  ...['advice', 'alerts', 'app', 'example', 'icons', 'leave', 'link', 'markers', 'paste', 'plan', 'road', 'route', 'saved', 'scenic', 'share', 'short-link', 'states', 'stops', 'stretches', 'strip', 'sun', 'towns', 'waffles', 'weather', 'zones'].map((name) => `js/${name}.js`),
+  ...['advice', 'alerts', 'app', 'example', 'icons', 'leave', 'link', 'markers', 'paste', 'plan', 'road', 'route', 'route-form', 'saved', 'scenic', 'share', 'short-link', 'states', 'stops', 'stretches', 'strip', 'sun', 'town-search', 'towns', 'waffles', 'weather', 'zones'].map((name) => `js/${name}.js`),
 ];
 
 self.addEventListener('install', (event) => {

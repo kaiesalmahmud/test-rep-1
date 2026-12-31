@@ -26,10 +26,3 @@ async function readItems(clipboard) {
   }
   return texts;
 }
-
-// What the form's main button does: with no link yet it pastes one first, where
-// the browser lets a page do that.
-export function mainAction(link, canPaste) {
-  const pastes = canPaste && !link.trim();
-  return { pastes, label: pastes ? 'Paste link and show weather' : 'Show weather' };
-}

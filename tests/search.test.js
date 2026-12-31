@@ -7,11 +7,14 @@ const read = (path) => readFile(new URL(path, site), 'utf8');
 const page = await read('index.html');
 const HOME = 'https://weathermile.com/';
 
-test('the title, the heading and the description say what the app does', () => {
+test('the title, the text and the description say what the app does', () => {
   assert.match(page, /<title>Weather along your driving route - Weathermile<\/title>/);
   const headings = [...page.matchAll(/<h1>(.*?)<\/h1>/gs)];
   assert.equal(headings.length, 1);
-  assert.match(headings[0][1], /^Weathermile .*weather along your driving route/);
+  assert.match(headings[0][1], /^Weathermile .*weather at each mile/);
+  // The heading is short, so the words that people search for are in the text as well.
+  const [how] = page.match(/<section id="how".*?<\/section>/s);
+  for (const words of ['How to check the weather on your route', 'weather along your driving route']) assert.ok(how.includes(words), words);
   const [, description] = page.match(/<meta name="description" content="([^"]*)">/);
   // Search results cut off longer ones.
   assert.ok(description.length > 50 && description.length <= 160, `${description.length} letters`);

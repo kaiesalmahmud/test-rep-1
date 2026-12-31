@@ -1,6 +1,6 @@
 # Weathermile
 
-Paste a Google Maps directions link and see the weather along the drive, at the
+Type two towns or paste a Google Maps directions link, and see the weather along the drive, at the
 time you would reach each part of it: <https://weathermile.com/>
 
 It is free, and has no accounts, ads or visitor tracking.
@@ -9,9 +9,10 @@ It is free, and has no accounts, ads or visitor tracking.
 
 ## How to use it
 
-1. In Google Maps, get directions, then tap Share and Copy.
-2. Open [weathermile.com](https://weathermile.com/) and press **Paste link and show
-   weather**, or paste it into the field yourself, which **Type a link** opens on a phone.
+1. Open [weathermile.com](https://weathermile.com/) and type the US towns where you start
+   and end. For an address, a certain route or another country, get directions in Google
+   Maps, tap Share and Copy, then use **Paste route**.
+2. Choose when you leave, or keep **Leaving now**, and press **Show weather**.
 3. Slide **When to leave** to see how the drive changes over the next 24 hours.
 
 On a phone, you can add it to the Home Screen from the browser's menu.
