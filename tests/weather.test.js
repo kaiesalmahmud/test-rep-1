@@ -306,6 +306,11 @@ test('finds the best of several times to leave, which can be in the middle of th
   const codes = Array.from({ length: 60 }, (_, i) => (i <= 16 ? 95 : 0));
   const places = [place(codes), place(codes)];
   const night = Array.from({ length: 24 }, (_, i) => (20 + i / 2) * hour);
+  // At dawn, half an hour more is worth it for less of the drive in the dark.
+  const dawn = [29, 29.5, 30, 30.5, 31].map((hours) => hours * hour);
+  const long = [0, 1, 2].map((hours) => ({ lat: 0, lon: 0, time: hours * hour }));
+  const [bright] = bestIn([dawn], long, [...places, places[0]], 14 * hour);
+  assert.ok(bright.departure > dawn[0] && bright.departure < dawn.at(-1), `${bright.departure / hour}`);
   const [found, none] = bestIn([night, [15 * hour]], trip, places, 14 * hour);
   assert.equal(none, null);
   // All of the driving in the dark costs less than waiting for the whole night.
