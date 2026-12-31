@@ -14,10 +14,10 @@ protected, and Kaies has allowed the change.
 ## Acceptance criteria
 
 - [x] Only the newest merge is published, whatever the order in which the runs end
-- [x] A run is not cancelled because another one waits
+- [x] The newest run is not cancelled because another one waits, and two never publish at once
 - [x] Pushes to other branches still run every check
 - [x] The README says what happens after several merges in a row
 
 ## How to check
 
-Push twice in a row to a trial branch that is treated like `main`, and look at the `deploy` job of both.
+Push twice in a row to a trial branch that is treated like `main`, and look at the `newest` and `deploy` jobs of both.
