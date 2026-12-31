@@ -517,7 +517,7 @@ test.describe('read in New York', () => {
     await expect(page.getByLabel('Leaving, by your clock (EST)', { exact: true })).toHaveValue('2027-01-12T12:00');
     await expectNoSidewaysScroll(page);
     // Neither a link that does not work nor a new trip has a clock.
-    await typeLink(page, 'hello there');
+    await typeLink(page, 'https://www.google.com/search?q=Austin');
     await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
     await expect(page.locator('#status')).toContainText('This is not a Google Maps directions link.');
     await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
