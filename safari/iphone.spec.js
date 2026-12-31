@@ -74,7 +74,7 @@ test('fits the screen, before and after there is a trip', async ({ page }) => {
   await expectNoSidewaysScroll(page);
   await showTrip(page);
   await showWaffles(page);
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await expect(page.locator('#leave-table')).toBeVisible();
   await expect(page.locator('#road > .waffle')).toContainText('+5 min detour'.replaceAll(' ', '\u00a0'));
   await expectNoSidewaysScroll(page);
@@ -144,7 +144,7 @@ test('has the sky of the drive behind the page, whatever the theme', async ({ pa
   const colors = () => page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.getElementById('open-times')).color]);
   await expect(page.locator('body')).toHaveAttribute('data-start', 'day');
   expect((await colors())[1]).toBe('rgb(14, 26, 34)');
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await expect(page.locator('#scene .hills')).toBeHidden();
   await page.getByLabel('Leaving', { exact: true }).fill('2027-01-12T01:00');
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
@@ -337,14 +337,14 @@ test('goes on to the folded link when the last saved trip is removed', async ({ 
 test('goes on to the link in sight when the last saved trip is removed during a change', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await page.locator('#saved-list .remove').tap();
   await expect(page.getByLabel('Google Maps directions link')).toBeFocused();
 });
 
 test('keeps the time in sight after a link that does not work', async ({ page }) => {
   await showTrip(page);
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await page.getByLabel('Leaving', { exact: true }).fill('2027-01-12T08:00');
   await typeLink(page, 'https://example.com/');
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
@@ -490,7 +490,7 @@ test('has fields large enough that an iPhone does not zoom in on them', async ({
 
 test('unfolds the other times to leave, and folds them again', async ({ page }) => {
   await showTrip(page);
-  const [times, routes] = [page.getByRole('button', { name: 'Other times' }), page.locator('#open-routes')];
+  const [times, routes] = [page.getByRole('button', { name: 'Compare times or set arrival' }), page.locator('#open-routes')];
   await expect(page.locator('#leave-table')).toBeHidden();
   await times.tap();
   await expect(times).toHaveAttribute('aria-expanded', 'true');
@@ -503,15 +503,19 @@ test('unfolds the other times to leave, and folds them again', async ({ page }) 
 test('has the other times and routes side by side, and unfolds one of them', async ({ page, context }) => {
   await context.route((url) => url.hostname === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('/route'), (route) => route.fulfill({ json: { ...drive(), alternates: [drive()] } }));
   await showTrip(page);
-  const [times, routes] = [page.getByRole('button', { name: 'Other times' }), page.getByRole('button', { name: 'Another route' })];
+  const [times, routes] = [page.getByRole('button', { name: 'Compare times or set arrival' }), page.getByRole('button', { name: 'Another route' })];
+  // The smallest phone has them one above the other, with whole names.
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width: Math.max(width, 375), height });
   expect((await times.boundingBox()).y).toBe((await routes.boundingBox()).y);
+  await page.setViewportSize({ width, height });
   await times.tap();
   await routes.tap();
   await expect(page.locator('#route-list button')).toHaveCount(2);
   await expect(page.locator('#times-to-leave')).toBeHidden();
   await expect(times).toHaveAttribute('aria-expanded', 'false');
   // Another trip starts folded.
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await typeLink(page, `${FULL_LINK}?entry=ttu`);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await expect(routes).toBeVisible();
@@ -572,7 +576,7 @@ test('leaves the zone and the date out where they are clear', async ({ page }) =
   await showTrip(page);
   await expect(page.locator('#leave')).toHaveText(/^Leave Mon 9:00\sAM $/);
   await expect(page.locator('#arrive')).toHaveText(/^Arrive Mon 12:00\sPM $/);
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
 });
 
@@ -587,7 +591,7 @@ test.describe('read in New York', () => {
     await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
     await expect(page.locator('#leave')).toHaveText(/^Leave Tue 11:00\sAM CST$/);
     await expect(page.locator('#arrive')).toHaveText(/^Arrive Tue 2:00\sPM CST$/);
-    await page.getByRole('button', { name: 'Change' }).tap();
+    await page.getByRole('button', { name: 'Edit trip' }).tap();
     await expect(page.getByLabel('Leaving, by your clock (EST)', { exact: true })).toHaveValue('2027-01-12T12:00');
     await expectNoSidewaysScroll(page);
     // Neither a link that does not work nor a new trip has a clock.
@@ -658,7 +662,7 @@ test('does not suggest a dry drive that ends in an official warning', async ({ p
 test('looks for a better time again after another time was chosen', async ({ page, context }) => {
   await standInStorm(context, [STORM]);
   await showTrip(page);
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await page.getByRole('button', { name: /^Leave Mon\s12:00\sPM: Hazardous$/ }).tap();
   await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
   await expect(page.locator('#leave-later')).toHaveText(/^Leave Mon\s4:00\sPM instead No rough weather, misses the Winter Storm Warning, more in the dark$/);
@@ -724,7 +728,7 @@ test('shows the forecast while the alerts are still being checked', async ({ pag
   await expect(page.locator('#verdict')).toHaveText('No rough weather in the forecast');
   const mark = () => page.locator('#verdict-sign').evaluate((sign) => getComputedStyle(sign, '::before').content);
   expect(await mark()).not.toContain('✓');
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await expect(page.locator('#leave-table')).not.toContainText('✓');
   await expect(page.locator('#leave-later')).toBeHidden();
   await expectNoSidewaysScroll(page);
@@ -1195,7 +1199,7 @@ test('leaves out a temperature that is missing, instead of showing 32°F', async
 test('keeps the trip in sight while the week is compared, and goes back to the time from before', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await showTrip(page);
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await expect(page.locator('#leave-note')).toContainText('by the clock at the start (CST)');
   const chosen = page.locator('#chosen');
   await expect(chosen).toHaveText(/^\s*Leave Mon\s9:00\sAM, arrive 12:00\sPM\. Take care: Rain near Hillsboro\s*$/);
@@ -1243,7 +1247,7 @@ test('keeps the week in place when a suggestion above it comes and goes', async 
   await showTrip(page);
   const better = page.locator('#leave-later');
   await expect(better).toBeVisible();
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   const table = page.locator('#leave-table');
   await table.evaluate((week) => week.scrollIntoView({ block: 'center', behavior: 'instant' }));
   // As in Safari, which does not keep the place by itself.
@@ -1259,7 +1263,7 @@ test('keeps the week in place when a suggestion above it comes and goes', async 
 
 test('goes back to a drive that has started since the week was opened', async ({ page }) => {
   await showTrip(page);
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await page.getByRole('button', { name: /^Leave Mon\s9:00\sPM/ }).tap();
   await waitMinutes(page, 120);
   await page.getByRole('button', { name: /^Back to Mon\s9:00\sAM$/ }).tap();
@@ -1269,7 +1273,7 @@ test('goes back to a drive that has started since the week was opened', async ({
 
 test('says so when the forecast no longer has the time to go back to', async ({ page, context }) => {
   await showTrip(page);
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await page.getByRole('button', { name: /^Leave Fri\s9:00\sAM/ }).tap();
   await waitMinutes(page, 3 * 24 * 60);
   // It starts a day before the day it is asked on.
@@ -1295,7 +1299,7 @@ test('says so when the forecast no longer has the time to go back to', async ({ 
 
 test('does not read out a time of a trip that was left', async ({ page }) => {
   await showTrip(page);
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   const said = await page.evaluate(async () => {
     const news = document.getElementById('chosen-news');
     document.querySelector('#leave-table button[aria-pressed="false"]').click();
@@ -1311,7 +1315,7 @@ test('goes back to a trip that was planned by its arrival', async ({ page }) => 
   await arriveBy(page, '2027-01-11T18:20');
   await expect(page.locator('#leave')).toContainText('3:20 PM');
   // Opened again, it compares with this one.
-  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Other times' }).tap();
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await page.locator('#leave-table button[aria-pressed="false"]').last().tap();
   await expect(page.locator('#leave')).not.toContainText('3:20 PM');
   // With the keyboard. The week has no 3:20 PM to go to.
@@ -1328,7 +1332,7 @@ test('goes back to a trip that was planned by its arrival', async ({ page }) => 
 test('says where it is too far ahead to be sure', async ({ page }) => {
   await showTrip(page);
   await expect(page.locator('#alerts-status')).toHaveText('No official alerts for now.');
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   const at = (day, time) => page.getByRole('button', { name: new RegExp(`^Leave ${day}\\s${time}: Take care`) });
   await expect(at('Thu', '9:00\\sAM')).toHaveAttribute('aria-label', /Take care$/);
   await expect(at('Thu', '12:00\\sPM')).toHaveAttribute('aria-label', /Take care, less certain$/);
@@ -1431,10 +1435,10 @@ test('starts a shared trip from the reader’s own position when asked to', asyn
   await page.goto('about:blank');
   await page.goto(SHARED_START);
   await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await page.getByRole('button', { name: 'Start from my position' }).tap();
   await expect(page.locator('#places')).toHaveText('Your location to near Ottawa');
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await expect(page.locator('#use-position')).toBeHidden();
   await page.reload();
   await expect(page.locator('#places')).toHaveText('Your location to near Ottawa');
@@ -1451,7 +1455,7 @@ test('keeps a shared trip when starting from the reader’s position does not wo
   await page.goto('about:blank');
   await page.goto(SHARED_START);
   await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   const start = page.getByRole('button', { name: 'Start from my position' });
   await start.tap();
   await page.evaluate(() => window.refuse());
@@ -1485,7 +1489,7 @@ test('knows the start in a shared Google link as that of somebody else', async (
   await context.setGeolocation({ latitude: 38.5, longitude: -98 });
   await page.goto(`./#${new URLSearchParams({ link: PLANNED_AT, leave: NOW / 1000 })}`);
   await expect(page.locator('#places')).toHaveText('Near Great Bend to Ottawa');
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await page.getByRole('button', { name: 'Start from my position' }).tap();
   await expect(page.locator('#places')).toHaveText('Your location to Ottawa');
   await page.reload();
@@ -1511,14 +1515,14 @@ test('keeps the shared start for the same time and for another in the form', asy
   await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
   let lookups = 0;
   await context.route((url) => url.pathname === '/route', (route) => { lookups += 1; return route.fallback(); });
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   const again = page.waitForRequest((request) => isForecast(new URL(request.url())));
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await again;
   await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
   expect(lookups).toBe(0);
   for (const hour of ['10', '11']) {
-    await page.getByRole('button', { name: 'Change' }).tap();
+    await page.getByRole('button', { name: 'Edit trip' }).tap();
     await page.getByLabel('Leaving', { exact: true }).fill(`2027-01-11T${hour}:00`);
     await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
     await expect(page.locator('#leave')).toContainText(`Leave Mon ${hour}:00 AM`);
@@ -1584,7 +1588,7 @@ test('sets a time to leave and a time to arrive', async ({ page }) => {
   await typeLink(page, FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await page.getByLabel('Arrive by, in local time there').fill('2027-01-12T18:00');
   await page.getByRole('button', { name: 'Set', exact: true }).tap();
   await expect(page.locator('#leave')).toContainText('Leave Tue 3:00 PM');
@@ -1643,7 +1647,7 @@ test('takes other units while another route is looked up', async ({ page, contex
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();
   await page.getByRole('button', { name: 'Another route' }).tap();
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   const release = await holdForecast(context);
   await page.locator('#route-list button').nth(1).tap();
   await expect(page.locator('#progress')).toHaveText('Getting the forecast…');
@@ -1657,7 +1661,7 @@ test('keeps the trip on show when the form is sent while another route is looked
   await offerSlowRoute(context);
   await showTrip(page);
   await page.getByRole('button', { name: 'Another route' }).tap();
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await holdForecast(context);
   await page.locator('#route-list button').nth(1).tap();
   await expect(page.locator('#progress')).toHaveText('Getting the forecast…');
@@ -1672,7 +1676,7 @@ test('leaves the time in the form alone when an old shared trip cannot be update
   await expect(page.locator('#leave')).toContainText('Leave Sun 10:00 AM');
   await waitMinutes(page, 120);
   await context.route(isForecast, (route) => route.abort());
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await expect(page.locator('#status')).toHaveText(/^Could not reach/);
   await expect(page.getByLabel('Leaving', { exact: true })).toHaveValue('2027-01-10T10:00');
@@ -1702,7 +1706,7 @@ test('can still change the time after another route has failed', async ({ page, 
   await page.locator('#route-list button').nth(1).tap();
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(page.locator('#leave')).toContainText('Leave Tue 3:00 PM');
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await expect(page.locator('#arrive-by')).toHaveValue('2027-01-12T18:00');
   await page.getByRole('button', { name: /^Leave Tue\s12:00\sPM/ }).tap();
   await expect(page.locator('#arrive')).toContainText('Tue 3:00 PM');
@@ -1713,7 +1717,7 @@ test('keeps the trip when the forecast for another time in the form fails', asyn
   await showTrip(page);
   const fail = (route) => route.abort();
   await context.route(isForecast, fail);
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await page.getByLabel('Leaving').fill('2027-01-12T08:00');
   const show = page.getByRole('button', { name: 'Show weather', exact: true });
   await show.tap();
@@ -1733,7 +1737,7 @@ for (const isFailure of [false, true]) test(`does not let a late ${isFailure ? '
   await showTrip(page);
   // Both the routes and the form can be used then.
   await page.getByRole('button', { name: 'Another route' }).tap();
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
   let isDone;
@@ -1766,7 +1770,7 @@ async function offerSlowRoute(context, hasStop) {
 }
 
 async function arriveBy(page, time) {
-  if (await page.locator('#arrive-by').isHidden()) await page.getByRole('button', { name: 'Other times' }).tap();
+  if (await page.locator('#arrive-by').isHidden()) await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await page.locator('#arrive-by').fill(time);
   await page.getByRole('button', { name: 'Set', exact: true }).tap();
 }
@@ -2120,6 +2124,48 @@ for (const [width, height] of [[1024, 768], [1280, 720], [1366, 768], [1920, 108
   });
 }
 
+test('names the controls for what they do, each on one line on a small phone', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  for (const width of [320, 360, 393]) {
+    await page.setViewportSize({ width, height: 568 });
+    if (width === 320) await showTrip(page);
+    for (const name of ['Compare times or set arrival', 'Another route', 'Map', 'Stops', 'Save', 'Share', 'Edit trip']) {
+      const button = page.getByRole('button', { name, exact: true });
+      await expect(button).toBeVisible();
+      // A line of text has one box.
+      expect(await button.evaluate((element) => {
+        const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        let lines = 0;
+        while (texts.nextNode()) {
+          range.selectNodeContents(texts.currentNode);
+          lines += range.getClientRects().length;
+        }
+        return lines;
+      }), `lines of ${name} at ${width}`).toBe(1);
+    }
+    await expectNoSidewaysScroll(page);
+  }
+});
+
+test('has the map within reach along the whole road, and once on a computer', async ({ page }) => {
+  await showTrip(page);
+  const open = page.getByRole('button', { name: 'Map', exact: true });
+  for (const row of [0, 1, -1]) {
+    await page.locator('#road > li').nth(row).evaluate((item) => item.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect(open).toBeInViewport({ ratio: 1 });
+  }
+  await open.tap();
+  await expect(page.locator('#map')).toHaveClass(/full/);
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  for (const width of [1000, 1366]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(open).toBeHidden();
+    await expect(page.locator('#map')).toBeVisible();
+  }
+});
+
 test('has the map below the tools on a wide screen, and the small one again on a narrow one', async ({ page }) => {
   const { width, height } = page.viewportSize();
   await showTrip(page);
@@ -2226,8 +2272,8 @@ for (const [name, isWide] of [['Open map'], ['Map'], ['Full screen', true]]) {
       await expect(opener).toBeFocused();
     }
     // The page can be used again.
-    await page.getByRole('button', { name: 'Change', exact: true }).focus();
-    await expect(page.getByRole('button', { name: 'Change', exact: true })).toBeFocused();
+    await page.getByRole('button', { name: 'Edit trip', exact: true }).focus();
+    await expect(page.getByRole('button', { name: 'Edit trip', exact: true })).toBeFocused();
   });
 }
 
@@ -2380,7 +2426,7 @@ for (const width of [320, 375, 393]) {
     await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
     await expect(page.locator('#stop-plan')).toBeVisible();
     await page.getByRole('button', { name: 'Save', exact: true }).tap();
-    await page.getByRole('button', { name: 'Other times' }).tap();
+    await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
     await page.evaluate(() => document.querySelectorAll('details').forEach((details) => { details.open = true; }));
     // The bar with the total floats over the road.
     await page.addStyleTag({ content: '#stop-plan { position: static !important }' });
@@ -2417,7 +2463,7 @@ for (const width of [160, 196, 274, 318]) {
   test(`shows every time of the week whole on a page ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 600 });
     await showTrip(page);
-    await page.getByRole('button', { name: 'Other times' }).tap();
+    await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
     const week = page.locator('#leave-scroll');
     // The ring around a time is up to 5 pixels wide.
     const hidden = (time) => time.evaluate((button) => {
@@ -2447,8 +2493,8 @@ for (const width of [160, 196, 274, 318]) {
     for (const time of [week.locator('tr:nth-child(3) td:nth-child(2) button'), week.locator('tr:nth-child(3) td:last-child button')]) {
       await time.tap();
       await expect(time).toHaveAttribute('aria-pressed', 'true');
-      await page.getByRole('button', { name: 'Other times' }).tap();
-      await page.getByRole('button', { name: 'Other times' }).tap();
+      await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
+      await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
       await expect.poll(() => hidden(time)).toBeLessThanOrEqual(1);
     }
   });
@@ -2457,7 +2503,7 @@ for (const width of [160, 196, 274, 318]) {
 test('keeps the layout of a small phone at the usual size', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await showTrip(page);
-  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   const [leave, arrive, tools] = await Promise.all(['#leave', '#arrive', '#tools'].map((id) => page.locator(id).boundingBox()));
   expect(arrive.y).toBe(leave.y);
   expect(tools.height).toBeLessThan(80);
@@ -2530,7 +2576,7 @@ test('plans a whole trip with the keyboard alone on a computer', async ({ page }
   await expect(page.locator('#leave')).toContainText('9:30 AM');
   // Once the slider has rested, the week is there to stay.
   await expect(page.locator('#advice')).not.toBeEmpty();
-  await goTo(button('Other times'));
+  await goTo(button('Compare times or set arrival'));
   await page.keyboard.press('Enter');
   await goTo(button(/^Leave Mon\s12:00\sPM/));
   await page.keyboard.press('Space');
@@ -2707,7 +2753,7 @@ test('keeps the trip on show when the one that was left is removed', async ({ pa
   // Another time to leave takes the link out of the address, so only the copy in the tab is left.
   await page.locator('#slide').press('ArrowRight');
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await page.locator('#saved-list .remove').tap();
   await page.reload();
   await expect(page.locator('#places')).toHaveText('Miami to Key West');
@@ -2763,7 +2809,7 @@ test('keeps the trip that was opened after a sample when the page loads again', 
   await page.getByRole('button', { name: 'New trip' }).tap();
   await page.getByRole('link', { name: 'Miami to Key West' }).tap();
   await expect(page.locator('#places')).toHaveText('Miami to Key West');
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await page.locator('#saved-list .open').tap();
   await expectOwnTrip(page);
   await page.reload();
@@ -2988,7 +3034,7 @@ test('opens a saved trip without a signal', async ({ page, context }) => {
   await page.reload();
   // The trip comes back by itself, and the saved ones are on the first page.
   await expect(page.locator('#road > .weather')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
   await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
   await page.locator('#saved-list .open').tap();
   await expect(page.locator('#status')).toContainText('No new forecast could be loaded');

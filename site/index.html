@@ -138,10 +138,10 @@
           <p id="checked"><span></span> <span id="update-status" role="status"></span> <button id="update" type="button" hidden>Update</button></p>
         </div>
         <div id="choices">
-          <button id="open-times" type="button" aria-expanded="false" aria-controls="times-to-leave">Other times</button>
+          <button id="open-times" type="button" aria-expanded="false" aria-controls="times-to-leave">Compare times or set arrival</button>
           <button id="open-routes" type="button" aria-expanded="false" aria-controls="routes"></button>
         </div>
-        <div id="times-to-leave" role="group" aria-label="Other times to leave, or when to arrive" hidden>
+        <div id="times-to-leave" role="group" aria-label="Times to leave, or when to arrive" hidden>
           <form id="arrival">
             <label>Arrive by, in local time there
               <input id="arrive-by" type="datetime-local" required>
@@ -174,7 +174,7 @@
             <button id="open-stops" type="button" aria-expanded="false" aria-controls="stop-kinds"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Stops</button>
             <button id="save" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17L12 16l-5.5 4.5z"/></svg><span id="save-label">Save</span></button>
             <button id="share" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-3.5L16 7M6 11H4.5v9.5h15V11H18"/></svg>Share</button>
-            <button id="change" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Change</button>
+            <button id="change" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>Edit trip</button>
           </div>
           <div id="stop-kinds" role="group" aria-label="Stops to show" hidden>
             <label><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 19 9 7.5l4 7 2.5-4L21.5 19z"/><circle cx="17.5" cy="5.5" r="1.8"/></svg><span><strong>Scenic stops</strong> <small>Parks and viewpoints</small></span><input id="show-scenic" type="checkbox" role="switch"></label>

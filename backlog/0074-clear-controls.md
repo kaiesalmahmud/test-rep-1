@@ -1,6 +1,6 @@
 ---
 title: Name the controls for what they do
-status: ready
+status: done
 owner: claude
 depends: 0069, 0071
 ---
@@ -13,9 +13,9 @@ Priority: Medium. Covers Mobile results: discoverable controls of the [review ro
 
 ## Acceptance criteria
 
-- [ ] The names say that times can be compared and that an arrival can be set, and that the trip can be edited
-- [ ] The map is in the bar only where the small map does not do the same job, and stays within reach while scrolling
-- [ ] No name breaks into two lines at 320 pixels
+- [x] The names say that times can be compared and that an arrival can be set, and that the trip can be edited
+- [x] The map is in the bar only where the small map does not do the same job, and stays within reach while scrolling
+- [x] No name breaks into two lines at 320 pixels
 
 ## How to check
 
