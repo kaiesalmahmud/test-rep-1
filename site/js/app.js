@@ -83,7 +83,7 @@ $('trip').addEventListener('submit', (event) => {
   // Only after that, since a later minute is no other start time.
   leaveNow();
   // The page now shows more than the shared link it was opened with.
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  forgetLink();
   check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
 });
 $('leave-later').addEventListener('click', () => {
@@ -192,8 +192,15 @@ $('set-leaving').addEventListener('click', () => {
 showLink();
 $('open-stops').addEventListener('click', () => showStopKinds($('stop-kinds').hidden));
 $('stop-kinds').addEventListener('change', nameStopsButton);
-$('show-waffles').addEventListener('change', () => trip && addWaffles(trip));
-$('show-scenic').addEventListener('change', () => trip && addScenic(trip));
+for (const [id, addPlaces] of [['show-waffles', addWaffles], ['show-scenic', addScenic]]) {
+  $(id).addEventListener('change', () => {
+    if (!trip) return;
+    // The list can take a while, and the page can load again before it is there.
+    keepSaved(trip);
+    forgetLink();
+    addPlaces(trip);
+  });
+}
 
 // The departure field holds the viewer's own clock time.
 const toInput = (date) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -252,9 +259,15 @@ function open(shared, saved) {
 }
 window.addEventListener('hashchange', openShared);
 
+// Loading the page again opens the link in its address first, which must not undo
+// what was chosen since.
+function forgetLink() {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+}
+
 // Opens a trip from the first page, instead of the one that the address may hold.
 function openKept(entry) {
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  forgetLink();
   // Before its weather is in, since the page may load again by then.
   keepForReload(entry);
   open(readShareLink(entry.hash), entry);
@@ -284,7 +297,7 @@ function startOver() {
   // First, since it may take up the room that the other needs.
   if (tabStorage) dropLast(tabStorage);
   noteLeft();
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  forgetLink();
   $('link').value = '';
   [isTyping, isTiming] = [false, false];
   setUpDeparture();
@@ -492,7 +505,7 @@ async function copy(text) {
 // `wanted` is the time to arrive that was asked for, as in the field, if there is one.
 function pick(departure, wanted = null) {
   // The page now shows more than the shared link it was opened with.
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  forgetLink();
   const { arriveBy: before } = trip;
   trip.arriveBy = wanted;
   const isShown = leaveAt(departure, { isByArrival: Boolean(wanted) });
@@ -797,6 +810,7 @@ async function check(found, position, shared, saved) {
     const { better, hoursCompared } = compareTimes(timed.samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000, alertsFor: (then) => alertsFor({ official, ...timed }, then) });
     trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival, isUnderWay, official };
     held = null;
+    if (isUpdate) forgetLink();
     if (found?.forecasts || isOld) setDeparture(departure);
     lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
     if (wanted) $('arrive-by').value = wanted;
@@ -1215,7 +1229,7 @@ function changeStop(place, change) {
   const before = Object.fromEntries(Object.keys(change).map((name) => [name, place[name]]));
   Object.assign(place, change);
   if (countStops()) {
-    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    forgetLink();
     return;
   }
   Object.assign(place, before);
