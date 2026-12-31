@@ -45,7 +45,7 @@ Kaies turns `proposed` into `ready`.
 
 | Task | Priority | Covers | After | Status |
 | --- | --- | --- | --- | --- |
-| [0063](../backlog/0063-map-dialog.md) Keep the keyboard inside the large map | Medium | F11 | - | Ready |
+| [0063](../backlog/0063-map-dialog.md) Keep the keyboard inside the large map | Medium | F11 | - | Done |
 | [0064](../backlog/0064-reach-the-road.md) Reach the drive without a pointer | Medium | F11 | - | Ready |
 | [0065](../backlog/0065-large-text.md) Fit large text | Medium | F12 | - | Ready |
 | [0066](../backlog/0066-share-by-hand.md) Copy a link by hand without losing the page | Medium | F10 | - | Ready |

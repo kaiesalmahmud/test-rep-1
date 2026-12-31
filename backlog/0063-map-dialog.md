@@ -1,6 +1,6 @@
 ---
 title: Keep the keyboard inside the large map
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,9 +13,9 @@ Priority: Medium. Covers F11 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] The large map is a named dialog, and the page behind it cannot be reached
-- [ ] Tab and Shift+Tab stay inside, Escape and the button close it, and the focus goes back to what opened it
-- [ ] The map’s own buttons and credits still work
+- [x] The large map is a named dialog, and the page behind it cannot be reached
+- [x] Tab and Shift+Tab stay inside, Escape and the button close it, and the focus goes back to what opened it
+- [x] The map’s own buttons and credits still work
 
 ## How to check
 
