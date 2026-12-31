@@ -178,8 +178,8 @@ test('starts with the link, has the towns beside it, and pastes a route only whe
   const [first, second] = [await route.boundingBox(), await towns.boundingBox()];
   expect(second.y).toBe(first.y);
   expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
-  const color = (tab) => tab.evaluate((element) => getComputedStyle(element).color);
-  expect(await color(towns)).toBe(await color(route));
+  const letters = (tab) => tab.evaluate((element) => [getComputedStyle(element).color, getComputedStyle(element).fontSize]);
+  expect(await letters(towns)).toEqual(await letters(route));
   const before = await show.boundingBox();
   await towns.tap();
   await expect(page.getByRole('combobox', { name: 'From' })).toBeVisible();
@@ -491,7 +491,9 @@ test('goes down to the example drive from its name in the picture', async ({ pag
   await expect.poll(async () => Math.abs((await page.locator('#example').boundingBox()).y)).toBeLessThan(2);
   await expect(page.locator('#example-road > li').first()).toBeInViewport();
   // The keyboard and a screen reader go along.
-  await expect(page.getByRole('region', { name: 'Example drive' })).toBeFocused();
+  await expect(page.getByRole('list', { name: 'Example drive' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#how summary').first()).toBeFocused();
   expect(new URL(page.url()).hash).toBe('');
 });
 

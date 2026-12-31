@@ -163,7 +163,7 @@ addEventListener('resize', () => {
 });
 // Without addresses of their own, since the page's holds the trip.
 $('skip').addEventListener('click', () => goTo($('road-title')));
-$('see-example').addEventListener('click', () => goTo($('example')));
+$('see-example').addEventListener('click', () => goTo($('example-road')));
 $('alert-first').addEventListener('click', () => {
   endSlide();
   goToAlert(otherAlerts(viewOf(trip))[0]);

@@ -209,7 +209,7 @@ body:has(#result:not([hidden])) :is(#example, #how) { display: none; }
 #result[inert] { opacity: .5; }
 /* Floats while a trip is updated, so the page does not move. */
 #progress { position: fixed; inset: auto 1rem 1rem; z-index: 5; width: fit-content; margin: 0 auto; padding: .5rem 1rem; background: var(--card); border: 1px solid var(--quiet); border-radius: .5rem; }
-#places:focus, #example:focus, form:focus { outline: none; }
+#places:focus, #example-road:focus, form:focus { outline: none; }
 /* Room for a note above the trip when the page scrolls to it. */
 #places { scroll-margin-top: 6rem; }
 
