@@ -46,7 +46,7 @@ Kaies turns `proposed` into `ready`.
 | Task | Priority | Covers | After | Status |
 | --- | --- | --- | --- | --- |
 | [0063](../backlog/0063-map-dialog.md) Keep the keyboard inside the large map | Medium | F11 | - | Done |
-| [0064](../backlog/0064-reach-the-road.md) Reach the drive without a pointer | Medium | F11 | - | Ready |
+| [0064](../backlog/0064-reach-the-road.md) Reach the drive without a pointer | Medium | F11 | - | Done |
 | [0065](../backlog/0065-large-text.md) Fit large text | Medium | F12 | - | Ready |
 | [0066](../backlog/0066-share-by-hand.md) Copy a link by hand without losing the page | Medium | F10 | - | Ready |
 | [0067](../backlog/0067-link-help.md) Say how to get the right link | Medium | F15 | - | Ready |
@@ -93,7 +93,7 @@ Kaies turns `proposed` into `ready`.
 | F08 | The sender’s start is “Your location” | [0056](../backlog/0056-shared-start.md) | Done |
 | F09 | Clocks change without a name | [0068](../backlog/0068-name-the-clock.md) | Ready |
 | F10 | The link to copy fills the phone | [0066](../backlog/0066-share-by-hand.md) | Ready |
-| F11 | Focus leaves the map, and the strip needs a pointer | [0063](../backlog/0063-map-dialog.md), [0064](../backlog/0064-reach-the-road.md) | Ready |
+| F11 | Focus leaves the map, and the strip needs a pointer | [0063](../backlog/0063-map-dialog.md), [0064](../backlog/0064-reach-the-road.md) | Done |
 | F12 | Large text breaks the page | [0065](../backlog/0065-large-text.md) | Ready |
 | F13 | The week table loses the trip | [0071](../backlog/0071-compare-the-week.md) | Proposed |
 | F14 | The eleventh saved trip removes one | [0057](../backlog/0057-saved-limit.md) | Done |

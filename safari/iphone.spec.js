@@ -1832,6 +1832,41 @@ test('shows the whole drive on the first screen, and goes to where it is tapped'
   await expect(page.locator('#road > .weather:focus')).toContainText('100 mi');
 });
 
+for (const width of [null, 1100]) {
+  test(`leads the keyboard past the controls to the drive${width ? ', also on a computer' : ''}`, async ({ page }) => {
+    if (width) await page.setViewportSize({ width, height: 800 });
+    await showTrip(page);
+    const url = page.url();
+    const link = page.getByRole('link', { name: 'Skip to the drive' });
+    await expect(page.locator('#places')).toBeFocused();
+    const before = await page.locator('#answer').boundingBox();
+    // Only for who needs it, and in nobody's way.
+    expect((await link.boundingBox()).width).toBe(1);
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport({ ratio: 1 });
+    expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    expect(await page.locator('#answer').boundingBox()).toEqual(before);
+    await expectNoSidewaysScroll(page);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'The drive, from start to finish' })).toBeFocused();
+    await expect(page.locator('#road > li').first()).toBeInViewport();
+    expect(page.url()).toBe(url);
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.getElementById('drive').contains(document.activeElement))).toBe(true);
+  });
+}
+
+test('names where the arrow beside the answer goes, and says the drive only once', async ({ page }) => {
+  await showTrip(page);
+  const arrow = page.getByRole('button', { name: 'Go to it on the road: Rain near Hillsboro' });
+  await arrow.press('Enter');
+  await expect(page.locator('#road > .weather:focus')).toContainText('100 mi');
+  // The road below says all that the small picture shows.
+  await expect(page.locator('#strip')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('#strip :is(a, button, input, [tabindex])')).toHaveCount(0);
+});
+
 test('goes back to the first page for a new trip, and to the trip from there', async ({ page }) => {
   await showTrip(page);
   await showWaffles(page);
