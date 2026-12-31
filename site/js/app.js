@@ -131,11 +131,8 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(showAge, 60000);
 $('show-worst').addEventListener('click', showWorst);
-$('skip').addEventListener('click', (event) => {
-  // The address holds the trip.
-  event.preventDefault();
-  goTo($('road-title'));
-});
+// Without an address of its own, since the page's holds the trip.
+$('skip').addEventListener('click', () => goTo($('road-title')));
 $('alert-first').addEventListener('click', () => goToAlert(alertsFor(viewOf(trip), trip.drive.forecasts)[0]));
 for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
 $('strip').addEventListener('click', goAlong);

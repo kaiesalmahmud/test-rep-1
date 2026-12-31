@@ -1832,10 +1832,13 @@ test('shows the whole drive on the first screen, and goes to where it is tapped'
   await expect(page.locator('#road > .weather:focus')).toContainText('100 mi');
 });
 
-for (const width of [null, 1100]) {
-  test(`leads the keyboard past the controls to the drive${width ? ', also on a computer' : ''}`, async ({ page }) => {
+for (const width of [null, 768, 1100]) {
+  test(`leads the keyboard past the controls to the drive${width ? ` in a window ${width} wide` : ''}`, async ({ page }) => {
     if (width) await page.setViewportSize({ width, height: 800 });
-    await showTrip(page);
+    // The address holds the trip.
+    await page.goto(`./#link=${encodeURIComponent(FULL_LINK)}`);
+    await page.reload();
+    await expectRain(page);
     const url = page.url();
     const link = page.getByRole('link', { name: 'Skip to the drive' });
     await expect(page.locator('#places')).toBeFocused();
@@ -1845,12 +1848,22 @@ for (const width of [null, 1100]) {
     await page.keyboard.press('Tab');
     await expect(link).toBeFocused();
     await expect(link).toBeInViewport({ ratio: 1 });
-    expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    const box = await link.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    // Between “New trip” and the end of the sign, and nothing has moved.
+    const [trip, sign] = await Promise.all(['#new-trip', '#sign'].map((id) => page.locator(id).boundingBox()));
+    expect(box.x).toBeGreaterThanOrEqual(trip.x + trip.width);
+    expect(Math.abs(box.x + box.width - sign.x - sign.width)).toBeLessThanOrEqual(1);
     expect(await page.locator('#answer').boundingBox()).toEqual(before);
+    // It has no address that a new tab could open without the trip.
+    await expect(link).not.toHaveAttribute('href');
     await expectNoSidewaysScroll(page);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'The drive, from start to finish' })).toBeFocused();
-    await expect(page.locator('#road > li').first()).toBeInViewport();
+    // Below the bar, where that stays at the top.
+    const [first, bar] = [page.locator('#road > li').first(), page.locator('#bar')];
+    await expect.poll(async () => (await first.boundingBox()).y - (width === 1100 ? 0 : (await bar.boundingBox()).y + (await bar.boundingBox()).height)).toBeGreaterThanOrEqual(-1);
+    await expect(first).toBeInViewport();
     expect(page.url()).toBe(url);
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => document.getElementById('drive').contains(document.activeElement))).toBe(true);

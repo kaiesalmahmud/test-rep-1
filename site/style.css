@@ -173,8 +173,8 @@ body:has(#result:not([hidden])) #example { display: none; }
 #totals span:last-child { margin-top: .1875rem; padding-top: .1875rem; border-top: 1px solid rgb(255 255 255 / .5); }
 #extras { padding-top: .5rem; font-size: .9375rem; }
 /* Shown only to the keyboard, beside “New trip”. */
-#skip { position: absolute; z-index: 1; top: 0; right: .75rem; }
-#skip:not(:focus) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#skip { position: absolute; z-index: 1; top: 0; right: .75rem; width: auto; margin: 0; font-weight: 400; text-decoration: underline; color: inherit; background: none; }
+#skip:not(:focus) { width: 1px; min-height: 0; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 #skip:focus { display: grid; align-items: center; min-height: 2.75rem; padding: 0 .75rem; outline-offset: -3px; border-radius: .75rem; }
 /* The whole drive at a glance, on a phone. The road beside it says it on a computer. */
 #strip { cursor: pointer; }
