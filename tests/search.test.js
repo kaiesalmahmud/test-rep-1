@@ -22,7 +22,9 @@ test('search engines may read every page, and the sitemap lists them all', async
   assert.match(robots, /^User-agent: \*\nAllow: \/\n/);
   assert.doesNotMatch(robots, /Disallow/);
   assert.match(robots, new RegExp(`^Sitemap: ${HOME}sitemap\\.xml$`, 'm'));
-  const listed = [...(await read('sitemap.xml')).matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, address]) => address);
+  const sitemap = await read('sitemap.xml');
+  assert.match(sitemap, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">\n(  <url><loc>[^<]*<\/loc><\/url>\n)+<\/urlset>\n$/);
+  const listed = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map(([, address]) => address);
   const pages = (await readdir(site)).filter((name) => name.endsWith('.html')).map((name) => HOME + name.replace(/^index\.html$/, ''));
   assert.deepEqual(listed.sort(), pages.sort());
   for (const name of pages) assert.doesNotMatch(await read(name.slice(HOME.length) || 'index.html'), /noindex/);
@@ -33,8 +35,10 @@ test('a link to the site has a preview with a picture', async () => {
   for (const name of ['title', 'description', 'image:alt']) assert.ok(property(name), name);
   assert.ok(property('image').startsWith(HOME), 'apps need the whole address');
   const picture = await readFile(new URL(property('image').slice(HOME.length), site));
+  assert.equal(picture.toString('latin1', 0, 16), '\x89PNG\r\n\x1a\n\0\0\0\rIHDR');
   assert.equal(picture.readUInt32BE(16), Number(property('image:width')));
   assert.equal(picture.readUInt32BE(20), Number(property('image:height')));
+  assert.match(page, /<meta name="twitter:card" content="summary_large_image">/);
   assert.ok(picture.length < 300_000, 'some apps leave out larger pictures');
 });
 
@@ -45,6 +49,6 @@ test('no fixed address takes the place of the trip in a link that is passed on',
 
 test('names the site for search results', () => {
   const [, data] = page.match(/<script type="application\/ld\+json">(.*?)<\/script>/s);
-  const { name, url, '@type': type } = JSON.parse(data);
-  assert.deepEqual({ name, url, type }, { name: 'Weathermile', url: HOME, type: 'WebSite' });
+  const { name, url, '@type': type, '@context': context } = JSON.parse(data);
+  assert.deepEqual({ name, url, type, context }, { context: 'https://schema.org', name: 'Weathermile', url: HOME, type: 'WebSite' });
 });

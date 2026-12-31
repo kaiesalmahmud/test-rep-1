@@ -142,7 +142,8 @@ body:not(.has-trip) #start {
 #example { position: relative; min-height: 60rem; }
 body:has(#result:not([hidden])) :is(#example, #how) { display: none; }
 #how > * { max-width: 45rem; padding-inline: 1rem; }
-#how { padding-block: .5rem; color: #0e1a22; }
+/* On the sky at the end of the example drive, also before its script has run. */
+#how { --text: #0e1a22; padding-block: .5rem; color: var(--text); background: var(--end-sky, #bfe0f2); }
 #how h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
 #how ol { margin: 0 0 2rem; padding-left: 2.25rem; }
 #how li { margin-bottom: .375rem; }

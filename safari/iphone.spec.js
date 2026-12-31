@@ -3712,6 +3712,8 @@ test('explains itself below the example drive, but not on a trip', async ({ page
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Weathermile The weather along your driving route, timed to when you get there.');
   const how = page.locator('#how');
   await expect(how.getByRole('listitem')).toHaveCount(3);
+  await expect(how.locator('details')).toHaveCount(4);
+  await expect(how.locator('details[open]')).toHaveCount(0);
   const answer = how.getByText('It is free, and has no accounts or ads.');
   await expect(answer).toBeHidden();
   await how.getByText('Do I need to install an app?').tap();
@@ -3724,6 +3726,21 @@ test('explains itself below the example drive, but not on a trip', async ({ page
   await expect(how).toBeHidden();
   await page.getByRole('button', { name: 'New trip' }).tap();
   await expect(how).toBeVisible();
+});
+
+test('explains itself in readable colors, also in dark mode and without the scripts', async ({ page, context }) => {
+  const how = page.locator('#how');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  for (const hasScripts of [true, false]) {
+    if (!hasScripts) await context.route(/js\/app\.js/, (route) => route.abort());
+    await page.goto('about:blank');
+    await page.goto('./');
+    if (hasScripts) await expect(page.locator('#example-road > li').first()).toBeAttached();
+    await expect(how).toHaveCSS('color', 'rgb(14, 26, 34)');
+    await expect(how).toHaveCSS('background-color', 'rgb(191, 224, 242)');
+    // The ring around what the keyboard is at has the color of the text.
+    expect(await how.evaluate((element) => getComputedStyle(element).getPropertyValue('--text').trim())).toBe('#0e1a22');
+  }
 });
 
 test('does not move the first page while it starts', async ({ page, context }) => {
