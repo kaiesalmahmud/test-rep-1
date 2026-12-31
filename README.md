@@ -21,7 +21,7 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 **At the top:**
 
 - the worst weather on the drive, and when and where you meet it
-- up to two good times to leave in the next 24 hours, as windows such as “between 1:00 PM and 2:30 PM”, with the best time in each and what it costs
+- up to two good times to leave in the next 24 hours, as windows such as “between Mon 1:00 PM and 2:30 PM”, with the best time in each and what it costs
 - the gravest official alert. Tap it to go to its place on the road
 - the whole drive in one small picture, on a phone. Tap it to go to that place
 - the route on a map, with the weather along it. On a phone, tap it for the large one
@@ -45,7 +45,8 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 
 - **Compare times or set arrival.** See a table with a departure every three hours
   over the next week, or say when you need to arrive and get the time to leave.
-- **Pick another route** if Google Maps shows a different one. Links that avoid
+- **Pick another route** if Google Maps shows a different one. The routes that you
+  looked at keep their worst weather in the list. Links that avoid
   tolls or highways are followed where possible.
 - **Start from where you are.** A link that starts from “Your location”, or a link to
   one place, can use your current position.

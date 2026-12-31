@@ -464,10 +464,10 @@ body:has(#large-map[open]) { overflow: hidden; }
 .sun-note { font-weight: 700; }
 .stay { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; font-size: .9375rem; }
 .stay select { width: auto; margin: 0; color: #0e1a22; background: #fff; }
-.impact { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-block: .375rem .25rem; padding: .5rem .75rem; font-size: .9375rem; line-height: 1.4; color: var(--text); background: var(--card); border-radius: .75rem; }
+.impact { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-block: .375rem .25rem; padding: .5rem .75rem; font-size: .9375rem; line-height: 1.4; color: #0e1a22; background: #fff; border-radius: .75rem; }
 .impact div { flex: 1 1 10rem; min-width: 0; }
 .impact .news { font-weight: 700; }
-.impact button { width: auto; font-weight: 500; color: var(--text); background: none; border: 1px solid var(--quiet); }
+.impact button { width: auto; font-weight: 500; color: inherit; background: none; border: 1px solid #56636d; }
 .dark strong, .group summary { font-weight: 500; }
 .group label + label { margin-top: .5rem; }
 .alert-box { color: #0e1a22; background: #fff; border: 2px solid #8f5300; border-radius: .375rem; }
