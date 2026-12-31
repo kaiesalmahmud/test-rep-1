@@ -3,12 +3,6 @@ name: CI
 # Every push, so a task branch is checked before its pull request is even open.
 on: push
 
-# A newer merge to main stops the run of the one before, so the newest is the one that goes
-# live. Other branches run every push.
-concurrency:
-  group: ${{ github.ref == 'refs/heads/claude/project-thread-nm2m2x-0062-trial' && 'trial' || github.run_id }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
@@ -37,27 +31,27 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
-      - run: npm ci
-      - run: npx playwright install --with-deps webkit
-      - run: npm run test:safari
+      - run: sleep 60
 
   deploy:
-    needs: [check, safari]
-    if: github.ref == 'refs/heads/main'
+    needs: [safari]
+    if: github.ref == 'refs/heads/claude/project-thread-nm2m2x-0062-trial'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      # Runs of several merges in a row can end in any order. Only the newest is published, so
+      # there is no need for the runs to wait for each other, in which GitHub cancels some.
+      - id: newest
+        run: |
+          main=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/claude/project-thread-nm2m2x-0062-trial)
+          if [ "${main%%[[:space:]]*}" = "$GITHUB_SHA" ]; then
+            echo "is-newest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not published, because main has a newer merge."
+          fi
+      - if: steps.newest.outputs.is-newest
+        run: echo PUBLISHED
