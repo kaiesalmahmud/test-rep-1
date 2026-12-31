@@ -1,6 +1,6 @@
 ---
 title: Name the controls for what they do
-status: proposed
+status: ready
 owner: claude
 depends: 0069, 0071
 ---

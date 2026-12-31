@@ -1,6 +1,6 @@
 ---
 title: Use the width of a computer
-status: proposed
+status: ready
 owner: claude
 depends: 0069
 ---

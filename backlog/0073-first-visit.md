@@ -1,6 +1,6 @@
 ---
 title: Say what the app does, and how to start
-status: proposed
+status: ready
 owner: claude
 depends: 0067
 ---

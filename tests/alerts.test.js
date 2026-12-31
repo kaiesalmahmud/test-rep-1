@@ -188,6 +188,7 @@ test('says what is not known about alerts', () => {
   assert.match(say([], { asked: 5, missing: 5 }), /^Official alerts could not be checked/);
   assert.match(say([], { asked: 5, missing: 3, outside: 2 }), /^Official alerts could not be checked/);
   assert.equal(say([], { asked: 5, missing: 1, isPending: true }), 'Checking official alerts…');
-  assert.equal(say([{ event: 'Flood Watch' }], {}), '', 'the alert itself is on a button');
+  assert.equal(say([{ event: 'Flood Watch' }], {}), 'Official alert by the National Weather Service.', 'its name stands elsewhere');
+  assert.equal(say([{ event: 'Flood Watch' }, { event: 'Wind Advisory' }], {}), 'Official alerts by the National Weather Service.');
   assert.equal(say([], { isAbroad: true, outside: 3 }), 'Official alerts cover the United States only.');
 });

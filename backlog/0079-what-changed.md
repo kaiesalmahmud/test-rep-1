@@ -1,6 +1,6 @@
 ---
 title: Say what changed on a saved trip
-status: proposed
+status: ready
 owner: claude
 depends: 0047, 0050
 ---

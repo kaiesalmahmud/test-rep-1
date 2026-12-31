@@ -107,6 +107,12 @@
           <p id="extras"></p>
         </div>
         <button id="skip" type="button" role="link">Skip to the drive</button>
+        <div id="answer">
+          <span id="verdict-sign" class="mark level" aria-hidden="true"></span>
+          <p id="verdict"></p>
+          <p id="worst-at"></p>
+          <button id="show-worst" type="button" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+        </div>
         <div id="strip" aria-hidden="true" title="Tap to go there on the road">
           <div class="sky"></div>
           <div class="surface"></div>
@@ -118,20 +124,14 @@
           <input id="slide" type="range" min="0" step="1">
           <p><span></span> <label for="slide">When to leave</label> <span></span></p>
         </div>
-        <div id="answer">
-          <span id="verdict-sign" class="mark level" aria-hidden="true"></span>
-          <p id="verdict"></p>
-          <button id="show-worst" type="button" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
-          <div id="about">
-            <p id="worst-at"></p>
-            <p id="alerts-status"></p>
-            <p id="alerts-news" class="unseen" role="status"></p>
-            <p id="advice"></p>
-            <p id="checked"><span></span> <span id="update-status" role="status"></span> <button id="update" type="button" hidden>Update</button></p>
-          </div>
-          <button id="leave-later" type="button" hidden></button>
-        </div>
         <button id="alert-first" type="button" hidden><span><strong></strong> <span></span> <span></span></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+        <button id="leave-later" type="button" hidden></button>
+        <div id="about">
+          <p id="advice"></p>
+          <p id="alerts-status"></p>
+          <p id="alerts-news" class="unseen" role="status"></p>
+          <p id="checked"><span></span> <span id="update-status" role="status"></span> <button id="update" type="button" hidden>Update</button></p>
+        </div>
         <div id="choices">
           <button id="open-times" type="button" aria-expanded="false" aria-controls="times-to-leave">Other times</button>
           <button id="open-routes" type="button" aria-expanded="false" aria-controls="routes"></button>

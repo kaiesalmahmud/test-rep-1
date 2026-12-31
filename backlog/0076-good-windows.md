@@ -1,6 +1,6 @@
 ---
 title: Show the good times to leave as windows
-status: proposed
+status: ready
 owner: claude
 depends: 0046, 0051, 0070
 ---
