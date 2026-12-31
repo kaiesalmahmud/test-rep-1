@@ -33,7 +33,7 @@ const KEY = { fine: RISK[0], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahe
 const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km`, view: (m) => (m < 1000 ? `${Math.round(m / 100) * 100 || 50} m` : `${(m / 1000).toFixed(1)} km`), snow: (cm) => `${Math.round(cm)} cm` };
 const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi`, view: (m) => `${Math.max(0.1, m / 1609).toFixed(1)} mi`, snow: (cm) => `${(cm / 2.54).toFixed(1)} in` };
 
-// Where the map lies on a computer. On a phone, a small one stands before the choices.
+// Where the map lies on a computer. On a phone, a small one stands below the road.
 const isWide = matchMedia('(min-width: 60rem)');
 const mapPlace = $('map-space').previousElementSibling;
 let mapOpener;
@@ -132,9 +132,19 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(showAge, 60000);
 $('show-worst').addEventListener('click', showWorst);
+// The room for longer words was measured at another width.
+let width = innerWidth;
+addEventListener('resize', () => {
+  // On a phone the height alone changes each time the address bar hides.
+  if (innerWidth !== width || isWide.matches) dropRoom();
+  width = innerWidth;
+});
 // Without an address of its own, since the page's holds the trip.
 $('skip').addEventListener('click', () => goTo($('road-title')));
-$('alert-first').addEventListener('click', () => goToAlert(alertsFor(viewOf(trip), trip.drive.forecasts)[0]));
+$('alert-first').addEventListener('click', () => {
+  endSlide();
+  goToAlert(otherAlerts(viewOf(trip))[0]);
+});
 for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
 $('strip').addEventListener('click', goAlong);
 // For the keyboard only: a time that moves away under a finger would miss the tap.
@@ -618,6 +628,14 @@ async function share() {
   $('by-hand').hidden = false;
   $('share-link').value = url;
   $('share-link').focus({ preventScroll: true });
+  showBar();
+}
+
+// What unfolds below the tools can be past the end of the screen. The page stays for a
+// reader who is further down the road.
+function showBar() {
+  const { top, bottom } = $('bar').getBoundingClientRect();
+  if (top >= 0 && top < innerHeight && bottom > innerHeight) $('bar').scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
 
 function clearShare() {
@@ -634,12 +652,14 @@ function ask(text, button) {
   clearShare();
   $('share-status').textContent = text;
   $(button).hidden = false;
+  showBar();
 }
 
 // The bar it stands in covers the road, so it leaves once it has been read.
 function noteShare(text) {
   clearShare();
   $('share-status').textContent = text;
+  showBar();
   setTimeout(() => {
     if ($('share-status').textContent === text) $('share-status').textContent = '';
   }, 10000);
@@ -812,17 +832,43 @@ function slide() {
   const forecasts = forecastsFor(slides[$('slide').value].departure);
   const shown = { ...viewOf(trip), forecasts };
   const units = chosenUnits();
-  showTimes(shown);
-  showVerdict(shown, units);
-  showAlerts(shown, alertsFor(shown, forecasts), units);
-  // These are about the time before.
-  $('advice').textContent = '';
-  $('leave-later').hidden = true;
+  keepSlider(() => {
+    showTimes(shown);
+    showVerdict(shown, units);
+    showAlerts(shown, units);
+    // These are about the time before.
+    $('advice').textContent = '';
+    $('leave-later').hidden = true;
+  });
   const { waffles, scenic } = placesOn(shown);
   drawRoad(shown, waffles, scenic, units);
   saySlide(shown);
   clearTimeout(slideTimer);
   slideTimer = setTimeout(endSlide, 300);
+}
+
+// The slider stays under the finger when the words above it take more or less room.
+function keepSlider(change) {
+  const top = () => $('slider').getBoundingClientRect().top;
+  const before = top();
+  for (const id of ['sign', 'answer', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
+  // The map on a computer would give and take room instead of letting the panel scroll.
+  $('map-space').style.flex = isWide.matches ? 'none' : '';
+  change();
+  const scroll = () => (isWide.matches ? $('panel') : window).scrollBy({ top: top() - before, behavior: 'instant' });
+  scroll();
+  const rest = top() - before;
+  if (!isWide.matches || rest < 1) return;
+  // The panel is too short to scroll that far. The room below its last part counts too.
+  const last = [...$('panel').children].findLast((part) => part.offsetHeight);
+  $('panel').style.paddingBottom = `${Math.max($('panel').getBoundingClientRect().bottom - last.getBoundingClientRect().bottom, 0) + rest}px`;
+  scroll();
+}
+
+function dropRoom() {
+  for (const id of ['sign', 'answer', 'map-space']) $(id).style.minHeight = '';
+  $('map-space').style.flex = '';
+  $('panel').style.paddingBottom = '';
 }
 
 function endSlide() {
@@ -963,6 +1009,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     clearShare();
     show(trip);
     keepFocus(used, { isUpdate, isRoute, wasFormOpen });
+    if (isRoute && plan.isRouteLate) $('route-status').scrollIntoView({ block: 'nearest', behavior: 'instant' });
     const shown = trip;
     addTowns(shown, () => id === request && shown.drive.forecasts === forecasts).then(() => trip === shown && keepSaved(shown));
     addStates(trip);
@@ -1063,6 +1110,7 @@ function hideResult() {
 
 function showTripPage() {
   document.body.classList.add('has-trip');
+  dropRoom();
   document.body.classList.remove('is-changing');
   fitForm();
 }
@@ -1195,13 +1243,16 @@ function showVerdict(shown, units) {
   const { level, worst, alert } = gravestOf(shown.forecasts, alertsFor(shown, shown.forecasts));
   const weather = nameWorst(worst, units);
   if (level === 0) $('verdict').textContent = shown.official.isPending ? 'No rough weather in the forecast' : 'No rough weather expected';
-  else if (alert) $('verdict').textContent = 'Official alert on this drive';
+  else if (alert) $('verdict').textContent = alert.event;
   else $('verdict').textContent = `${weather.charAt(0).toUpperCase()}${weather.slice(1)}${worst.town ? ` near ${worst.town}` : ''}`;
   if (level === 0) $('worst-at').textContent = '';
-  else $('worst-at').textContent = alert ? RISK[level] : `${RISK[level]}, ${formatTime(worst)}, ${units.distance(worst.distance)} in`;
+  else $('worst-at').textContent = alert ? `${RISK[level]}, ${nameWhere(alert, shown.forecasts, units)}` : `${RISK[level]}, ${formatTime(worst)}, ${units.distance(worst.distance)} in`;
+  $('answer').dataset.level = level;
   $('verdict-sign').dataset.level = level;
-  // The alert has a button of its own.
-  $('show-worst').hidden = level === 0 || Boolean(alert);
+  // Where the card points at the small picture of the drive.
+  const [from, to] = alert ? [alert.stretches[0].from, alert.stretches[0].to] : [worst, worst];
+  $('answer').style.setProperty('--at', `${(50 * (from.distance + to.distance)) / (shown.forecasts.at(-1).distance || 1)}%`);
+  $('show-worst').hidden = level === 0;
   $('show-worst').setAttribute('aria-label', `Go to it on the road: ${$('verdict').textContent}`);
 }
 
@@ -1213,7 +1264,12 @@ function localTime({ time }, forecasts) {
 
 // Goes to the row of what the verdict names.
 function showWorst() {
-  goTo(placeLines.get(worstOf(trip.drive.forecasts)).line.closest('li'));
+  // The road already shows the time under the finger.
+  endSlide();
+  const { forecasts } = trip.drive;
+  const { alert } = gravestOf(forecasts, alertsFor(viewOf(trip), forecasts));
+  if (alert) goToAlert(alert);
+  else goTo(placeLines.get(worstOf(trip.drive.forecasts)).line.closest('li'));
 }
 
 function goToAlert({ event }) {
@@ -1245,6 +1301,7 @@ function showTime(button) {
 
 // Goes to the weather closest to where the small picture of the drive was tapped.
 function goAlong({ clientX }) {
+  endSlide();
   const { left, width } = $('strip').getBoundingClientRect();
   const distance = ((clientX - left) / width) * trip.plan.route.distance;
   const closest = trip.drive.forecasts.reduce((a, b) => (Math.abs(b.distance - distance) < Math.abs(a.distance - distance) ? b : a));
@@ -1259,21 +1316,32 @@ function goTo(row) {
   row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
 
-// The gravest alert, which leads to its place on the road, and what is not known.
-function showAlerts({ official, forecasts, isOffline }, alerts, units) {
-  const [first, ...others] = alerts;
+// The official alerts that the verdict does not name.
+function otherAlerts(shown) {
+  const alerts = alertsFor(shown, shown.forecasts);
+  return gravestOf(shown.forecasts, alerts).alert ? alerts.slice(1) : alerts;
+}
+
+// Where an alert holds on this drive, and when.
+function nameWhere({ stretches }, forecasts, units) {
+  const whole = nameStretch({ from: stretches[0].from, to: stretches.map(({ to }) => to).reduce((a, b) => (b.time > a.time ? b : a)) }, forecasts, units);
+  return stretches.length === 1 ? whole : `${stretches.length} stretches from ${whole}`;
+}
+
+// The gravest of the other alerts, which leads to its place on the road, and what is not known.
+function showAlerts(shown, units) {
+  const { official, forecasts, isOffline } = shown;
+  const [first, ...others] = otherAlerts(shown);
   $('alert-first').hidden = !first;
   if (first) {
     $('alert-first').dataset.level = first.level;
     const [name, where, more] = $('alert-first').querySelectorAll('span > *');
     name.textContent = first.event;
-    const { stretches } = first;
-    const whole = nameStretch({ from: stretches[0].from, to: stretches.map(({ to }) => to).reduce((a, b) => (b.time > a.time ? b : a)) }, forecasts, units);
-    where.textContent = stretches.length === 1 ? whole : `${stretches.length} stretches from ${whole}`;
+    where.textContent = nameWhere(first, forecasts, units);
     more.textContent = others.length ? `Also ${others.map(({ event }) => event).join(', ')}` : '';
   }
   $('result').classList.toggle('is-checking', Boolean(official.isPending));
-  $('alerts-status').textContent = describeAlerts(alerts, { ...official, isAbroad: official.outside === forecasts.length, isOffline, isEarly: isTooEarly(forecasts[0].arrival, Date.now() / 1000) });
+  $('alerts-status').textContent = describeAlerts(alertsFor(shown, forecasts), { ...official, isAbroad: official.outside === forecasts.length, isOffline, isEarly: isTooEarly(forecasts[0].arrival, Date.now() / 1000) });
 }
 
 function alertItem({ event, level, stretches, notices }, forecasts, units) {
@@ -1428,6 +1496,7 @@ function changeStop(place, change) {
 function showStopKinds(isOpen) {
   $('stop-kinds').hidden = !isOpen;
   $('open-stops').setAttribute('aria-expanded', isOpen);
+  if (isOpen) showBar();
 }
 
 // Says how many kinds are on, as the color of the button does.
@@ -1829,7 +1898,7 @@ function show(kept) {
   const worst = worstOf(forecasts);
   showVerdict(shown, units);
   const alerts = alertsFor(shown, forecasts);
-  showAlerts(shown, alerts, units);
+  showAlerts(shown, units);
   $('advice').textContent = isOffline || better ? '' : isUnderWay ? 'This trip has already started.' : shown.official.isPending ? '' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
   $('leave-later').hidden = !better;
   if (better) {
@@ -1991,7 +2060,7 @@ function placeMap() {
   const space = $('map-space');
   const used = document.activeElement;
   if (isWide.matches) mapPlace.after(space);
-  else $('choices').before(space);
+  else $('notes').prepend(space);
   lockMap();
   // Moving an element takes the focus from what is in it.
   if (!space.contains(used)) return;

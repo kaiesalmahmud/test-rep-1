@@ -1,6 +1,6 @@
 ---
 title: Compare the routes
-status: proposed
+status: ready
 owner: claude
 depends: 0053, 0054, 0059
 ---

@@ -134,7 +134,7 @@ test('leads the road of the first page into the example drive', async ({ page })
 test('has the sky of the drive behind the page, whatever the theme', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await showTrip(page);
-  const colors = () => page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.getElementById('verdict')).color]);
+  const colors = () => page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.getElementById('open-times')).color]);
   await expect(page.locator('body')).toHaveAttribute('data-start', 'day');
   expect((await colors())[1]).toBe('rgb(14, 26, 34)');
   await page.getByRole('button', { name: 'Change' }).tap();
@@ -586,7 +586,7 @@ test('looks for a better time again after another time was chosen', async ({ pag
   await showTrip(page);
   await page.getByRole('button', { name: 'Other times' }).tap();
   await page.getByRole('button', { name: /^Leave Mon\s12:00\sPM: Hazardous$/ }).tap();
-  await expect(page.locator('#verdict')).toHaveText('Official alert on this drive');
+  await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
   await expect(page.locator('#leave-later')).toHaveText(/^Leave Mon\s4:00\sPM instead No rough weather, misses the Winter Storm Warning, more in the dark$/);
   // The same goes for a trip planned by its arrival, which can only leave earlier.
   await page.locator('#arrive-by').fill('2027-01-11T14:00');
@@ -668,7 +668,7 @@ test('shows an alert that comes after the forecast', async ({ page, context }) =
   await expect(page.locator('#advice')).toBeHidden();
   await page.getByRole('button', { name: 'Share', exact: true }).focus();
   release();
-  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+  await expect(page.locator('#verdict')).toHaveText('Tornado Warning');
   await expect(page.locator('#alerts-news')).toHaveText('Official alert: Tornado Warning');
   await expect(page.locator('#leave-later')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeFocused();
@@ -700,7 +700,7 @@ test('waits for the alerts of the trip that stays when another route fails', asy
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
   release();
-  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+  await expect(page.locator('#verdict')).toHaveText('Tornado Warning');
 });
 
 test('stops asking for a trip that was left', async ({ page, context }) => {
@@ -723,7 +723,7 @@ test('keeps the alerts of a saved trip until newer ones are in', async ({ page, 
   release();
   await typeLink(page, FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
-  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+  await expect(page.locator('#verdict')).toHaveText('Tornado Warning');
   await page.getByRole('button', { name: 'Save', exact: true }).tap();
   expect(await kept()).toBe(1);
   await context.unroute(isAlerts);
@@ -762,10 +762,10 @@ test('keeps the alerts that came while an update was on its way, and failed', as
   await comeBack(page);
   await expect(page.locator('#update-status')).toHaveText('Updating…');
   release();
-  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+  await expect(page.locator('#verdict')).toHaveText('Tornado Warning');
   answer();
   await expect(page.locator('#update-status')).toHaveText('Could not update.');
-  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+  await expect(page.locator('#verdict')).toHaveText('Tornado Warning');
 });
 
 for (const isAnswered of [true, false]) {
@@ -1024,12 +1024,12 @@ test('keeps known alerts when they cannot be checked again', async ({ page, cont
   await standInStorm(context, [{ properties: { ...STORM.properties, onset: '2027-01-11T15:00:00Z' } }]);
   await typeLink(page, FULL_LINK);
   await showWeather(page);
-  await expect(page.locator('#alert-first')).toContainText('Winter Storm Warning');
+  await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
   await waitMinutes(page, 90);
   await context.route('https://api.weather.gov/**', (route) => route.abort());
   await comeBack(page);
   await expect(page.locator('#update-status')).toHaveText('Could not update.');
-  await expect(page.locator('#alert-first')).toContainText('Winter Storm Warning');
+  await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
 });
 
 test('keeps known alerts when another question than before gets no answer', async ({ page, context }) => {
@@ -1042,12 +1042,12 @@ test('keeps known alerts when another question than before gets no answer', asyn
   await answer(({ isStart }) => isStart, [storm]);
   await typeLink(page, FULL_LINK);
   await showWeather(page);
-  await expect(page.locator('#alert-first')).toContainText('Winter Storm Warning');
+  await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
   await waitMinutes(page, 90);
   await answer(({ isArea }) => isArea, []);
   await comeBack(page);
   await expect(page.locator('#update-status')).toHaveText('Could not update.');
-  await expect(page.locator('#alert-first')).toContainText('Winter Storm Warning');
+  await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
 });
 
 test('says nothing about the update of another trip', async ({ page, context }) => {
@@ -1777,9 +1777,9 @@ test('has a small map of the drive, which opens the large one', async ({ page })
   await expect(map).toHaveJSProperty('inert', true);
   await expect(page.locator('#map-size')).toBeHidden();
   await expect(map).toContainText('OpenStreetMap');
-  // Below the answer, and all of it opens the large one.
-  const [answer, space, button] = await Promise.all(['#answer', '#map-space', '#peek'].map((id) => page.locator(id).boundingBox()));
-  expect(space.y).toBeGreaterThanOrEqual(answer.y + answer.height);
+  // Below the road, and all of it opens the large one.
+  const [road, space, button] = await Promise.all(['#road', '#map-space', '#peek'].map((id) => page.locator(id).boundingBox()));
+  expect(space.y).toBeGreaterThanOrEqual(road.y + road.height);
   expect(button).toEqual(space);
   await expectWholeRoute(map);
   await expectNoSidewaysScroll(page);
@@ -1809,7 +1809,7 @@ test('has the map below the tools on a wide screen, and the small one again on a
   await page.getByRole('button', { name: 'Full screen' }).tap();
   await page.locator('#map-size').focus();
   await page.setViewportSize({ width, height });
-  await expect(page.locator('#map-space + #choices')).toHaveCount(1);
+  await expect(page.locator('#notes > #map-space:first-child')).toHaveCount(1);
   await expect(page.locator('#map-size')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#peek')).toBeFocused();
@@ -2045,7 +2045,7 @@ for (const width of [320, 375, 393]) {
     expect(await findCrowded(page), 'the form').toEqual([]);
     await expectNoSidewaysScroll(page);
     await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
-    await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+    await expect(page.locator('#verdict')).toHaveText('Tornado Warning');
     await expect(page.locator('#places')).toHaveText('Truth or Consequences to Rancho Santa Margarita');
     await expect(page.locator('#road')).toContainText(/\d+ to 108°F/);
     await page.getByRole('button', { name: /^Stops/ }).tap();
@@ -2438,21 +2438,158 @@ test('makes an official alert stand out, also on the map', async ({ page, contex
   await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.fulfill({ json: { features: new URL(route.request().url()).searchParams.has('point') ? [{ properties }] : [] } }));
   await typeLink(page, FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
-  await expect(page.locator('#verdict')).toHaveText('Official alert on this drive');
-  await expect(page.locator('#worst-at')).toHaveText('Hazardous');
-  const alert = page.getByRole('button', { name: /^Winter Storm Warning/ });
-  await expect(alert).toContainText(/^Winter Storm Warning 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM\s*$/);
-  await expect(alert).toHaveCSS('background-color', 'rgb(179, 35, 26)');
-  // Danger comes before the small map.
-  await expect(page.locator('#alert-first + #map-space')).toBeVisible();
-  // The verdict is about the same alert, so one button is enough.
-  await expect(page.locator('#show-worst')).toBeHidden();
-  await alert.tap();
+  await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
+  await expect(page.locator('#worst-at')).toHaveText(/^Hazardous, 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM$/);
+  await expect(page.locator('#answer')).toHaveCSS('background-color', 'rgb(179, 35, 26)');
+  await expect(page.locator('#alerts-status')).toHaveText('Official alert by the National Weather Service.');
+  // Named once, with one way to it, which is all of the card.
+  await expect(page.locator('#alert-first')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Go to it on the road: Winter Storm Warning' })).toBeVisible();
+  await page.locator('#answer').tap({ position: { x: 20, y: 20 } });
   await expect(page.locator('#road > .alert')).toBeFocused();
   await expect(page.locator('#road > .alert')).toBeInViewport();
   await expect(page.locator('#strip .levels > span')).toHaveCount(1);
   await page.getByRole('button', { name: 'Map', exact: true }).tap();
   await expect(page.locator('#map-key li')).toHaveText(['Hazardous']);
+});
+
+test('names what else is official beside the alert in the answer', async ({ page, context }) => {
+  await context.route(isAlerts, (route) => route.fulfill({ json: { features: route.request().url().includes('point=') ? [{ properties: { ...STORM.properties, id: '9', event: 'Flood Warning', onset: '2027-01-11T12:00:00Z' } }, TORNADO] : [] } }));
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#verdict')).toHaveText('Tornado Warning');
+  await expect(page.locator('#alert-first')).toContainText('Flood Warning');
+  await page.locator('#alert-first').tap();
+  await expect(page.locator('#road > .alert:focus')).toContainText('Flood Warning');
+});
+
+for (const isAlert of [true, false]) {
+  test(`has the answer below the sign, pointing at its place on the strip, ${isAlert ? 'with' : 'without'} an alert`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    if (isAlert) await context.route(isAlerts, (route) => route.fulfill({ json: { features: route.request().url().includes('point=') ? [TORNADO] : [] } }));
+    await typeLink(page, FULL_LINK);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expect(page.locator('#verdict')).toHaveText(isAlert ? 'Tornado Warning' : /^Rain near/);
+    const tops = await page.evaluate(() => ['sign', 'answer', 'strip', 'slider', 'bar', 'road', 'map-space'].map((id) => document.getElementById(id).getBoundingClientRect().top + scrollY));
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+    // It was at 975 with an alert and at 856 without.
+    expect(tops[5]).toBeLessThan(isAlert ? 760 : 660);
+    // The tip of the card is at the rough part of the line below it.
+    const { tip, parts } = await page.evaluate(() => {
+      const card = document.getElementById('answer').getBoundingClientRect();
+      const tip = card.left + parseFloat(getComputedStyle(document.getElementById('answer'), '::after').left);
+      const level = document.getElementById('answer').dataset.level;
+      return { tip, parts: [...document.querySelectorAll(`#strip .levels [data-level="${level}"]`)].map((part) => { const { left, right } = part.getBoundingClientRect(); return [left, right]; }) };
+    });
+    expect(parts.some(([left, right]) => tip >= left - 1 && tip <= right + 1), `${tip} in ${parts}`).toBe(true);
+  });
+}
+
+for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled text', 196, 500], ['on a computer', 1280, 900], ['on a tall computer screen', 1920, 1080]]) {
+  test(`keeps the slider in place when the words above it need more or less room, ${name}`, async ({ page, context }) => {
+    // Fog in a gale later, which takes more words than rain.
+    const late = Date.parse('2027-01-19T22:00:00Z') / 1000;
+    await context.route(isForecast, (route) => {
+      const places = forecast(new URL(route.request().url()).searchParams);
+      for (const { hourly } of places) {
+        const change = (key, value) => { hourly[key] = hourly[key].map((now, i) => (hourly.time[i] >= late ? value : now)); };
+        change('wind_gusts_10m', 95);
+        change('visibility', 150);
+      }
+      return route.fulfill({ json: places });
+    });
+    await page.setViewportSize({ width, height });
+    // On another day than a weekday can tell, which takes more words too.
+    await page.getByRole('button', { name: 'Leaving now' }).tap();
+    await page.getByLabel('Leaving').fill('2027-01-19T10:00');
+    await typeLink(page, FULL_LINK);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expect(page.locator('#verdict')).toHaveText(/^Rain/);
+    const slider = page.getByRole('slider', { name: 'When to leave' });
+    // The suggestion, another alert and the map may all leave the panel while it moves.
+    for (const start of ['the top of the page', 'the slider', 'a full panel', 'a panel without a map']) {
+      await slider.evaluate((input) => {
+        input.value = 0;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await page.waitForTimeout(400); // Until the slider has rested.
+      if (start.includes('panel')) {
+        await page.evaluate((isFull) => {
+          for (const id of ['alert-first', 'leave-later']) document.getElementById(id).hidden = !isFull;
+          document.getElementById('leave-later').textContent = 'Leave at another time instead, with less rough weather on the way '.repeat(3);
+          document.getElementById('map-space').hidden = !isFull;
+        }, start === 'a full panel');
+      }
+      // On a computer, this gives back the room of the move before.
+      if (width >= 960) await page.evaluate(() => { dispatchEvent(new Event('resize')); });
+      if (start === 'the slider') await slider.evaluate((input) => input.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const { by, words, map } = await slider.evaluate(async (input) => {
+        const top = () => input.getBoundingClientRect().top;
+        const before = top();
+        const by = [];
+        const words = [];
+        const map = document.getElementById('map-space').offsetHeight;
+        for (const value of [input.max, 0, input.max / 2, input.max]) {
+          input.value = value;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          by.push(top() - before);
+          words.push(document.getElementById('verdict').textContent);
+          // As when a phone hides its address bar.
+          if (innerWidth < 960) dispatchEvent(new Event('resize'));
+          by.push(top() - before);
+        }
+        return { by, words, map: [map, document.getElementById('map-space').offsetHeight] };
+      });
+      expect(words[0].length).toBeGreaterThan(words[1].length);
+      expect(map[1], 'the height of the map').toBe(map[0]);
+      for (const moved of by) expect(Math.abs(moved), `from ${start}: ${by}`).toBeLessThanOrEqual(1);
+    }
+  });
+}
+
+test('goes to the danger that shows while the slider still moves', async ({ page, context }) => {
+  await standInStorm(context, [TORNADO]);
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#verdict')).toHaveText('Tornado Warning');
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error));
+  await page.evaluate(() => {
+    const slide = document.getElementById('slide');
+    slide.value = slide.max;
+    slide.dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById(document.getElementById('show-worst').hidden ? 'strip' : 'show-worst').click();
+  });
+  await expect(page.locator('#road > li:focus')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('has a ring around all of the answer for the keyboard', async ({ page }) => {
+  await showTrip(page);
+  await page.keyboard.press('Tab');
+  await page.locator('#show-worst').focus();
+  await expect(page.locator('#answer')).toHaveCSS('outline-style', 'solid');
+});
+
+test('shows what unfolds below the tools, but stays where a stop is ticked', async ({ page }) => {
+  await page.setViewportSize({ width: 196, height: 350 });
+  await showTrip(page);
+  await arriveBy(page, '2027-01-11T12:20');
+  await showWaffles(page);
+  await expect(page.locator('#show-waffles')).toBeInViewport({ ratio: 1 });
+  const stop = page.getByRole('checkbox', { name: /Waffle House, Midway/ });
+  await expect(stop).toBeAttached();
+  // The end of the tools is still on the screen.
+  await page.evaluate(() => {
+    document.getElementById('tools').scrollIntoView({ block: 'end', behavior: 'instant' });
+    scrollBy(0, innerHeight - 20);
+  });
+  const title = page.locator('#road-title');
+  const { y } = await title.boundingBox();
+  await stop.evaluate((box) => box.click());
+  await expect(page.locator('#share-status')).toHaveText('With your stops, you would arrive later than you asked for.');
+  // The note itself takes some room.
+  expect((await title.boundingBox()).y - y).toBeLessThan(100);
 });
 
 test('names the other alerts, and shows a milder one in yellow', async ({ page, context }) => {
@@ -2462,7 +2599,7 @@ test('names the other alerts, and shows a milder one in yellow', async ({ page, 
   const button = page.locator('#alert-first');
   await expect(button).toHaveCSS('background-color', 'rgb(255, 194, 26)');
   await expect(button).toContainText('Also Flood Watch');
-  await expect(page.locator('#show-worst')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Go to it on the road: Rain near Hillsboro' })).toBeVisible();
 });
 
 test('opens a saved trip without a signal', async ({ page, context }) => {

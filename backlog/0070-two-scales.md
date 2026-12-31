@@ -1,6 +1,6 @@
 ---
 title: Tell the road from the clock
-status: proposed
+status: ready
 owner: claude
 depends: 0069
 ---

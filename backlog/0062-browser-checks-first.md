@@ -1,6 +1,6 @@
 ---
 title: Publish only after the browser tests pass
-status: proposed
+status: ready
 owner: claude
 depends: 0055
 ---

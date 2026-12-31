@@ -1,6 +1,6 @@
 ---
 title: Say at once what a stop changes
-status: proposed
+status: ready
 owner: claude
 depends: 0052
 ---

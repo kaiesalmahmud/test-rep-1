@@ -1,6 +1,6 @@
 ---
 title: Make each stop on the road easier to scan
-status: proposed
+status: ready
 owner: claude
 depends: 0059
 ---
