@@ -142,7 +142,7 @@ $('update').addEventListener('click', () => {
   if (trip.isOffline) {
     $('places').focus({ preventScroll: true });
     open(readShareLink(trip.entry.hash), trip.entry);
-  } else if (ageOf(trip.answers) >= FRESH || trip.answers.official.missing) update();
+  } else if (ageOf(trip.answers) >= FRESH || isLacking(trip.answers)) update();
   else sayFresh();
 });
 document.addEventListener('visibilitychange', () => {
@@ -737,10 +737,13 @@ function showAge() {
   $('checked').classList.toggle('is-updating', trip === updating);
 }
 
+// Whether alerts are missing that are no longer on their way.
+const isLacking = ({ official }) => official.missing > 0 && !official.isPending;
+
 // Asking again so soon would only use up what the free services can answer in a day.
 function sayFresh() {
   if (trip === updating) return;
-  const text = 'The weather is up to date.';
+  const text = 'Already up to date.';
   $('update-status').textContent = text;
   clearTimeout(freshTimer);
   freshTimer = setTimeout(() => {
@@ -836,7 +839,9 @@ function findSteady(shown) {
   };
   const times = leaveTable({ now, offsetAt: clockOf(start), rate: metAt }).flatMap((day) => day.times).filter(({ level }) => level);
   const soon = times.filter(({ departure }) => !isTooEarly(departure, now));
-  const events = steadyAlerts(soon.map(({ level }) => level));
+  // A later time can still be the hazardous one.
+  const isHazard = (event) => times.some(({ level: met }) => met.some((alert) => alert.event === event && alert.level === 2));
+  const events = steadyAlerts(soon.map(({ level }) => level)).filter((event) => !isHazard(event));
   return { events, isAllWeek: times.every(({ level: met }) => events.every((event) => met.some((alert) => alert.event === event))) };
 }
 
@@ -955,8 +960,9 @@ function showLeaveTable(shown, { events, isAllWeek }) {
   const used = document.activeElement?.dataset.leave;
   $('leave-choice').hidden = days.length === 0;
   $('leave-alert').hidden = events.length === 0;
+  $('leave-table').setAttribute('aria-describedby', events.length ? 'leave-clock leave-alert' : 'leave-clock');
   const names = events.join(' and ');
-  $('leave-alert').querySelector('strong').textContent = `${names} ${isAllWeek ? 'at all of these times' : 'for at least the next 3 days'}.`;
+  if (events.length) $('leave-alert').querySelector('strong').textContent = `${names} ${isAllWeek ? 'at all of these times' : 'for at least the next 3 days'}.`;
   if (days.length === 0) return;
   const head = add(null, 'tr');
   add(head, 'td');
@@ -2176,8 +2182,9 @@ function showOffers(offers, shown, units) {
     button.value = offer.departure;
     const { window, forecasts } = offer;
     const [alerts, alertsNow] = [alertsFor(shown, forecasts), alertsFor(shown, shown.forecasts)];
-    const shorter = nameShorter(shown.forecasts, offer, units, { alerts, alertsNow });
-    const about = shorter?.text ?? nameBetter(worstOf(shown.forecasts), offer, units, { alerts, alertsNow, isUnknown: shown.official.missing > 0 && shown.official.outside < shown.forecasts.length });
+    const isUnknown = shown.official.missing > 0 && shown.official.outside < shown.forecasts.length;
+    const shorter = isUnknown ? null : nameShorter(shown.forecasts, offer, units, { alerts, alertsNow });
+    const about = shorter?.text ?? nameBetter(worstOf(shown.forecasts), offer, units, { alerts, alertsNow, isUnknown });
     const [from, to] = window ? [at(window.from), at(window.to)] : [forecasts[0], forecasts[0]];
     const [leaving, arriving] = [forecasts[0], forecasts.at(-1)];
     const zoneOf = (point) => (isOneClock([from, to, leaving, arriving]) ? '' : ` ${nameZone(point, 'short')}`.trimEnd());

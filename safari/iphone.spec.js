@@ -866,7 +866,7 @@ test('keeps the tools at the bottom of the screen of a phone', async ({ page }) 
 
 test('says an alert once that every time to leave meets, and compares the weather', async ({ page, context }) => {
   // A river that stays high, without an end, and rain only until the evening.
-  const flood = { properties: { ...STORM.properties, id: '9', event: 'Flood Warning', onset: '2027-01-11T12:00:00Z', ends: null, expires: '2027-01-12T12:00:00Z', parameters: { VTEC: ['/O.CON.K/Leave Tue\s1:25\sPM CST, arrive 6:00\sPM EST/.FL.W.0001.000000T0000Z-000000T0000Z/'] } } };
+  const flood = { properties: { ...STORM.properties, id: '9', event: 'Flood Warning', onset: '2027-01-11T12:00:00Z', ends: null, expires: '2027-01-12T12:00:00Z', parameters: { VTEC: ['/O.CON.KXXX.FL.W.0001.000000T0000Z-000000T0000Z/'] } } };
   const dry = Date.parse('2027-01-12T00:00:00Z') / 1000;
   await context.route(isForecast, (route) => {
     const places = forecast(new URL(route.request().url()).searchParams);
@@ -896,6 +896,24 @@ test('keeps an alert in the week that only some times meet, or that is hazardous
   await expect(page.locator('#leave-alert')).toBeHidden();
   await expect(page.getByRole('button', { name: /^Leave Mon\s9:00\sPM: Take care$/ })).toHaveText('!');
   await expect(page.getByRole('button', { name: /^Leave Tue\s12:00\sPM: Fine$/ })).toHaveText('✓');
+  // It holds for the next days, and gets hazardous only after those.
+  const warning = (id, severity, onset, ends) => ({ properties: { ...STORM.properties, id, severity, onset, ends } });
+  await standInStorm(context, [warning('1', 'Moderate', '2027-01-11T12:00:00Z', '2027-01-15T18:00:00Z'), warning('2', 'Severe', '2027-01-15T18:00:00Z', '2027-01-17T12:00:00Z')]);
+  await page.reload();
+  await expect(page.locator('#verdict')).toHaveText(/^Rain/);
+  await expect(page.locator('#alerts-status')).toBeEmpty();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
+  await expect(page.locator('#leave-alert')).toBeHidden();
+  await expect(page.locator('#leave-table')).toHaveAttribute('aria-describedby', 'leave-clock');
+  await expect(page.getByRole('button', { name: /^Leave Fri\s9:00\sPM: Hazardous, less certain$/ })).toHaveText('!!');
+  // One that ends after those days is told for as long as it is sure.
+  await standInStorm(context, [warning('1', 'Moderate', '2027-01-11T12:00:00Z', '2027-01-15T18:00:00Z')]);
+  await page.reload();
+  await expect(page.locator('#verdict')).toHaveText(/^Rain/);
+  await expect(page.locator('#alerts-status')).toBeEmpty();
+  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
+  await expect(page.locator('#leave-alert')).toHaveText('Winter Storm Warning for at least the next 3 days. The boxes show the weather.');
+  await expect(page.locator('#leave-table')).toHaveAttribute('aria-describedby', 'leave-clock leave-alert');
   await standInStorm(context, [{ properties: { ...STORM.properties, onset: '2027-01-11T12:00:00Z', ends: '2027-02-12T12:00:00Z' } }]);
   await page.reload();
   await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
@@ -1455,6 +1473,30 @@ async function countRequests(context, midway, gate) {
   return asked;
 }
 
+test('checks the weather again after ten minutes, and not while the alerts are on their way', async ({ page, context }) => {
+  let answer;
+  const isReady = new Promise((resolve) => { answer = resolve; });
+  await context.route('https://api.weather.gov/**', async (route) => {
+    await isReady;
+    return route.fallback();
+  });
+  await showTrip(page);
+  const asked = await countRequests(context, 75);
+  const again = page.getByRole('button', { name: 'Check the weather again' });
+  await again.tap();
+  await expect(page.locator('#update-status')).toHaveText('Already up to date.');
+  // Beside “New trip”, not on it.
+  const [trip, checked] = await Promise.all(['#new-trip', '#checked'].map((id) => page.locator(id).boundingBox()));
+  expect(checked.x).toBeGreaterThanOrEqual(trip.x + trip.width);
+  expect(checked.y + checked.height).toBeLessThanOrEqual((await page.locator('#sign').boundingBox()).y);
+  answer();
+  await expect(page.locator('#alerts-status')).not.toContainText('Checking');
+  expect(asked.weather).toBe(0);
+  await waitMinutes(page, 11);
+  await again.tap();
+  await expect.poll(() => asked.weather).toBe(1);
+});
+
 test('updates a forecast of more than an hour ago once when the page comes back', async ({ page, context }) => {
   await showTrip(page);
   await showWaffles(page);
@@ -1464,7 +1506,7 @@ test('updates a forecast of more than an hour ago once when the page comes back'
   const asked = await countRequests(context, 75);
   // Too soon for another look.
   await page.getByRole('button', { name: 'Check the weather again' }).tap();
-  await expect(page.locator('#update-status')).toHaveText('The weather is up to date.');
+  await expect(page.locator('#update-status')).toHaveText('Already up to date.');
   await expect(page.locator('#update-status')).toBeEmpty({ timeout: 7000 });
   await waitMinutes(page, 59);
   await comeBack(page);

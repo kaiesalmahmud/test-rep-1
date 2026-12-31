@@ -81,6 +81,9 @@ test('says when a better time to leave only has less road under the same alert',
   assert.equal(say([], []), null);
   assert.equal(say([{ ...flood(9), level: 2 }], [flood(3)]), null, 'it is milder');
   assert.equal(say([flood(9)], [flood(3)], { now: [point(1)] }), null, 'the weather is better too');
+  assert.equal(say([flood(9)], [flood(3)], { now: [point(1, 'Rain')], then: [point(1, 'Fog')] }), null, 'the weather is another');
+  assert.equal(say([flood(9)], [flood(3)], { then: [{ ...point(0.5), unknown: ['gusts'] }] }), null, 'less is known');
+  assert.equal(say([flood(18), wind(5)], [flood(10), wind(40)]), null, 'another alert gets longer');
   assert.equal(say([flood(9)], [flood(9)]), null);
   assert.equal(say([flood(9)], [flood(0)]), null, 'known at one point only');
 });

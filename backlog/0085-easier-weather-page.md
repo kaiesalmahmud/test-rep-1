@@ -22,7 +22,7 @@ the weather differs.
 - [x] The other routes are cards at the map, and grey lines on it. Choosing one changes the
   line in sight
 - [x] “Checked 5 min ago” has a button to check again at any time. Within ten minutes it
-  says that the weather is up to date and sends nothing
+  says that it is up to date and sends nothing
 - [x] The week shows no paragraphs of explanation and does not repeat the trip above it
 - [x] An alert that every time to leave meets is told once above the week, and the boxes and
   the slider then compare the weather. An alert that only some times meet, or a hazardous

@@ -161,10 +161,12 @@
     </section>
     <section id="result" aria-labelledby="places" hidden>
       <div id="panel">
-        <button id="new-trip" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>New trip</button>
-        <div id="checked">
-          <p><span></span> <span id="update-status" role="status"></span></p>
-          <button id="update" type="button" aria-label="Check the weather again"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.4M20 4.5v4.9h-4.9"/></svg></button>
+        <div id="top-line">
+          <button id="new-trip" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>New trip</button>
+          <div id="checked">
+            <p><span></span> <span id="update-status" role="status"></span></p>
+            <button id="update" type="button" aria-label="Check the weather again"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.4M20 4.5v4.9h-4.9"/></svg></button>
+          </div>
         </div>
         <div id="sign">
           <h2 id="places" tabindex="-1"></h2>
@@ -218,7 +220,7 @@
             <p class="note" id="leave-clock"></p>
             <p id="leave-alert"><span class="mark level" data-level="1" aria-hidden="true"></span><span><strong></strong> The boxes show the weather.</span></p>
             <p id="chosen-news" class="unseen" role="status"></p>
-            <div id="leave-scroll"><table id="leave-table" tabindex="-1" aria-describedby="leave-clock leave-alert"></table></div>
+            <div id="leave-scroll"><table id="leave-table" tabindex="-1" aria-describedby="leave-clock"></table></div>
             <button id="undo-time" type="button" hidden></button>
             <p class="note" id="leave-key"><span data-level="0">✓</span> No rough weather <span data-level="1">!</span> Take care <span data-level="2">!!</span> Hazardous</p>
             <p class="note" id="leave-unsure"><span data-level="0.5">?</span> No rough weather, but wind or visibility not known</p>

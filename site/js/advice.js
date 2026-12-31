@@ -117,11 +117,12 @@ export function nameBetter(worst, better, units, { alerts = [], alertsNow = [], 
 // in `nameBetter`.
 export function nameShorter(now, better, units, { alerts, alertsNow }) {
   const isSame = alerts.length === alertsNow.length && alerts.every(({ event, level }) => alertsNow.some((other) => other.event === event && other.level === level));
-  const rough = (forecasts) => forecasts.filter(({ level }) => level >= 1).map(({ level }) => level).sort().join();
-  if (!isSame || rough(now) !== rough(better.forecasts)) return null;
+  const rough = (forecasts) => forecasts.filter(({ level }) => level >= 1).map(({ level, label }) => `${level} ${label}`).sort().join();
+  if (!isSame || rough(now) !== rough(better.forecasts) || nameGaps(better.forecasts)) return null;
   const lengthOf = ({ stretches }) => stretches.reduce((sum, { from, to }) => sum + to.distance - from.distance, 0);
-  const [most] = alerts.map((alert) => ({ ...alert, then: lengthOf(alert), before: lengthOf(alertsNow.find(({ event }) => event === alert.event)) })).sort((a, b) => (b.before - b.then) - (a.before - a.then));
-  if (!most) return null;
+  const all = alerts.map((alert) => ({ ...alert, then: lengthOf(alert), before: lengthOf(alertsNow.find(({ event }) => event === alert.event)) })).sort((a, b) => (b.before - b.then) - (a.before - a.then));
+  if (!all.length || all.some(({ then, before }) => then > before)) return null;
+  const [most] = all;
   const [then, before] = [most.then, most.before].map(units.distance);
   // Known at one point only, it has no length.
   if (most.then >= most.before || then === before || parseInt(then, 10) === 0) return null;
