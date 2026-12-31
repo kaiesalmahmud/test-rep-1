@@ -195,6 +195,8 @@ $('stop-kinds').addEventListener('change', nameStopsButton);
 for (const [id, addPlaces] of [['show-waffles', addWaffles], ['show-scenic', addScenic]]) {
   $(id).addEventListener('change', () => {
     if (!trip) return;
+    // The list can take a while, and the page can load again before it is there.
+    keepSaved(trip);
     forgetLink();
     addPlaces(trip);
   });

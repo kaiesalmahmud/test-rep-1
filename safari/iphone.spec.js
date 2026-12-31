@@ -972,7 +972,8 @@ test('keeps the route that was chosen when the page loads again', async ({ page,
   await page.reload();
   await expect(page.locator('#arrive')).toContainText('12:30 PM');
   await expect(page.locator('#route-list button').nth(1)).toHaveAttribute('aria-pressed', 'true');
-  // A link that is opened after that still comes first.
+  // A link that is opened after that still comes first, also in a page that starts anew.
+  await page.goto('about:blank');
   await page.goto(SHARED);
   await expect(page.locator('#arrive')).toContainText('12:00 PM');
   await page.reload();
@@ -990,18 +991,26 @@ test('keeps the address of a shared trip while another route fails', async ({ pa
   expect(new URL(page.url()).hash).toContain('link=');
 });
 
-for (const [kind, id] of [['Waffle Houses', '#show-waffles'], ['Scenic stops', '#show-scenic']]) {
-  test(`keeps ${kind} switched on when the page loads again`, async ({ page }) => {
-    await page.goto(SHARED);
-    await expect(page.locator('#arrive')).toContainText('12:00 PM');
-    await page.getByRole('button', { name: 'Stops' }).tap();
-    await page.getByRole('switch', { name: new RegExp(kind) }).tap();
-    await expect(page.locator(id)).toBeChecked();
-    await expect.poll(() => page.evaluate((name) => sessionStorage.last?.includes(name), id === '#show-waffles' ? 'waffles=' : 'scenic=')).toBe(true);
-    await page.reload();
-    await expect(page.locator('#arrive')).toContainText('12:00 PM');
-    await expect(page.locator(id)).toBeChecked();
-  });
+for (const [kind, id, list] of [['Waffle Houses', '#show-waffles', 'waffle-houses'], ['Scenic stops', '#show-scenic', 'scenic']]) {
+  for (const state of ['loads', 'is still loading', 'fails']) {
+    test(`keeps ${kind} switched on when the page loads again and the list ${state}`, async ({ page, context }) => {
+      await page.goto(SHARED);
+      await expect(page.locator('#arrive')).toContainText('12:00 PM');
+      const isList = (url) => url.pathname.endsWith(`/${list}.json`);
+      const asked = page.waitForRequest((request) => isList(new URL(request.url())));
+      if (state !== 'loads') await context.route(isList, (route) => (state === 'fails' ? route.abort() : undefined));
+      await page.getByRole('button', { name: 'Stops' }).tap();
+      await page.getByRole('switch', { name: new RegExp(kind) }).tap();
+      await expect(page.locator(id)).toBeChecked();
+      await asked;
+      if (state === 'fails') await expect(page.locator('#bar')).toContainText('did not load');
+      expect(new URL(page.url()).hash).toBe('');
+      await context.unroute(isList);
+      await page.reload();
+      await expect(page.locator('#arrive')).toContainText('12:00 PM');
+      await expect(page.locator(id)).toBeChecked();
+    });
+  }
 }
 
 test('keeps the time to arrive on another route', async ({ page, context }) => {
