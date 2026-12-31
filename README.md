@@ -133,9 +133,8 @@ Every change merged to `main` is published to GitHub Pages once the `check`
 and `safari` jobs pass. If one of them fails, the site stays as it was. After several
 merges in a row, only the newest is published, with all of them in it.
 
-To go back to an older version, revert the merge. In a hurry, run only the `deploy` job of
-the older run again: it publishes that version, until the next merge. So do not run an old
-`deploy` job again for any other reason.
+To go back to an older version, revert the merge. Do not run a failed or old `deploy` job
+again after a newer merge: it can publish its older version.
 
 ## Publish the short link helper
 
