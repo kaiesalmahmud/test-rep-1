@@ -382,6 +382,8 @@ function startOver() {
   noteLeft();
   forgetLink();
   $('link').value = '';
+  // Or its field would stay unfolded.
+  if ($('link-part').contains(document.activeElement)) document.activeElement.blur();
   [isTyping, isTiming] = [false, false];
   setUpDeparture();
   $('show-waffles').checked = false;
