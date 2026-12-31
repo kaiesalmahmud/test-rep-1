@@ -1,6 +1,6 @@
 ---
 title: Keep the trip on show when an update fails
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,10 +13,10 @@ Priority: High. Covers F06 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] The last trip stays on show and usable, with its own route marked as chosen
-- [ ] The message stands beside what was tried, with a button to try again
-- [ ] The page does not scroll away, and the focus stays
-- [ ] A late answer to an older question changes nothing
+- [x] The last trip stays on show and usable, with its own route marked as chosen
+- [x] The message stands beside what was tried, with a button to try again
+- [x] The page does not scroll away, and the focus stays
+- [x] A late answer to an older question changes nothing
 
 ## How to check
 

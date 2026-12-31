@@ -40,6 +40,10 @@ let markerLayer;
 let markers = [];
 let trip;
 let lastFound;
+// The trip on show while another route or time for it is looked up, in case that fails.
+let held;
+// The route that could not be shown.
+let failedRoute;
 let opened;
 let fitted;
 // The buttons above the road, with what each unfolds.
@@ -64,7 +68,7 @@ let isTiming = false;
 $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => {
   drawExample();
-  if (trip) show(trip);
+  if (trip ?? held) show(trip ?? held);
 });
 $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -111,6 +115,7 @@ $('alert-first').addEventListener('click', () => goToAlert(alertsFor(trip, trip.
 for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
 $('strip').addEventListener('click', goAlong);
 $('save').addEventListener('click', toggleSaved);
+$('try-again').addEventListener('click', () => takeRoute(failedRoute));
 $('open-map').addEventListener('click', openMap);
 $('peek').addEventListener('click', openMap);
 $('change').addEventListener('click', () => {
@@ -513,7 +518,7 @@ function leaveAt(departure, { isByArrival = false, isUnderWay = false } = {}) {
   lastFound.departure = $('departure').value;
   // Late since the route was chosen, or only since a stop was.
   if (isByArrival || !trip.arriveBy) trip.isRouteLate = false;
-  $('route-status').textContent = trip.isRouteLate ? nameLate(trip.arriveBy, forecasts.at(-1)) : '';
+  noteRoute(trip.isRouteLate ? nameLate(trip.arriveBy, forecasts.at(-1)) : '');
   show(trip);
   const shown = trip;
   addTowns(shown, () => trip === shown && shown.forecasts === forecasts);
@@ -753,6 +758,8 @@ async function check(found, position, shared, saved) {
   const used = document.activeElement;
   const isUpdate = Boolean(found) && !$('result').hidden;
   if (!isUpdate) hideResult();
+  else held = trip ?? held;
+  noteRoute('');
   $('result').inert = isUpdate;
   $('use-position').hidden = true;
   trip = null;
@@ -764,7 +771,7 @@ async function check(found, position, shared, saved) {
     const chosen = chooseDeparture(typed, known, Date.now() / 1000);
     const { isUnderWay, isOld } = chosen;
     let { departure } = chosen;
-    if (isOld) setDeparture(departure);
+    if (isOld && !found?.forecasts) setDeparture(departure);
     const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared);
     const timed = timeTrip({ stops, route });
     // On another route, the time to arrive that was asked for stays, if it still can.
@@ -773,9 +780,9 @@ async function check(found, position, shared, saved) {
     const leaving = wanted ? leavingFor(wanted, found, timed.samples.at(-1).time) : null;
     const isByArrival = leaving !== null && leaving >= now;
     if (wanted) departure = isByArrival ? leaving : now;
-    if (found?.forecasts) setDeparture(departure);
     if (id === request) {
-      lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
+      // Until it is on show, the one that is stays the last.
+      if (!isUpdate) lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
       if (isUpdate) $('progress').textContent = 'Getting the forecast…';
       else say('Getting the forecast…');
     }
@@ -786,8 +793,11 @@ async function check(found, position, shared, saved) {
     // Another time to leave can miss an alert or meet one, so it takes both answers.
     const { better, hoursCompared } = compareTimes(timed.samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000, alertsFor: (then) => alertsFor({ official, ...timed }, then) });
     trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival, isUnderWay, official };
+    held = null;
+    if (found?.forecasts) setDeparture(departure);
+    lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
     if (wanted) $('arrive-by').value = wanted;
-    $('route-status').textContent = trip.isRouteLate ? nameLate(wanted, forecasts.at(-1)) : '';
+    if (trip.isRouteLate) noteRoute(nameLate(wanted, forecasts.at(-1)));
     $('arrival-status').textContent = '';
     $('update-status').textContent = '';
     $('result').hidden = false;
@@ -802,8 +812,20 @@ async function check(found, position, shared, saved) {
     addWaffles(trip);
     addScenic(trip);
   } catch (error) {
-    if (id === request) hideResult();
-    if (id === request && saved) {
+    if (id !== request) return;
+    const text = error instanceof TypeError ? 'Could not reach the map or weather service. Check your connection and try again.' : error.message;
+    if (isUpdate) {
+      const isRoute = found.route !== held.route;
+      say(isRoute ? '' : text, !isRoute);
+      goBack(used);
+      if (isRoute) noteRoute(text, found.route);
+      if (used === $('try-again')) used.focus({ preventScroll: true });
+      // Only as far as it takes, if at all.
+      if (isRoute) $('try-again').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      return;
+    }
+    hideResult();
+    if (saved) {
       showOffline(saved);
       return;
     }
@@ -812,8 +834,36 @@ async function check(found, position, shared, saved) {
       $('use-position').hidden = false;
       return;
     }
-    say(error instanceof TypeError ? 'Could not reach the map or weather service. Check your connection and try again.' : error.message, true);
+    say(text, true);
   }
+}
+
+// Shows the trip again that was there before a failed update.
+function goBack(used) {
+  const place = [...$('route-list').children].indexOf(used);
+  [trip, held] = [held, null];
+  $('result').inert = false;
+  if (updating !== trip) $('update-status').textContent = '';
+  const { forecasts } = trip;
+  const shown = trip;
+  keepScroll(() => show(shown));
+  if (place >= 0) $('route-list').children[place].focus({ preventScroll: true });
+  if (shown.isOffline) return;
+  addTowns(shown, () => trip === shown && shown.forecasts === forecasts);
+  addWaffles(shown);
+  addScenic(shown);
+}
+
+// Says beside the routes what is wrong with one, and offers another try if it failed.
+function noteRoute(text, failed) {
+  failedRoute = failed;
+  $('route-status').textContent = text;
+  $('route-status').classList.toggle('error', Boolean(failed));
+  $('try-again').hidden = !failed;
+}
+
+function takeRoute(route) {
+  check({ ...trip, route });
 }
 
 // The control that was used may be gone: the form folds away on a phone, and
@@ -821,7 +871,7 @@ async function check(found, position, shared, saved) {
 function keepFocus(used, isUpdate, wasFormOpen) {
   const hasFolded = wasFormOpen && !isFormOpen();
   if (!isUpdate || hasFolded) $('places').focus();
-  else if (used.hasAttribute('aria-pressed')) $('route-list').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+  else if ($('routes').contains(used)) $('route-list').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
   else if (!$('trip').contains(used)) $('places').focus({ preventScroll: true });
 }
 
@@ -830,6 +880,7 @@ function isFormOpen() {
 }
 
 function hideResult() {
+  held = null;
   $('share-status').textContent = '';
   $('update-status').textContent = '';
   $('result').hidden = true;
@@ -1600,7 +1651,7 @@ function routeButton(option, chosen, units) {
   const name = document.createElement('strong');
   name.textContent = option.name ? `Via ${option.name}` : 'Other route';
   button.append(name, ` ${units.distance(option.distance)}, ${formatDuration(option.duration)}${option.tolls ? ', tolls' : ''}`);
-  button.addEventListener('click', () => chosen || check({ ...trip, route: option }));
+  button.addEventListener('click', () => chosen || takeRoute(option));
   return button;
 }
 

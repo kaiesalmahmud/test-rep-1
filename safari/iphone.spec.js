@@ -773,6 +773,103 @@ test('sets a time to leave and a time to arrive', async ({ page }) => {
   await expect(page.locator('#leave')).toContainText('Leave Tue 3:00 PM');
 });
 
+const isForecast = (url) => url.hostname === 'api.open-meteo.com';
+
+test('keeps the trip when the forecast for another route fails, and tries again', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  const [fast, slow] = [0, 1].map((i) => page.locator('#route-list button').nth(i));
+  const fail = (route) => route.abort();
+  await context.route(isForecast, fail);
+  await slow.tap();
+  const again = page.getByRole('button', { name: 'Try again' });
+  await expect(page.locator('#route-status')).toHaveText('Could not reach the map or weather service. Check your connection and try again.');
+  for (const shown of [page.locator('#route-status'), again, slow]) await expect(shown).toBeInViewport();
+  await expect(slow).toBeFocused();
+  await expect(fast).toHaveAttribute('aria-pressed', 'true');
+  await expect(slow).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#arrive')).toContainText('12:00 PM');
+  await expect(page.locator('#status')).toBeEmpty();
+  // Still of use: another time comes from the weather that is already here.
+  await expect(page.locator('#result')).toHaveJSProperty('inert', false);
+  await again.scrollIntoViewIfNeeded();
+  const scroll = await page.evaluate(() => scrollY);
+  await again.tap();
+  await expect(again).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(scroll);
+  await context.unroute(isForecast, fail);
+  await again.tap();
+  await expect(page.locator('#arrive')).toContainText('12:30 PM');
+  await expect(slow).toHaveAttribute('aria-pressed', 'true');
+  await expect(slow).toBeFocused();
+  await expect(page.locator('#route-status')).toBeEmpty();
+  await expect(again).toBeHidden();
+});
+
+test('can still change the time after another route has failed', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  await showTrip(page);
+  await arriveBy(page, '2027-01-12T18:00');
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  await context.route(isForecast, (route) => route.abort());
+  await page.locator('#route-list button').nth(1).tap();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(page.locator('#leave')).toContainText('Leave Tue 3:00 PM');
+  await page.getByRole('button', { name: 'Other times' }).tap();
+  await expect(page.locator('#arrive-by')).toHaveValue('2027-01-12T18:00');
+  await page.getByRole('button', { name: /^Leave Tue\s12:00\sPM/ }).tap();
+  await expect(page.locator('#arrive')).toContainText('Tue 3:00 PM');
+  await expect(page.locator('#route-status')).toBeEmpty();
+});
+
+test('keeps the trip when the forecast for another time in the form fails', async ({ page, context }) => {
+  await showTrip(page);
+  const fail = (route) => route.abort();
+  await context.route(isForecast, fail);
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByLabel('Leaving').fill('2027-01-12T08:00');
+  const show = page.getByRole('button', { name: 'Show weather', exact: true });
+  await show.tap();
+  await expect(page.locator('#status')).toHaveText(/^Could not reach/);
+  await expect(page.locator('#status')).toBeInViewport();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+  await expect(page.locator('#leave')).toBeVisible();
+  // What was typed is still there for another try.
+  await expect(page.getByLabel('Leaving')).toHaveValue('2027-01-12T08:00');
+  await context.unroute(isForecast, fail);
+  await show.tap();
+  await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
+});
+
+for (const isFailure of [false, true]) test(`does not let a late ${isFailure ? 'failure' : 'answer'} replace a newer choice`, async ({ page, context }) => {
+  await offerSlowRoute(context);
+  await showTrip(page);
+  // Both the routes and the form can be used then.
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  await page.getByRole('button', { name: 'Change' }).tap();
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let isDone;
+  await context.route(isForecast, async (route) => {
+    await gate;
+    await (isFailure ? route.abort() : route.fulfill({ json: forecast(new URL(route.request().url()).searchParams) }));
+    isDone = true;
+  }, { times: 1 });
+  await page.locator('#route-list button').nth(1).tap();
+  await expect(page.locator('#progress')).toHaveText('Getting the forecast…');
+  await page.getByLabel('Leaving').fill('2027-01-12T08:00');
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
+  release();
+  await expect.poll(() => isDone).toBe(true);
+  await page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 300); }));
+  await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
+  await expect(page.locator('#arrive')).toContainText('11:00 AM');
+  await expect(page.locator('#route-status')).toBeEmpty();
+  await expect(page.locator('#route-list button').first()).toHaveAttribute('aria-pressed', 'true');
+});
+
 // A second route that takes half an hour longer.
 async function offerSlowRoute(context, hasStop) {
   const slow = drive(hasStop).trip;
