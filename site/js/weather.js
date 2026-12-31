@@ -97,14 +97,16 @@ function judgeFrom(samples, places, departure, alertsFor) {
 }
 
 // One hazardous point outweighs any number that only need care, so a drive with less
-// risk is never a rougher one. An alert counts at each point that it covers.
+// risk is never a rougher one. An alert counts at each point that it covers. Gaps in the
+// forecast count once for the whole drive, so never as much as a point that needs care:
+// it is worth waiting three hours to leave at a time that is known to be fine instead.
 function totalRisk(forecasts, alerts) {
   const storms = alerts.flatMap(({ level, stretches }) => stretches.map(({ from, to }) => ({ level, from: from.time, to: to.time })));
   const covers = ({ from, to }, { time }) => time >= from && time <= to;
   const levels = forecasts.map((point) => Math.max(point.level, ...storms.filter((storm) => covers(storm, point)).map(({ level }) => level)));
   // A storm between two points counts like one more point.
   levels.push(...storms.filter((storm) => !forecasts.some((point) => covers(storm, point))).map(({ level }) => level));
-  return levels.reduce((total, level) => total + [0, 1, 1000][level], 0);
+  return levels.reduce((total, level) => total + (level === 2 ? 1000 : Math.floor(level)), levels.includes(UNSURE) ? UNSURE : 0);
 }
 
 // Hours at the wheel between two points, without the time at a stop.
@@ -137,11 +139,11 @@ function pickHour({ hourly, timezone: zone, utc_offset_seconds: usual }, arrival
     // The part of the gusts that hits the side of the car.
     sideGusts: isKnown(direction) && isKnown(heading) ? Math.abs(hourly.wind_gusts_10m[best] * Math.sin(((direction - heading) * Math.PI) / 180)) : 0,
     visibility: hourly.visibility?.[best] ?? Infinity, // Metres.
-    // These count as calm and clear above, which nobody measured.
+    // `riskLevel` takes these as calm and clear, which nobody measured.
     unknown: ['gusts', 'visibility'].filter((name) => !isKnown({ gusts: hourly.wind_gusts_10m, visibility: hourly.visibility }[name]?.[best])),
     newSnow: isKnown(temperature) && temperature <= 1 ? (hourly.snowfall ?? []).slice(Math.max(0, best - SNOW_HOURS + 1), best + 1).reduce((total, cm) => total + cm, 0) : 0,
   };
-  return { ...weather, ...describe(weather.code, hourly.is_day[best] !== 0), level: riskLevel(weather) };
+  return { ...weather, ...describe(weather.code, hourly.is_day[best] !== 0), level: riskLevel(weather) || (weather.unknown.length ? UNSURE : 0) };
 }
 
 const CONDITIONS = [
@@ -164,6 +166,10 @@ export const SIDE = 50;
 export const POOR_VIEW = 1609; // A mile.
 export const SNOWY = 1;
 export const WINDY = 60;
+
+// The level between fine and care: nothing rough in the forecast, but the gusts or the
+// visibility are missing, and could be.
+export const UNSURE = 0.5;
 
 // 0 is fine, 1 needs care, 2 is hazardous. Gusts are in km/h, visibility in metres
 // and new snow in cm. The Weather Service calls fog dense under a quarter mile.

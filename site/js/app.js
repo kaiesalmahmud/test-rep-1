@@ -1,10 +1,10 @@
 import { parseDirectionsLink, LinkError, MissingStartError } from './link.js';
 import { expandShortLink, LookupError } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
-import { getForecasts, forecastsAt, FORECAST_DAYS } from './weather.js';
+import { getForecasts, forecastsAt, FORECAST_DAYS, UNSURE } from './weather.js';
 import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks } from './leave.js';
 import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
-import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter, nameChange } from './advice.js';
+import { worstOf, nameWorst, nameDangers, nameUnknown, nameGaps, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter, nameChange } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, shift, withPauses } from './stops.js';
 import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, stopImpact, leaveAt, leaveOn, leavingFor, timeDrive } from './plan.js';
@@ -16,7 +16,7 @@ import { makeShareLink, tripId, readShareLink, chooseDeparture } from './share.j
 import { listTrips, saveTrip, updateTrip, removeTrip, tripToGo, lastTrip, keepLast, dropLast, leftTrip, keepLeft, snapshotOf } from './saved.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { loadScenic, scenicNear, pickScenic, lightAt } from './scenic.js';
-import { visibleMarkers, lineStretches, lineKey, MARKER_SIZE } from './markers.js';
+import { visibleMarkers, lineStretches, lineKey, COLORS, MARKER_SIZE } from './markers.js';
 import { roadRows, skiesOf } from './road.js';
 import { worstValues, nameTemperatures } from './stretches.js';
 import { stripOf } from './strip.js';
@@ -26,10 +26,13 @@ import { drawIcon, weatherIcon } from './icons.js';
 const $ = (id) => document.getElementById(id);
 const OLD = 3600; // Seconds after which a forecast is worth another look.
 const LOOKING = 'Looking for scenic stops…';
-const RISK = ['Fine', 'Take care', 'Hazardous'];
+const RISK = { 0: 'Fine', [UNSURE]: 'Wind or visibility not known', 1: 'Take care', 2: 'Hazardous' };
 // Calm weather alone does not make a drive fine.
-const riskOf = (level, { official }) => (level === 0 && official.isPending ? 'Alerts not checked yet' : RISK[level]);
-const KEY = { fine: RISK[0], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahead', night: 'Dark' };
+const riskOf = (level, { official }) => {
+  if (level >= 1 || !official.isPending) return RISK[level];
+  return level === UNSURE ? `${RISK[level]}, alerts not checked yet` : 'Alerts not checked yet';
+};
+const KEY = { fine: RISK[0], unsure: RISK[UNSURE], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahead', night: 'Dark' };
 const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km`, view: (m) => (m < 1000 ? `${Math.round(m / 100) * 100 || 50} m` : `${(m / 1000).toFixed(1)} km`), snow: (cm) => `${Math.round(cm)} cm` };
 const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi`, view: (m) => `${Math.max(0.1, m / 1609).toFixed(1)} mi`, snow: (cm) => `${(cm / 2.54).toFixed(1)} in` };
 
@@ -977,7 +980,7 @@ function showLeaveTable(shown) {
     for (const { departure, level } of times) {
       const cell = add(row, 'td');
       if (level === null) continue;
-      const button = add(cell, 'button', '', [official.isPending ? '?' : '✓', '!', '!!'][level]);
+      const button = add(cell, 'button', '', { 0: official.isPending ? '?' : '✓', [UNSURE]: '?', 1: '!', 2: '!!' }[level]);
       button.type = 'button';
       button.dataset.level = level;
       button.dataset.leave = departure;
@@ -996,6 +999,7 @@ function showLeaveTable(shown) {
     return row;
   });
   $('leave-table').replaceChildren(head, ...rows);
+  $('leave-unsure').hidden = !$('leave-table').querySelector(`[data-level="${UNSURE}"]`);
   $('leave-far').hidden = !$('leave-table').querySelector('.far');
   if (used) focusTime(used);
 }
@@ -1189,6 +1193,7 @@ function weatherOn(route) {
   return forecasts && {
     ...gravestOf(forecasts, alertsFor({ official, pauses: timed.pauses }, forecasts)),
     leaving: departure === plan.departure ? null : forecasts[0],
+    gaps: nameGaps(forecasts),
     isUnknown: official.missing > 0 && official.outside < forecasts.length,
     age: ageOf(answers),
   };
@@ -1410,17 +1415,17 @@ function nameClock({ change, isExact }) {
 function showVerdict(shown, units) {
   const { level, worst, alert } = gravestOf(shown.forecasts, alertsFor(shown, shown.forecasts));
   const weather = nameWorst(worst, units);
-  if (level === 0) $('verdict').textContent = shown.official.isPending ? 'No rough weather in the forecast' : 'No rough weather expected';
+  if (level < 1) $('verdict').textContent = shown.official.isPending || level === UNSURE ? 'No rough weather in the forecast' : 'No rough weather expected';
   else if (alert) $('verdict').textContent = alert.event;
   else $('verdict').textContent = `${weather.charAt(0).toUpperCase()}${weather.slice(1)}${worst.town ? ` near ${worst.town}` : ''}`;
-  if (level === 0) $('worst-at').textContent = '';
+  if (level < 1) $('worst-at').textContent = nameGaps(shown.forecasts);
   else $('worst-at').textContent = alert ? `${RISK[level]}, ${nameWhere(alert, shown.forecasts, units)}` : `${RISK[level]}, ${formatTime(worst)}, ${units.distance(worst.distance)} in`;
   $('answer').dataset.level = level;
   $('verdict-sign').dataset.level = level;
   // Where the card points at the small picture of the drive.
   const [from, to] = alert ? [alert.stretches[0].from, alert.stretches[0].to] : [worst, worst];
   $('answer').style.setProperty('--at', `${(50 * (from.distance + to.distance)) / (shown.forecasts.at(-1).distance || 1)}%`);
-  $('show-worst').hidden = level === 0;
+  $('show-worst').hidden = level < 1;
   $('show-worst').setAttribute('aria-label', `Go to it on the road: ${$('verdict').textContent}`);
 }
 
@@ -1586,7 +1591,7 @@ function fillPlace(line, points) {
   const { level } = points[0];
   const towns = points.map(({ town }) => town).filter(Boolean);
   const [from, to] = [towns[0], towns.at(-1)];
-  const hidden = [level ? RISK[level] : '', from ? 'near ' : ''].filter(Boolean).join(', ');
+  const hidden = [level >= 1 ? RISK[level] : '', from ? 'near ' : ''].filter(Boolean).join(', ');
   line.replaceChildren(add(null, 'span', 'unseen', hidden.charAt(0).toUpperCase() + hidden.slice(1)), from ? `${from}${to === from ? '' : ` to ${to}`}` : '');
 }
 
@@ -2288,7 +2293,7 @@ function routeButton(option, chosen, units) {
   button.append(name, ` ${units.distance(option.distance)}, ${formatDuration(option.duration)}${option.tolls ? ', tolls' : ''}`);
   const looked = weatherOn(option);
   if (looked) {
-    const { level, worst, alert, leaving, isUnknown, age } = looked;
+    const { level, worst, alert, leaving, gaps, isUnknown, age } = looked;
     button.append(' ');
     const line = add(button, 'span', 'looked');
     const mark = add(line, 'span', 'mark level');
@@ -2296,8 +2301,9 @@ function routeButton(option, chosen, units) {
     mark.setAttribute('aria-hidden', true);
     const weather = nameWorst(worst, units);
     add(line, 'span', '', [
-      level === 0 ? 'No rough weather' : `${RISK[level]}: ${alert ? alert.event : weather.charAt(0).toUpperCase() + weather.slice(1)}`,
+      level < 1 ? 'No rough weather' : `${RISK[level]}: ${alert ? alert.event : weather.charAt(0).toUpperCase() + weather.slice(1)}`,
       leaving && `leaving ${formatTime(leaving)}`,
+      level < 1 && gaps.toLowerCase(),
       isUnknown && 'alerts not checked',
       age >= OLD && nameAge(age),
     ].filter(Boolean).join(', '));
@@ -2339,7 +2345,7 @@ function draw(points, forecasts, light, route, pieces) {
   }
   pieces.forEach(({ from, to, level }) => {
     const between = points.filter(({ time }) => time > from.time && time < to.time);
-    L.polyline([from, ...between, to].map(({ lat, lon }) => [lat, lon]), { color: [colors.fine, colors.care, colors.hazard][level], weight: 6 }).addTo(layer);
+    L.polyline([from, ...between, to].map(({ lat, lon }) => [lat, lon]), { color: colors[COLORS.get(level)], weight: 6 }).addTo(layer);
   });
   showKey(lineKey(pieces, light), colors);
   const bounds = layer.getBounds();

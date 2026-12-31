@@ -12,6 +12,7 @@ const place = (codes) => ({
     precipitation_probability: codes.map(() => 10),
     wind_speed_10m: codes.map(() => 5),
     wind_gusts_10m: codes.map(() => 9),
+    visibility: codes.map(() => 20000),
     is_day: codes.map(() => 1),
   },
 });
@@ -66,8 +67,8 @@ test('says which of the wind and the visibility are missing', async () => {
   };
   assert.deepEqual(await look({}), [0, []]);
   assert.deepEqual(await look({ visibility: [0, 0], wind_gusts_10m: [0, 0] }), [2, []], 'zero is a number');
-  assert.deepEqual(await look({ visibility: [null, null] }), [0, ['visibility']]);
-  assert.deepEqual(await look({ visibility: [null, null], wind_gusts_10m: [null, null] }), [0, ['gusts', 'visibility']]);
+  assert.deepEqual(await look({ visibility: [null, null] }), [0.5, ['visibility']]);
+  assert.deepEqual(await look({ visibility: [null, null], wind_gusts_10m: [null, null] }), [0.5, ['gusts', 'visibility']]);
 });
 
 test('explains a date without a forecast', async () => {
@@ -226,8 +227,10 @@ test('reads the wind by the way the road runs, and snow from the hours before', 
   assert.deepEqual([at(0).newSnow, at(0).visibility, at(0).level], [2.5, 300, 2]);
   answer.hourly.temperature_2m.fill(4);
   assert.equal(at(0).newSnow, 0);
-  const { sideGusts, visibility, newSnow, level } = forecastsAt([{ time: 0, heading: 0 }], [place([0])], 0)[0];
-  assert.deepEqual([sideGusts, visibility, newSnow, level], [0, Infinity, 0, 0]);
+  const bare = place([0]);
+  delete bare.hourly.visibility;
+  const { sideGusts, visibility, newSnow, level } = forecastsAt([{ time: 0, heading: 0 }], [bare], 0)[0];
+  assert.deepEqual([sideGusts, visibility, newSnow, level], [0, Infinity, 0, 0.5]);
 });
 
 test('has words for unknown codes', () => {
@@ -238,7 +241,7 @@ test('takes missing numbers as not known', () => {
   const answer = place([0]);
   Object.assign(answer.hourly, { wind_gusts_10m: [55], wind_direction_10m: [null], snowfall: [3], temperature_2m: [null], visibility: [null] });
   const read = () => forecastsAt([{ time: 0, heading: 90 }], [answer], 0)[0];
-  assert.deepEqual([read().sideGusts, read().newSnow, read().level], [0, 0, 0]);
+  assert.deepEqual([read().sideGusts, read().newSnow, read().level], [0, 0, 0.5]);
   // Each counts by itself, and snow up to 1°C.
   answer.hourly.temperature_2m = [1];
   assert.deepEqual([read().newSnow, read().level], [3, 1]);
@@ -317,4 +320,42 @@ test('finds the best of several times to leave, which can be in the middle of th
   const costs = night.map((time) => bestIn([[time]], trip, places, 14 * hour)[0].cost);
   assert.equal(found.cost, Math.min(...costs));
   assert.deepEqual(bestIn([], trip, places, 14 * hour), []);
+});
+
+test('takes a drive with gaps for neither fine nor rough', () => {
+  const [calm, gaps, rain] = [place([0, 0, 0]), place([0, 0, 0]), place([61, 61, 61])];
+  gaps.hourly.wind_gusts_10m = [null, null, null];
+  const levelOf = (one) => forecastsAt([{ time: 0 }], [one], 0)[0].level;
+  assert.ok(levelOf(calm) < levelOf(gaps) && levelOf(gaps) < levelOf(rain));
+  // Rain alone needs care, whatever the wind.
+  rain.hourly.wind_gusts_10m = [null, null, null];
+  assert.equal(levelOf(rain), 1);
+});
+
+test('offers a drive that is known to be fine before a closer one with gaps', () => {
+  const one = place([61, 0, 0, 0]);
+  one.hourly.wind_gusts_10m = [9, null, 9, 9];
+  assert.equal(compareTimes([{ time: 0 }], [one], 0).better.hours, 2);
+  one.hourly.wind_gusts_10m = [9, null, null, null];
+  assert.equal(compareTimes([{ time: 0 }], [one], 0).better.hours, 1);
+  // For more than three hours, waiting is not worth it.
+  const isFineAfter = (hours) => {
+    const other = place(Array(8).fill(0));
+    other.hourly.weather_code[0] = 61;
+    other.hourly.wind_gusts_10m = other.hourly.time.map((_, i) => (i > hours ? 9 : null));
+    return compareTimes([{ time: 0 }], [other], 0).better.hours;
+  };
+  assert.deepEqual([1, 2, 5].map(isFineAfter), [2, 3, 1]);
+});
+
+test('counts gaps on a whole drive for less than one place with rain', () => {
+  const drive = Array.from({ length: 4 }, () => ({ time: 0 }));
+  // One place with rain now, and gaps everywhere an hour later.
+  const places = [61, 0, 0, 0].map((code) => place([code, 0]));
+  for (const { hourly } of places) hourly.wind_gusts_10m = [9, null];
+  assert.equal(compareTimes(drive, places, 0).better?.hours, 1);
+  // Rain at one place with gaps now, and at two places an hour later.
+  const more = [[61, 61], [0, 61], [0, 0], [0, 0]].map((codes) => place(codes));
+  for (const { hourly } of more) hourly.wind_gusts_10m = [null, 9];
+  assert.equal(compareTimes(drive, more, 0).better, null);
 });

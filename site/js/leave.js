@@ -59,7 +59,7 @@ export function slideLevels(times) {
 }
 
 // Where the worst stretches of the slider have their sign, the longest ones first where
-// they are too close to each other. None if the drive is fine at any time.
+// they are too close to each other. None if each drive is fine.
 export function slideSigns(parts) {
   const worst = Math.max(...parts.map(({ level }) => level));
   const signs = [];

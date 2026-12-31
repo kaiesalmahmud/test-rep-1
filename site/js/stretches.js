@@ -16,7 +16,7 @@ export function weatherStretches(forecasts) {
 // The same weather, by day or by night, with the same dangers and the same gaps. The temperature may
 // differ, since the row can give a range.
 function isSame(a, b) {
-  const traits = ({ label, icon, level, gusts = 0, sideGusts = 0, visibility = Infinity, newSnow = 0, unknown }) => [label, icon, level, gusts >= WINDY, sideGusts >= SIDE, visibility < POOR_VIEW, newSnow >= SNOWY, level === 0 && unknown].join();
+  const traits = ({ label, icon, level, gusts = 0, sideGusts = 0, visibility = Infinity, newSnow = 0, unknown }) => [label, icon, level, gusts >= WINDY, sideGusts >= SIDE, visibility < POOR_VIEW, newSnow >= SNOWY, level < 1 && unknown].join();
   return traits(a) === traits(b);
 }
 

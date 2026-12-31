@@ -102,6 +102,22 @@ test('offers no stretch of good times twice, and the best time of each', () => {
   }
 });
 
+test('gives a time with gaps in the forecast only where no good one is known', () => {
+  const plan = frozen(planFor());
+  const offers = (dryFrom, unknownTo) => {
+    const answers = answersFor({ dryFrom });
+    const { hourly } = answers.places[0];
+    hourly.wind_gusts_10m = hourly.time.map((time) => (time < unknownTo ? null : 5));
+    const drive = driveOf(plan, answers, NOON);
+    const times = Array.from({ length: 49 }, (_, i) => NOON + (i * HOUR) / 2).map((departure) => ({ departure, level: Math.max(...driveOf({ ...plan, departure }, answers, NOON).forecasts.map(({ level }) => level)) }));
+    return goodTimes(plan, answers, drive, times).map(({ departure, window }) => [(departure - NOON) / HOUR, Boolean(window)]);
+  };
+  assert.deepEqual(offers(NOON + 2 * HOUR, NOON + 5 * HOUR), [[5, true]]);
+  assert.deepEqual(offers(NOON + 2 * HOUR, Infinity), [[2, false]]);
+  // Nothing better to offer where only the wind is not known.
+  assert.deepEqual(offers(-Infinity, NOON + 5 * HOUR), []);
+});
+
 test('offers no good times that cost more in the dark than they are worth', () => {
   // One rainy point on arrival, against two hours in the dark.
   const answers = roughIn([2, 7], [12, 48]);

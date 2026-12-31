@@ -100,6 +100,7 @@ test('lists in the key only what the line shows', () => {
   // The point that is fine is only passed on a part that needs care.
   assert.deepEqual(key([1, 0]), ['care']);
   assert.deepEqual(key([0, 0, 2, 2, 1, 1], { dark: [{}], glare: [{}, {}] }), ['fine', 'care', 'hazard', 'glare', 'night']);
+  assert.deepEqual(key([0, 0, 0.5, 0.5, 1]), ['fine', 'unsure', 'care']);
   assert.deepEqual(key([0, 0], { dark: [{}] }), ['fine', 'night']);
   assert.deepEqual(key([0, 0], { glare: [{}] }), ['fine', 'glare']);
   assert.deepEqual(key([0, 0], {}, [{ level: 2, stretches: [{ from: { time: 0 }, to: { time: 100 } }] }]), ['hazard']);

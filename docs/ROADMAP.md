@@ -144,7 +144,7 @@ stand-in weather at a fixed time.
 | F02 | “Leaving now” takes the time of the tap, 45 minutes and 3 hours after the page opened |
 | F03, N1 | “Weather checked 3 h ago” stays true, with “Update” beside it. Without a signal it says when the kept forecast is from |
 | F04 | The other route leaves earlier for the same arrival, and says so if that is too late |
-| F05, N3 | A missing number is left out, or named as not known on the road. 32°F is not made up. The headline, the slider and the week table still take missing gusts or visibility as calm |
+| F05, N3 | A missing number is left out, or named as not known on the road. 32°F is not made up. Since [0082](../backlog/0082-say-what-is-missing.md), the headline, the slider, the week table, the map and the suggestions say so too |
 | F06 | The trip stays on show, with the message and “Try again” beside the routes |
 | F07, E06 | The chosen route and a trip that is still opening are there after a reload |
 | F08 | The start is named by its nearest town, not “Your location” |
@@ -188,5 +188,4 @@ moved by 83 pixels while it started on a computer, which was new since December 
 | A real iPhone with VoiceOver | Only Kaies has one. Safari’s engine is tested on every pull request, but not the voice |
 | Trying it with people | Needs people: give a first-time user a link and a time to arrive, ask where the worst weather is, whether leaving later helps and when they would arrive, then let them try another route, add a break and undo it |
 | Fewer stops for the keyboard in the week table | It has 56 buttons, one for each time. It opens only when asked for, and the page can be used without it |
-| Missing gusts or visibility in the headline, the slider and the week table | Only the rows of the road say that they are not known, as task 0049 asked. Found while the README was checked |
 | Live services in the tests | The tests use stand-in answers, so that they give the same result each time |

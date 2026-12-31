@@ -49,7 +49,7 @@ export function betterFor({ departure, isByArrival, isUnderWay }, { places, offi
 export function goodTimes(plan, { places, official }, { better, forecasts, samples, pauses }, times) {
   const alertsOf = (then) => alertsFor({ official, pauses }, then);
   const levelOf = (then) => gravestOf(then, alertsOf(then)).level;
-  if (official.isPending || plan.isUnderWay || levelOf(forecasts) === 0) return [];
+  if (official.isPending || plan.isUnderWay || levelOf(forecasts) < 1) return [];
   // Later would miss the arrival that was asked for.
   const inTime = times.filter(({ departure }) => !plan.isByArrival || departure <= plan.departure);
   const windows = goodWindows(inTime);
@@ -77,7 +77,7 @@ export function stopImpact(before, after, official) {
     isMoved: departure !== before.plan.departure,
     late: arriveBy && !isByArrival ? Math.max(departure - leavingFor(arriveBy, after.drive.forecasts, durationOf(after)), 0) : 0,
     alert: alerts.find(({ event, level }) => !known.some((other) => other.event === event && other.level >= level)) ?? null,
-    worst: is.level > was.level ? is.worst : null,
+    worst: is.level >= 1 && is.level > was.level ? is.worst : null,
   };
 }
 

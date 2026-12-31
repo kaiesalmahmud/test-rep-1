@@ -8,6 +8,7 @@
   --line: #b4c2ca;
   --sign: #0b5d3b;
   --fine: #14693f;
+  --unsure: #56636d;
   --care: #7d4800;
   --hazard: #b3231a;
   --action: #0e1a22;
@@ -24,6 +25,7 @@
     --quiet: #aebbc3;
     --line: #3a4750;
     --fine: #43b57c;
+    --unsure: #9aa7b0;
     --care: #e9a13b;
     --hazard: #ff8b80;
     --action: #eef3f6;
@@ -190,12 +192,14 @@ body:has(#result:not([hidden])) #example { display: none; }
 #strip .levels { margin-top: .25rem; }
 .levels { position: relative; height: .5rem; }
 /* Keeps its room, so that the slider below stays under the finger. */
-#strip .levels:not(:has([data-level="1"], [data-level="2"])) { visibility: hidden; }
-#strip .levels:not(:has([data-level="1"], [data-level="2"])) + .ends { translate: 0 -.75rem; }
+#strip .levels:not(:has(:not([data-level="0"]))) { visibility: hidden; }
+#strip .levels:not(:has(:not([data-level="0"]))) + .ends { translate: 0 -.75rem; }
 .levels span { position: absolute; top: 0; height: .1875rem; background: #14693f; }
 [data-start="night"] .levels span { background: #4fb585; }
+.levels span[data-level="0.5"] { background: #56636d; }
 .levels span[data-level="1"] { height: .3125rem; background: #ffc21a; }
 .levels span[data-level="2"] { height: .5rem; background: #c4261d; }
+[data-start="night"] .levels span[data-level="0.5"] { background: #9aa7b0; }
 [data-start="night"] .levels span[data-level="2"] { background: #f0564a; }
 #strip .ends { display: flex; justify-content: space-between; gap: 1rem; padding-top: .125rem; font-size: .875rem; font-weight: 500; }
 #strip .ends span:last-child { text-align: right; }
@@ -221,14 +225,14 @@ body:has(#result:not([hidden])) #example { display: none; }
 #answer { --level: var(--card); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .625rem; align-content: center; align-items: center; min-height: 5.75rem; margin-bottom: .75rem; padding: .5rem .75rem; background: var(--level); border-radius: .75rem; }
 #answer[data-level="1"] { --level: #ffc21a; color: #0e1a22; }
 #answer[data-level="2"] { --level: #b3231a; color: #fff; }
-#answer:not([data-level="0"])::after { content: ""; position: absolute; top: 100%; left: clamp(1.125rem, var(--at), 100% - 1.125rem); translate: -50% -1px; border: solid transparent; border-width: .5625rem .5625rem 0; border-top-color: var(--level); }
+#answer:is([data-level="1"], [data-level="2"])::after { content: ""; position: absolute; top: 100%; left: clamp(1.125rem, var(--at), 100% - 1.125rem); translate: -50% -1px; border: solid transparent; border-width: .5625rem .5625rem 0; border-top-color: var(--level); }
 #verdict-sign { grid-row: 1 / 3; }
 #answer[data-level="1"] #verdict-sign::after { background: none; }
 #answer[data-level="2"] #verdict-sign::after { background: none; }
 #verdict, #worst-at { grid-column: 2; overflow-wrap: break-word; }
 #verdict { font-size: 1.25rem; font-weight: 600; line-height: 1.2; }
 #worst-at { font-size: .9375rem; line-height: 1.3; }
-/* Without a danger there is no place either. */
+/* Nothing to add to a drive that is fine. */
 #worst-at:empty { display: none; }
 #verdict:has(+ #worst-at:empty) { grid-row: 1 / 3; }
 #about { color: var(--quiet); font-size: .9375rem; }
@@ -277,16 +281,18 @@ body:has(#result:not([hidden])) #example { display: none; }
 #leave-table td { padding: 0; }
 #leave-table button { min-height: 2.5rem; padding: 0; border-radius: .375rem; }
 #times-to-leave [data-level] { font-weight: 800; color: #fff; background: #14693f; }
+#times-to-leave [data-level="0.5"] { background: #56636d; }
 #times-to-leave [data-level="1"] { color: #0e1a22; background: #ffc21a; }
 #times-to-leave [data-level="2"] { background: #b3231a; }
 #times-to-leave .far { color: var(--fine); background: none; border: 2px dashed; }
+#times-to-leave .far[data-level="0.5"] { color: var(--text); background: none; }
 #times-to-leave .far[data-level="1"] { color: var(--care); }
 #times-to-leave .far[data-level="2"] { color: var(--hazard); }
 .is-checking :is(#slider, #strip) .levels [data-level="0"], .is-checking #times-to-leave :not(.far)[data-level="0"]:is(button) { background: #56636d; }
 .is-checking #times-to-leave .far[data-level="0"]:is(button) { color: var(--text); }
 #leave-table [aria-pressed="true"] { box-shadow: inset 0 0 0 .1875rem var(--card), 0 0 0 .1875rem var(--text); }
-#leave-key span, #leave-far span { display: inline-block; min-width: 1.375rem; padding-inline: .25rem; text-align: center; border-radius: .25rem; }
-#leave-far { margin-top: .375rem; }
+#leave-key span, #leave-unsure span, #leave-far span { display: inline-block; min-width: 1.375rem; padding-inline: .25rem; text-align: center; border-radius: .25rem; }
+#leave-unsure, #leave-far { margin-top: .375rem; }
 #leave-key span + span { margin-left: .5rem; }
 #route-list { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: .5rem; }
 #route-list button { width: auto; max-width: 100%; overflow-wrap: anywhere; text-align: left; font-size: .9375rem; font-weight: 400; color: var(--text); background: var(--card); border: 1px solid var(--quiet); }
@@ -428,9 +434,11 @@ body:has(#large-map[open]) { overflow: hidden; }
 .lane .mark.level { margin-top: -.375rem; }
 .mark.level::before { content: "!"; }
 .mark.level::after { content: ""; position: absolute; z-index: -1; inset: .4375rem; background: #ffc21a; box-shadow: 0 0 0 .125rem #0e1a22; border-radius: .1875rem; rotate: 45deg; }
-.mark.level[data-level="0"] { color: #fff; }
+.mark.level:is([data-level="0"], [data-level="0.5"]) { color: #fff; }
 .mark.level[data-level="0"]::before { content: "✓"; }
-.mark.level[data-level="0"]::after { background: #14693f; box-shadow: none; border-radius: 50%; }
+.mark.level:is([data-level="0"], [data-level="0.5"])::after { background: #14693f; box-shadow: none; border-radius: 50%; }
+.mark.level[data-level="0.5"]::before { content: "?"; }
+.mark.level[data-level="0.5"]::after { background: #56636d; }
 .mark.level[data-level="2"] { color: #fff; }
 .mark.level[data-level="2"]::before { content: "!!"; font-size: 1.1875rem; letter-spacing: .0625rem; margin-right: -.0625rem; }
 .mark.level[data-level="2"]::after { background: #c4261d; box-shadow: 0 0 0 .125rem #fff; }
