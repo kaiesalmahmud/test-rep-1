@@ -161,8 +161,9 @@ addEventListener('resize', () => {
   if (innerWidth !== width || isWide.matches) dropRoom();
   width = innerWidth;
 });
-// Without an address of its own, since the page's holds the trip.
+// Without addresses of their own, since the page's holds the trip.
 $('skip').addEventListener('click', () => goTo($('road-title')));
+$('see-example').addEventListener('click', () => goTo($('example')));
 $('alert-first').addEventListener('click', () => {
   endSlide();
   goToAlert(otherAlerts(viewOf(trip))[0]);
@@ -312,12 +313,6 @@ function open(shared, saved) {
   check(null, shared.from, shared, saved);
 }
 window.addEventListener('hashchange', openShared);
-
-function glideTo(element) {
-  element.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-}
-// Not a link, since what follows a # in the address is a trip.
-$('see-example').addEventListener('click', () => glideTo($('example')));
 
 // Loading the page again opens the link in its address first, which must not undo
 // what was chosen since.
@@ -1482,7 +1477,7 @@ function goTo(row) {
   showStopKinds(false);
   row.tabIndex = -1;
   row.focus({ preventScroll: true });
-  glideTo(row);
+  row.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
 
 // The official alerts that the verdict does not name.

@@ -15,7 +15,7 @@ the label on the picture of the road is needed.
 ## Acceptance criteria
 
 - [x] The box has “Google Maps link” first and open on the first visit, and “Select towns”
-  beside it, equally large and bright
+  beside it, in letters of the same size and brightness
 - [x] The side that somebody went to last opens again the next time
 - [x] The weather still opens only with “Show weather”, and nothing moves when the side is
   changed

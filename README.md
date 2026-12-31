@@ -1,6 +1,6 @@
 # Weathermile
 
-Type two towns or paste a Google Maps directions link, and see the weather along the drive, at the
+Paste a Google Maps directions link or select two towns, and see the weather along the drive, at the
 time you would reach each part of it: <https://weathermile.com/>
 
 It is free, and has no accounts, ads or visitor tracking.

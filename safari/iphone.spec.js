@@ -286,6 +286,14 @@ test('opens again with the side that was used last', async ({ page }) => {
   await expect(from).toBeHidden();
 });
 
+test('changes between the sides in a browser that keeps nothing', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('No storage.'); } }));
+  await page.reload();
+  await expect(page.getByLabel('Link to your route')).toBeVisible();
+  await openTowns(page);
+  await expect(page.getByRole('combobox', { name: 'From' })).toBeVisible();
+});
+
 test('says which town is missing, and goes there', async ({ page }) => {
   await openTowns(page);
   const [from, to] = ['From', 'To'].map((name) => page.getByRole('combobox', { name }));
@@ -476,12 +484,14 @@ for (const [width, height] of [[393, 659], [320, 568]]) {
 }
 
 test('goes down to the example drive from its name in the picture', async ({ page }) => {
-  const example = page.getByRole('button', { name: 'Example drive' });
+  const example = page.getByRole('link', { name: 'Example drive' });
   // As tall as a finger, though it looks small.
   expect(await example.evaluate((element) => parseFloat(getComputedStyle(element, '::after').height))).toBeGreaterThanOrEqual(44);
   await example.tap();
   await expect.poll(async () => Math.abs((await page.locator('#example').boundingBox()).y)).toBeLessThan(2);
   await expect(page.locator('#example-road > li').first()).toBeInViewport();
+  // The keyboard and a screen reader go along.
+  await expect(page.getByRole('region', { name: 'Example drive' })).toBeFocused();
   expect(new URL(page.url()).hash).toBe('');
 });
 
@@ -673,7 +683,7 @@ test('says what the app does, and that the drive in the picture is an example', 
   }
 });
 
-test('goes on to the towns when the last saved trip is removed', async ({ page }) => {
+test('goes on to the empty form when the last saved trip is removed', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();
   await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
@@ -3456,8 +3466,7 @@ test('plans a whole trip with the keyboard alone on a computer', async ({ page }
     expect(await target.evaluate((element) => [element, element.parentElement].some((shown) => getComputedStyle(shown).outlineStyle !== 'none'))).toBe(true);
   };
   const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
-  await goTo(page.getByRole('tab', { name: 'Select towns' }));
-  await page.keyboard.press('ArrowRight');
+  await goTo(page.getByRole('tab', { name: 'Google Maps link' }));
   await goTo(page.getByLabel('Link to your route'));
   await page.keyboard.type(FULL_LINK);
   await page.keyboard.press('Enter');
