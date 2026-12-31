@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: '.',
   outputDir: '../test-results',
   timeout: 15000,
+  // Each test starts afresh, so GitHub can split them evenly over its machines.
+  fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   // One more try, so that a slow computer does not look like a problem in the app.
   // A test that needed it is listed as flaky, and fails the check of a branch, so that

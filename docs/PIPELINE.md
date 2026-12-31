@@ -68,7 +68,7 @@ computer is off, including those opened from Antigravity.
 3. Add the repository variable `CLAUDE_ENABLED` with the value `true`.
 
 **Protect `main` (recommended).** In the repository's rules on GitHub, require a
-pull request and the `check` and `safari` jobs before merging.
+pull request and the `check`, `safari (1)` and `safari (2)` jobs before merging.
 
 ## Safeguards
 
