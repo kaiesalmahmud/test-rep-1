@@ -2,7 +2,7 @@
 title: Make the weather page easier to use
 status: done
 owner: claude
-depends: 0084
+depends: 0085
 ---
 
 ## Why
