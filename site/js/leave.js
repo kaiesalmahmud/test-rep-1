@@ -5,6 +5,7 @@ const DAY = 24 * HOUR;
 const EVERY = 3 * HOUR;
 const MOST_DAYS = 7;
 const SLIDE_EVERY = HOUR / 2;
+const SIGN_GAP = 10; // Percent of the slider that one sign takes.
 
 // Days of times to leave, by the clock at the start. `offsetAt(seconds)` is how
 // far that clock is from UTC, which can change on the way. `rate(departure)` gives
@@ -55,6 +56,19 @@ export function slideLevels(times) {
     else parts.push({ level, from: parts.at(-1)?.to ?? 0, to });
   });
   return parts;
+}
+
+// Where the worst stretches of the slider have their sign, the longest ones first where
+// they are too close to each other. None if the drive is fine at any time.
+export function slideSigns(parts) {
+  const worst = Math.max(...parts.map(({ level }) => level));
+  const signs = [];
+  if (worst === 0) return signs;
+  for (const { level, from, to } of parts.filter((part) => part.level === worst).sort((a, b) => (b.to - b.from) - (a.to - a.from))) {
+    const at = (from + to) / 2;
+    if (signs.every((other) => Math.abs(other.at - at) >= SIGN_GAP)) signs.push({ level, at });
+  }
+  return signs.sort((a, b) => a.at - b.at);
 }
 
 // When to leave to arrive at the time in the field, which is by the clock at the

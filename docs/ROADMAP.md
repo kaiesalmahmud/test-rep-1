@@ -57,7 +57,7 @@ Kaies turns `proposed` into `ready`.
 | Task | Priority | Covers | After | Status |
 | --- | --- | --- | --- | --- |
 | [0069](../backlog/0069-answer-first.md) Lead with the answer | High | Mobile results: decision, route to detail; concept items 1 to 3 | 0046, 0058 | Done |
-| [0070](../backlog/0070-two-scales.md) Tell the road from the clock | High | Mobile results: two horizontal scales; concept item 4 | 0069 | Ready |
+| [0070](../backlog/0070-two-scales.md) Tell the road from the clock | High | Mobile results: two horizontal scales; concept item 4 | 0069 | Done |
 | [0071](../backlog/0071-compare-the-week.md) Keep the trip in sight while comparing the week | Medium | F13 | 0069 | Ready |
 | [0072](../backlog/0072-desktop-layout.md) Use the width of a computer | Medium | Desktop results, N5 | 0069 | Ready |
 | [0073](../backlog/0073-first-visit.md) Say what the app does, and how to start | Medium | First visit | 0067 | Ready |
@@ -106,11 +106,11 @@ Kaies turns `proposed` into `ready`.
 | E06 | Reload test that fails by chance | [0055](../backlog/0055-reload-while-opening.md) | Done |
 | E07 | Browser tests before publishing | [0062](../backlog/0062-browser-checks-first.md) | Done |
 | First visit | Honest line, one paste action, example marked | [0073](../backlog/0073-first-visit.md), [0067](../backlog/0067-link-help.md) | Ready |
-| Mobile results | Decision first, two scales, shorter way to detail | [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md) | Ready |
+| Mobile results | Decision first, two scales, shorter way to detail | [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md) | Done |
 | Mobile results | Controls that say what they do | [0074](../backlog/0074-clear-controls.md) | Ready |
 | Mobile results | Stronger road events | [0075](../backlog/0075-road-events.md) | Ready |
 | Desktop results | Map in sight, reading column | [0072](../backlog/0072-desktop-layout.md) | Ready |
-| Phone concept | Day and clock, answer, choices, distances, time checked | [0068](../backlog/0068-name-the-clock.md), [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md), [0050](../backlog/0050-refresh-old-forecast.md) | Ready |
+| Phone concept | Day and clock, answer, choices, distances, time checked | [0068](../backlog/0068-name-the-clock.md), [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md), [0050](../backlog/0050-refresh-old-forecast.md) | Done |
 | Opportunity | Departure windows | [0076](../backlog/0076-good-windows.md) | Ready |
 | Opportunity | Impact of a stop | [0077](../backlog/0077-stop-impact.md) | Ready |
 | Opportunity | Route comparison | [0078](../backlog/0078-compare-routes.md) | Ready |

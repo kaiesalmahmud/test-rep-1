@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, departureFor } from '../site/js/leave.js';
+import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, departureFor } from '../site/js/leave.js';
 import { offsetAt } from '../site/js/zones.js';
 
 const at = (text) => Date.parse(text) / 1000;
@@ -91,4 +91,13 @@ test('puts the knob at the closest time, and at now for a trip under way', () =>
 test('joins the times on the slider that are as rough', () => {
   const times = [0, 0, 2, 0, 0].map((level) => ({ level }));
   assert.deepEqual(slideLevels(times), [{ level: 0, from: 0, to: 37.5 }, { level: 2, from: 37.5, to: 62.5 }, { level: 0, from: 62.5, to: 100 }]);
+});
+
+test('puts a sign on the worst stretches of the slider only', () => {
+  const parts = (...ends) => ends.map(([level, to], i) => ({ level, from: ends[i - 1]?.[1] ?? 0, to }));
+  assert.deepEqual(slideSigns(parts([0, 100])), []);
+  assert.deepEqual(slideSigns(parts([1, 40], [0, 60], [1, 100])), [{ level: 1, at: 20 }, { level: 1, at: 80 }]);
+  assert.deepEqual(slideSigns(parts([1, 40], [2, 60], [1, 100])), [{ level: 2, at: 50 }]);
+  // Two that are close share the sign of the longer one.
+  assert.deepEqual(slideSigns(parts([0, 40], [2, 42], [0, 44], [2, 54], [0, 100])), [{ level: 2, at: 49 }]);
 });

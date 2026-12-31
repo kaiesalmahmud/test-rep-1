@@ -199,17 +199,21 @@ body:has(#result:not([hidden])) #example { display: none; }
 #strip .ends { display: flex; justify-content: space-between; gap: 1rem; padding-top: .125rem; font-size: .875rem; font-weight: 500; }
 #strip .ends span:last-child { text-align: right; }
 /* When to leave. The line shows how rough each drive is, and the knob covers it. */
-#slider { position: relative; }
-#slider .levels { position: absolute; inset: 1.125rem .875rem auto; }
+#slide-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; margin-bottom: -.25rem; }
+#slide-title strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+#slide-line { position: relative; }
+#slide-line > div { position: absolute; inset: 1.125rem .875rem auto; }
+/* Ticks as on a clock, where the road has its dashes. */
+#slide-line > .hours { top: 1.75rem; height: .4375rem; border-right: 1.5px solid; background: linear-gradient(90deg, currentColor 1.5px, transparent 0) repeat-x; }
+#slide-line .signs span { position: absolute; top: -1rem; margin-left: -1.25rem; scale: .8; }
 #slider .levels span { translate: 0 -50%; top: 50%; }
 /* Yellow alone is hard to see on a bright sky. */
 #slider .levels [data-level="1"] { box-shadow: 0 0 0 1px #6b4e00; }
 #slide { appearance: none; -webkit-appearance: none; position: relative; margin: 0; padding: 0; height: 2.75rem; background: none; border: 0; cursor: pointer; touch-action: pan-y; }
 #slide::-webkit-slider-thumb { -webkit-appearance: none; width: 1.75rem; height: 1.75rem; background: #fff; border: .4375rem solid #0e5a38; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 1px 5px 2px rgb(0 0 0 / .35); }
 #slide::-moz-range-thumb { box-sizing: border-box; width: 1.75rem; height: 1.75rem; background: #fff; border: .4375rem solid #0e5a38; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 1px 5px 2px rgb(0 0 0 / .35); }
-#slider p { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font-size: .875rem; }
-#slider p span { flex: 1; font-variant-numeric: tabular-nums; }
-#slider p span:last-child { text-align: right; }
+#slider .ends { display: flex; justify-content: space-between; gap: .5rem; font-size: .875rem; font-variant-numeric: tabular-nums; }
+#slider .ends span:last-child { text-align: right; }
 /* The answer, in the color of its danger. It points at the place on the strip below it,
    and has room for three lines, so that the slider stays under the finger. */
 #answer { --level: var(--card); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .625rem; align-content: center; align-items: center; min-height: 5.75rem; margin-bottom: .75rem; padding: .5rem .75rem; background: var(--level); border-radius: .75rem; }
@@ -523,8 +527,6 @@ body:has(#large-map[open]) { overflow: hidden; }
   #skip { right: .375rem; margin: 0; }
   #skip:focus { background: var(--page); }
   #strip .sky span:nth-child(even) { display: none; }
-  #slider p { flex-wrap: wrap; }
-  #slider label { flex: 1 0 100%; order: -1; }
   /* The sign and the arrow stand above the words, which need the whole width. */
   #verdict, #worst-at { grid-column: 1 / -1; }
   #verdict:has(+ #worst-at:empty) { grid-row: 2; }
