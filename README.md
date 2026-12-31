@@ -81,7 +81,8 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 - Times are local to each place. The page names the time zone where it differs from yours
   or changes on the way.
 - A number that the forecast does not have is left out. Where the weather looks fine
-  without the wind gusts or the visibility, the road says that they are not known.
+  without the wind gusts or the visibility, the page says that they are not known, with a
+  grey question mark in place of the green sign.
 - While official alerts are still being checked, or cannot be, the page says so.
 - The forecast reaches about two weeks ahead.
 - Every trip is treated as a drive, also when the link is for walking or transit.
@@ -98,6 +99,7 @@ The map has a key with the ones your trip needs. Official alerts color the line 
 | On the line | Meaning |
 | --- | --- |
 | Green | Fine |
+| Grey | Nothing rough in the forecast, but wind gusts or visibility are not known |
 | Brown, or orange in dark mode | Take care, such as rain, fog or strong gusts |
 | Red | Hazardous, such as snow, ice or heavy rain |
 | Yellow edge | The low sun is straight ahead |

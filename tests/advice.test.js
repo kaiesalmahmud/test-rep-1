@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, nameWorst, nameDetails, nameFold, gravestOf, advise, nameBetter, nameChange, nameDangers, nameUnknown, nameAge } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameWorst, nameDetails, nameFold, gravestOf, advise, nameBetter, nameChange, nameDangers, nameUnknown, nameGaps, nameAge } from '../site/js/advice.js';
 import { skyAt } from '../site/js/road.js';
 
 const units = { speed: (k) => `${k} km/h` };
@@ -192,4 +192,35 @@ test('says what changed since a trip was last looked at, if it matters', () => {
     assert.equal(say(drive(level, label, mild), drive(level, label, storm)), 'Worse than 3 h ago: Winter Storm Warning is more severe.');
     assert.equal(say(drive(level, label, storm), drive(level, label, mild)), 'Better than 3 h ago: Winter Storm Warning is less severe.');
   }
+});
+
+const gap = (...unknown) => ({ ...point(0.5, 'Clear', null), unknown });
+const known = { ...point(0, 'Clear'), unknown: [] };
+
+test('says what is not known on a whole drive that would look fine', () => {
+  assert.equal(nameGaps([known, known]), '');
+  assert.equal(nameGaps([gap('gusts'), gap('gusts', 'visibility')]), 'Wind gusts and visibility not known');
+  assert.equal(nameGaps([known, gap('visibility')]), 'Visibility not known on part of the way');
+  assert.equal(nameGaps([gap('gusts'), point(1)]), '');
+  assert.equal(advise(gap('gusts'), 5), '');
+});
+
+test('says what is not known of a better time', () => {
+  assert.equal(nameBetter(point(1, 'Rain'), later(gap('gusts'), gap('gusts')), units), 'No rough weather, wind gusts not known');
+  assert.equal(nameBetter(point(1, 'Rain'), later(known), units), 'No rough weather');
+});
+
+test('calls a trip neither better nor worse for what the forecast leaves out', () => {
+  const say = (before, after, [was, is] = [[], []]) => nameChange({ forecasts: [before], alerts: was }, { forecasts: [after], alerts: is }, units, { ago: '2 h ago' });
+  const rain = { ...point(1, 'Rain'), code: 63 };
+  const storm = { event: 'Winter Storm Warning', level: 2 };
+  assert.equal(say(known, gap('gusts')), '');
+  assert.equal(say(gap('gusts'), known), '');
+  // A gale could still be there, or have been there before.
+  assert.equal(say(rain, gap('gusts')), '');
+  assert.equal(say(point(2, 'Snow'), { ...rain, unknown: ['gusts'] }), '');
+  assert.equal(say(gap('gusts'), rain), '');
+  assert.equal(say(known, rain), 'Worse than 2 h ago: rain, was no rough weather.');
+  // An official alert does not hang on the numbers.
+  assert.equal(say(gap('gusts'), gap('gusts'), [[], [storm]]), 'Worse than 2 h ago: Winter Storm Warning is new.');
 });

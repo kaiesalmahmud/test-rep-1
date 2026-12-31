@@ -1474,6 +1474,38 @@ test('says where the wind and the visibility are not known', async ({ page, cont
 
 const showWeather = (page) => page.getByRole('button', { name: 'Show weather', exact: true }).tap();
 
+test('does not show a drive as fine whose wind and visibility are not known', async ({ page, context }) => {
+  await changeForecast(context, { weather_code: 1, visibility: null, wind_gusts_10m: null });
+  await typeLink(page, FULL_LINK);
+  await showWeather(page);
+  await expect(page.locator('#verdict')).toHaveText('No rough weather in the forecast');
+  await expect(page.locator('#worst-at')).toHaveText('Wind gusts and visibility not known');
+  const signOf = (sign) => sign.evaluate((element) => getComputedStyle(element, '::before').content);
+  expect(await signOf(page.locator('#verdict-sign'))).toBe('"?"');
+  await expect(page.locator('#show-worst')).toBeHidden();
+  await expect(page.locator('#slide')).toHaveAttribute('aria-valuetext', /, Wind or visibility not known$/);
+  for (const line of ['#slider', '#strip']) await expect(page.locator(`${line} .levels span`)).toHaveCSS('background-color', 'rgb(86, 99, 109)');
+  await expect(page.locator('#map-key')).toHaveText('Wind or visibility not known');
+  await page.locator('#open-times').tap();
+  const times = page.locator('#leave-table button');
+  await expect(times.first()).toHaveText('?');
+  await expect(times.first()).toHaveAttribute('aria-label', /: Wind or visibility not known/);
+  await expect(page.locator('#leave-table button', { hasText: '✓' })).toHaveCount(0);
+  await expect(page.locator('#leave-unsure')).toBeVisible();
+  await expect(page.locator('#chosen')).toContainText('Wind or visibility not known');
+});
+
+test('keeps to fine where all is known', async ({ page, context }) => {
+  await changeForecast(context, { weather_code: 1 });
+  await typeLink(page, FULL_LINK);
+  await showWeather(page);
+  await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
+  await expect(page.locator('#worst-at')).toBeEmpty();
+  await page.locator('#open-times').tap();
+  await expect(page.locator('#leave-table button').first()).toHaveText('✓');
+  await expect(page.locator('#leave-unsure')).toBeHidden();
+});
+
 for (const [wait, time] of [[45, '9:45 AM'], [180, '12:00 PM']]) {
   test(`leaves now, also when the page was opened ${wait} minutes ago`, async ({ page }) => {
     await waitMinutes(page, wait);

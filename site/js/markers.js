@@ -1,6 +1,8 @@
 // Picks which weather markers fit on the map without overlapping, and what the
 // line of the route shows.
 
+import { UNSURE } from './weather.js';
+
 export const MARKER_SIZE = 32;
 export const MIN_MARKER_GAP = MARKER_SIZE + 4;
 
@@ -28,7 +30,8 @@ export function visibleMarkers(points, project, minGap = MIN_MARKER_GAP) {
   return new Set(kept.map((item) => item.index));
 }
 
-const COLORS = ['fine', 'care', 'hazard'];
+// The names of the colors of the line, by level.
+export const COLORS = new Map([[0, 'fine'], [UNSURE, 'unsure'], [1, 'care'], [2, 'hazard']]);
 
 // The pieces of the line with their level, from one place to the next. A rough forecast
 // counts up to the ones before and after it, and an official alert where it covers the
@@ -57,5 +60,5 @@ export function lineStretches(forecasts, alerts = []) {
 // The names of the colors that the line has on this trip.
 export function lineKey(pieces, { dark, glare }) {
   const levels = pieces.map(({ level }) => level);
-  return [...COLORS.filter((_, level) => levels.includes(level)), ...(glare.length ? ['glare'] : []), ...(dark.length ? ['night'] : [])];
+  return [...[...COLORS].filter(([level]) => levels.includes(level)).map(([, name]) => name), ...(glare.length ? ['glare'] : []), ...(dark.length ? ['night'] : [])];
 }
