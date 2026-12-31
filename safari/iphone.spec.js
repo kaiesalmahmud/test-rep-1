@@ -3579,3 +3579,23 @@ test.describe('without a connection', () => {
     expect(await page.evaluate(() => Boolean(window.L)), 'the map library is kept too').toBe(true);
   });
 });
+
+test('does not move the first page while it starts', async ({ page, context }) => {
+  const placeOf = () => page.locator('#check').evaluate((button) => Math.round(button.getBoundingClientRect().top + scrollY));
+  for (const width of [1366, 393]) {
+    await page.setViewportSize({ width, height: 768 });
+    let start;
+    const gate = new Promise((resolve) => { start = resolve; });
+    await context.route(/js\/app\.js/, async (route) => { await gate; await route.fallback(); });
+    await page.goto('about:blank');
+    await page.goto('./', { waitUntil: 'commit' });
+    await page.evaluate(() => document.fonts.load('700 1rem Overpass'));
+    const before = await placeOf();
+    start();
+    await expect(page.locator('#units')).toHaveValue('imperial');
+    await page.waitForLoadState('load');
+    await expect(page.locator('#link')).toBeVisible({ visible: width > 1000 });
+    expect(await placeOf()).toBe(before);
+    await context.unroute(/js\/app\.js/);
+  }
+});
