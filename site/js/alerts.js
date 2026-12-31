@@ -94,7 +94,8 @@ export function isTooEarly(departure, now) {
   return departure > now + REACH;
 }
 
-// Says that there are no alerts, or what is not known about them. `isEarly` is for a
+// Says that there are no alerts, or what is not known about them. Nothing if all is known,
+// since the alerts have their own places. `isEarly` is for a
 // drive that is too far ahead for most of them.
 export function describeAlerts(alerts, { asked, missing, outside, isPending, isAbroad, isOffline, isEarly }) {
   if (isPending) return 'Checking official alerts…';
@@ -106,7 +107,6 @@ export function describeAlerts(alerts, { asked, missing, outside, isPending, isA
   else if (!alerts.length) notes.push('No official alerts for now.');
   if (outside && !isAbroad) notes.push('Alerts cover only the part in the United States.');
   if (isEarly) notes.push('This far ahead, the forecast can still change.');
-  if (!notes.length) notes.push(`Official alert${alerts.length === 1 ? '' : 's'} by the National Weather Service.`);
   return notes.join(' ');
 }
 

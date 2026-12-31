@@ -4,10 +4,10 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, FORECAST_DAYS, UNSURE } from './weather.js';
 import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks } from './leave.js';
 import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
-import { worstOf, nameWorst, nameDangers, nameUnknown, nameGaps, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter, nameChange } from './advice.js';
+import { worstOf, nameWorst, nameDangers, nameUnknown, nameGaps, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter, nameShorter, nameChange } from './advice.js';
 import { asksForMore, expandLink, focusRoute, markLink, routeLink, showField, showRoute, startsHere } from './route-form.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, shift, withPauses } from './stops.js';
-import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, stopImpact, leaveAt, leaveOn, leavingFor, timeDrive } from './plan.js';
+import { alertsFor, steadyAlerts, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, stopImpact, leaveAt, leaveOn, leavingFor, timeDrive } from './plan.js';
 import { lightAlong } from './sun.js';
 import { loadStates, stateLines, rulesChanged } from './states.js';
 import { isFarDay, markZones, nameZone } from './zones.js';
@@ -25,6 +25,7 @@ import { drawIcon, weatherIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const OLD = 3600; // Seconds after which a forecast is worth another look.
+const FRESH = 600; // Seconds in which another look would bring nothing new.
 const LOOKING = 'Looking for scenic stops…';
 const RISK = { 0: 'Fine', [UNSURE]: 'Wind or visibility not known', 1: 'Take care', 2: 'Hazardous' };
 // Calm weather alone does not make a drive fine.
@@ -32,16 +33,16 @@ const riskOf = (level, { official }) => {
   if (level >= 1 || !official.isPending) return RISK[level];
   return level === UNSURE ? `${RISK[level]}, alerts not checked yet` : 'Alerts not checked yet';
 };
-const KEY = { fine: RISK[0], unsure: RISK[UNSURE], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahead', night: 'Dark' };
+const KEY = { fine: RISK[0], unsure: RISK[UNSURE], care: RISK[1], hazard: RISK[2], other: 'Other routes', glare: 'Low sun ahead', night: 'Dark' };
 const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km`, view: (m) => (m < 1000 ? `${Math.round(m / 100) * 100 || 50} m` : `${(m / 1000).toFixed(1)} km`), snow: (cm) => `${Math.round(cm)} cm` };
 const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi`, view: (m) => `${Math.max(0.1, m / 1609).toFixed(1)} mi`, snow: (cm) => `${(cm / 2.54).toFixed(1)} in` };
 
-// Where the map lies on a computer. On a phone, a small one stands below the road.
+// Where the map can be moved by hand. On a phone, a small one is a picture that opens it.
 const isWide = matchMedia('(min-width: 60rem)');
 // Room for the map beside the road.
 const isRoomy = matchMedia('(min-width: 80rem)');
 const offerButtons = [$('leave-later'), $('leave-other')];
-const mapPlace = $('map-space').previousElementSibling;
+const mapPlace = $('way').previousElementSibling;
 let mapOpener;
 let map;
 let layer;
@@ -59,8 +60,6 @@ let held;
 let failedRoute;
 let opened;
 let fitted;
-// The buttons above the road, with what each unfolds.
-const CHOICES = [['open-times', 'times-to-leave'], ['open-routes', 'routes']];
 // The lines on the road that are filled in later, by forecast point or Waffle House.
 let placeLines = new Map();
 let pointLines = new Map();
@@ -76,6 +75,7 @@ let slides = [];
 // The time to leave from before the times were compared, with the one to arrive if that was asked for.
 let compared;
 let newsTimer;
+let freshTimer;
 let impactTimer;
 // The last change at a stop, with the trip as it was before: `shown`, `place`, `was`, `key`, `plan` and `drive`.
 let impact = null;
@@ -139,9 +139,11 @@ $('share-anyway').addEventListener('click', () => {
   share();
 });
 $('update').addEventListener('click', () => {
-  $('places').focus({ preventScroll: true });
-  if (trip.isOffline) open(readShareLink(trip.entry.hash), trip.entry);
-  else update();
+  if (trip.isOffline) {
+    $('places').focus({ preventScroll: true });
+    open(readShareLink(trip.entry.hash), trip.entry);
+  } else if (ageOf(trip.answers) >= FRESH || isLacking(trip.answers)) update();
+  else sayFresh();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !trip) return;
@@ -167,7 +169,7 @@ $('alert-first').addEventListener('click', () => {
   endSlide();
   goToAlert(otherAlerts(viewOf(trip))[0]);
 });
-for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
+$('open-times').addEventListener('click', () => showWeek($('times-to-leave').hidden));
 $('strip').addEventListener('click', goAlong);
 // For the keyboard only: a time that moves away under a finger would miss the tap.
 $('leave-table').addEventListener('focusin', ({ target }) => { if (target.matches(':focus-visible')) showTime(target); });
@@ -179,7 +181,7 @@ $('undo-time').addEventListener('click', () => {
     $('arrival-status').textContent = isShown ? '' : `There is no forecast for ${name} any more.`;
     if (isShown) return;
     compared = null;
-    showChosen(viewOf(trip));
+    showCompared(viewOf(trip));
   });
   newsOfChoice();
   // The button is gone now. The week may not have the time it went back to.
@@ -639,8 +641,7 @@ async function share() {
   showBar();
 }
 
-// What unfolds below the tools can be past the end of the screen. The page stays for a
-// reader who is further down the road.
+// Where the tools do not stay on the screen, what they unfold can be past its end.
 function showBar() {
   const { top, bottom } = $('bar').getBoundingClientRect();
   if (top >= 0 && top < innerHeight && bottom > innerHeight) $('bar').scrollIntoView({ block: 'nearest', behavior: 'instant' });
@@ -732,9 +733,22 @@ const ageOf = ({ fetched }) => Date.now() / 1000 - fetched;
 function showAge() {
   if (!trip) return;
   // Copies from earlier versions of the app do not know it.
-  $('checked').querySelector('span').textContent = trip.answers.fetched ? `Weather checked ${nameAge(ageOf(trip.answers))}.` : '';
-  // Without a signal, any time is good for another try.
-  $('update').hidden = trip === updating || !(trip.isOffline || ageOf(trip.answers) >= OLD);
+  $('checked').querySelector('span').textContent = trip.answers.fetched ? `Checked ${nameAge(ageOf(trip.answers))}` : '';
+  $('checked').classList.toggle('is-updating', trip === updating);
+}
+
+// Whether alerts are missing that are no longer on their way.
+const isLacking = ({ official }) => official.missing > 0 && !official.isPending;
+
+// Asking again so soon would only use up what the free services can answer in a day.
+function sayFresh() {
+  if (trip === updating) return;
+  const text = 'Already up to date.';
+  $('update-status').textContent = text;
+  clearTimeout(freshTimer);
+  freshTimer = setTimeout(() => {
+    if ($('update-status').textContent === text) $('update-status').textContent = '';
+  }, 5000);
 }
 
 // Gets new weather and alerts for the trip on show, and changes nothing else about it.
@@ -804,16 +818,34 @@ function arriveBy() {
   else $('arrival-status').textContent = `Leave ${formatTime(trip.drive.forecasts[0])} to arrive by then, without traffic.`;
 }
 
-// How rough the drive is for another departure, or null without a forecast.
-function rateOf(shown) {
+// How rough the drive is for another departure, or null without a forecast. The alerts named
+// in `steady` are left out, since they are the same at every time.
+function rateOf(shown, steady = []) {
   const { samples, places } = shown;
   return (departure) => {
     const then = forecastsAt(samples, places, departure);
-    return then && gravestOf(then, alertsFor(shown, then)).level;
+    return then && gravestOf(then, alertsFor(shown, then).filter(({ event }) => !steady.includes(event))).level;
   };
 }
 
-function showSlider(kept) {
+// The alerts met at every time to leave of the next days, and whether that goes for the
+// whole week. Nobody can tell the times apart by those.
+function findSteady(shown) {
+  const { samples, places, forecasts: [start] } = shown;
+  const now = Date.now() / 1000;
+  const metAt = (departure) => {
+    const then = forecastsAt(samples, places, departure);
+    return then && alertsFor(shown, then);
+  };
+  const times = leaveTable({ now, offsetAt: clockOf(start), rate: metAt }).flatMap((day) => day.times).filter(({ level }) => level);
+  const soon = times.filter(({ departure }) => !isTooEarly(departure, now));
+  // A later time can still be the hazardous one.
+  const isHazard = (event) => times.some(({ level: met }) => met.some((alert) => alert.event === event && alert.level === 2));
+  const events = steadyAlerts(soon.map(({ level }) => level)).filter((event) => !isHazard(event));
+  return { events, isAllWeek: times.every(({ level: met }) => events.every((event) => met.some((alert) => alert.event === event))) };
+}
+
+function showSlider(kept, steady) {
   const shown = viewOf(kept);
   const [start] = shown.forecasts;
   const [now, departure] = [Math.floor(Date.now() / 60000) * 60, start.arrival];
@@ -824,6 +856,7 @@ function showSlider(kept) {
   const end = all.findIndex(({ level }) => level === null);
   const times = end < 0 ? all : all.slice(0, end);
   slides = times;
+  const rateWeather = rateOf(shown, steady);
   $('slider').hidden = times.length < 2;
   if (times.length < 2) return;
   $('slide').max = times.length - 1;
@@ -831,7 +864,7 @@ function showSlider(kept) {
   const nameEnd = ({ departure }) => (departure <= Date.now() / 1000 ? 'Now' : formatTime({ arrival: departure, offset: clockOf(start)(departure), zone: start.zone }));
   const ends = $('slider').querySelectorAll('.ends span');
   [times[0], times.at(-1)].forEach((time, i) => { ends[i].textContent = nameEnd(time); });
-  const levels = slideLevels(times);
+  const levels = slideLevels(steady.length ? times.map(({ departure: time }) => ({ level: rateWeather(time) })) : times);
   $('slider').querySelector('.levels').replaceChildren(...bands(levels, 'level'));
   $('slider').querySelector('.signs').replaceChildren(...slideSigns(levels).map(({ level, at }) => {
     const sign = add(null, 'span', 'mark level');
@@ -882,24 +915,23 @@ function keepSlider(change) {
   const top = () => $('slide').getBoundingClientRect().top;
   const before = top();
   // Only a map in the panel would give and take room, instead of letting the panel scroll.
-  const hasMap = $('panel').contains($('map-space'));
-  for (const id of ['sign', 'answer', 'slide-title', ...(hasMap ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
-  if (hasMap) $('map-space').style.flex = 'none';
+  const hasMap = isWide.matches && $('panel').contains($('way'));
+  for (const id of ['sign', 'answer', 'slide-title', ...(hasMap ? ['way'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
+  if (hasMap) $('way').style.flex = 'none';
   change();
   const scroll = () => (isWide.matches ? $('panel') : window).scrollBy({ top: top() - before, behavior: 'instant' });
   scroll();
   const rest = top() - before;
   if (!isWide.matches || rest < 1) return;
-  // The panel is too short to scroll that far. The room below its last part counts too.
-  const last = [...$('panel').children].findLast((part) => part.offsetHeight);
-  $('panel').style.paddingBottom = `${Math.max($('panel').getBoundingClientRect().bottom - last.getBoundingClientRect().bottom, 0) + rest}px`;
+  // The panel is too short to scroll that far. The tools keep their place at its end.
+  $('bar').style.marginTop = `${parseFloat(getComputedStyle($('bar')).marginTop) + rest}px`;
   scroll();
 }
 
 function dropRoom() {
-  for (const id of ['sign', 'answer', 'slide-title', 'map-space']) $(id).style.minHeight = '';
-  $('map-space').style.flex = '';
-  $('panel').style.paddingBottom = '';
+  for (const id of ['sign', 'answer', 'slide-title', 'way']) $(id).style.minHeight = '';
+  $('way').style.flex = '';
+  $('bar').style.marginTop = '';
 }
 
 function endSlide() {
@@ -914,17 +946,22 @@ function dropSlide() {
   slideTimer = null;
 }
 
-// How rough the drive is for other times to leave, one row for each day.
-function showLeaveTable(shown) {
+// How rough the drive is for other times to leave, one row for each day. What is the same at
+// each of them stands above.
+function showLeaveTable(shown, { events, isAllWeek }) {
   const { forecasts, official } = shown;
   const [start] = forecasts;
   const chosen = start.arrival;
   const clock = clockOf(start);
   const local = (arrival) => ({ arrival, offset: clock(arrival), zone: start.zone });
   const now = Date.now() / 1000;
-  const days = leaveTable({ now, offsetAt: clock, rate: rateOf(shown) });
+  const days = leaveTable({ now, offsetAt: clock, rate: rateOf(shown, events) });
   const used = document.activeElement?.dataset.leave;
   $('leave-choice').hidden = days.length === 0;
+  $('leave-alert').hidden = events.length === 0;
+  $('leave-table').setAttribute('aria-describedby', events.length ? 'leave-clock leave-alert' : 'leave-clock');
+  const names = events.join(' and ');
+  if (events.length) $('leave-alert').querySelector('strong').textContent = `${names} ${isAllWeek ? 'at all of these times' : 'for at least the next 3 days'}.`;
   if (days.length === 0) return;
   const head = add(null, 'tr');
   add(head, 'td');
@@ -942,7 +979,7 @@ function showLeaveTable(shown) {
       button.dataset.leave = departure;
       const isEarly = isTooEarly(departure, now);
       button.classList.toggle('far', isEarly);
-      button.setAttribute('aria-label', `Leave ${formatTime(local(departure))}: ${riskOf(level, shown)}${isEarly ? ', less certain' : ''}`);
+      button.setAttribute('aria-label', `Leave ${formatTime(local(departure))}: ${events.length && level === 0 ? 'No rough weather' : riskOf(level, shown)}${isEarly ? ', less certain' : ''}`);
       button.setAttribute('aria-pressed', departure === chosen);
       button.addEventListener('click', () => {
         keepWeek(() => {
@@ -1181,7 +1218,7 @@ function hideResult() {
   $('field-clock').textContent = '';
   $('result').hidden = true;
   $('result').inert = false;
-  showChoice(null);
+  showWeek(false);
   document.body.classList.remove('has-trip', 'is-changing');
   fitForm();
   paintPage(example.rows);
@@ -1333,7 +1370,6 @@ function addTowns(kept, isShown) {
     namePoint(point, units);
     if (point !== worst) return;
     showVerdict(viewOf(kept), units);
-    if (compared) showChosen(viewOf(kept));
   }, isShown)]);
 }
 
@@ -1404,48 +1440,48 @@ function goToAlert({ event }) {
   goTo([...$('road').querySelectorAll('.alert summary')].find(({ dataset }) => dataset.key === `alert ${event}`).closest('li'));
 }
 
-// Unfolds one of the choices above the road and folds the other, or folds both.
-function showChoice(open) {
+// Unfolds the other times to leave, or folds them.
+function showWeek(isOpen) {
   clearTimeout(newsTimer);
-  for (const [button, choice] of CHOICES) {
-    $(choice).hidden = choice !== open;
-    $(button).setAttribute('aria-expanded', choice === open);
-  }
+  $('times-to-leave').hidden = !isOpen;
+  $('open-times').setAttribute('aria-expanded', isOpen);
+  if (!isOpen || !trip) return;
   // Each time the week is opened, it compares with the time on show then.
-  if (open === 'times-to-leave' && trip) {
-    compared = null;
-    showChosen(viewOf(trip));
-  }
+  compared = null;
+  showCompared(viewOf(trip));
   // With large text, the table is wider than its box. It opens at the time chosen now.
-  const chosen = open === 'times-to-leave' && $('leave-table').querySelector('[aria-pressed="true"]');
+  const chosen = $('leave-table').querySelector('[aria-pressed="true"]');
   if (chosen) showTime(chosen);
 }
 
-// Says beside the week what the drive is like that is chosen there.
-function showChosen({ forecasts, isByArrival, arriveBy, isUnderWay, official }) {
+// Offers the time from before the week was opened, and says whose clocks count where that
+// is not clear.
+function showCompared({ forecasts, isByArrival, arriveBy, isUnderWay }) {
   const [start, end] = [forecasts[0], forecasts.at(-1)];
   compared ??= { departure: start.arrival, wanted: isByArrival ? arriveBy : null, isUnderWay, name: formatTime(start) };
+  $('undo-time').hidden = compared.departure === start.arrival;
+  $('undo-time').textContent = `Back to ${compared.name}`;
+  const [leaving, arriving] = [start, end].map((point) => nameZone(point, 'short') || 'local time');
+  $('leave-clock').textContent = !isOneClock([start, end]) ? `Times to leave are in ${leaving}, and to arrive in ${arriving}.`
+    : start.offset !== readerClock(start.arrival) ? `Times are in ${leaving}.` : '';
+}
+
+// What the drive on show is like, in one line.
+function describeChosen({ forecasts, official }) {
+  const [start, end] = [forecasts[0], forecasts.at(-1)];
   const level = Number($('answer').dataset.level);
-  $('chosen').querySelector('.mark').dataset.level = level;
-  const [time, risk, weather] = $('chosen').querySelectorAll('p > *');
   // Which clock, if the drive ends by another.
   const zoneOf = (point) => (start.offset === end.offset ? '' : ` ${nameZone(point, 'short')}`.trimEnd());
   // The day once, unless it is another one there.
-  time.textContent = `Leave ${formatTime(start)}${zoneOf(start)}, arrive ${formatDay(start) === formatDay(end) ? formatClock(end) : formatTime(end)}${zoneOf(end)}`;
-  // The sign beside it is only a picture.
-  risk.textContent = level === 0 && !official.isPending ? '. ' : `. ${riskOf(level, { official })}: `;
-  weather.textContent = $('verdict').textContent;
-  $('undo-time').hidden = compared.departure === start.arrival;
-  $('undo-time').textContent = `Back to ${compared.name}`;
-  const clock = nameZone(start, 'short');
-  $('leave-clock').textContent = `, by the clock at the start${clock && ` (${clock})`}`;
+  const time = `Leave ${formatTime(start)}${zoneOf(start)}, arrive ${formatDay(start) === formatDay(end) ? formatClock(end) : formatTime(end)}${zoneOf(end)}`;
+  return `${time}. ${level === 0 && !official.isPending ? '' : `${riskOf(level, { official })}: `}${$('verdict').textContent}`;
 }
 
 // Read out once, for the last of several choices in a row.
 function newsOfChoice() {
   clearTimeout(newsTimer);
   $('chosen-news').textContent = '';
-  newsTimer = setTimeout(() => { $('chosen-news').textContent = $('chosen').textContent.replace(/\s+/g, ' ').trim(); }, 600);
+  newsTimer = setTimeout(() => { $('chosen-news').textContent = describeChosen(viewOf(trip)); }, 600);
 }
 
 // Moves the week sideways until a time shows whole, with the ring around it.
@@ -2023,7 +2059,7 @@ function keepOpen(change) {
 function keepScroll(change) {
   const all = () => [...$('road').querySelectorAll('.weather')];
   const topOf = (item) => item?.getBoundingClientRect().top;
-  const read = $('road').getBoundingClientRect().top < 0 ? all().find((item) => item.getBoundingClientRect().bottom > $('bar').offsetHeight) : undefined;
+  const read = $('road').getBoundingClientRect().top < 0 ? all().find((item) => item.getBoundingClientRect().bottom > 0) : undefined;
   const before = topOf(read);
   change();
   // Another time to leave can join other forecasts into a row.
@@ -2144,14 +2180,17 @@ function showOffers(offers, shown, units) {
     if (!offer) return;
     button.value = offer.departure;
     const { window, forecasts } = offer;
-    const about = nameBetter(worstOf(shown.forecasts), offer, units, { alerts: alertsFor(shown, forecasts), alertsNow: alertsFor(shown, shown.forecasts), isUnknown: shown.official.missing > 0 && shown.official.outside < shown.forecasts.length });
+    const [alerts, alertsNow] = [alertsFor(shown, forecasts), alertsFor(shown, shown.forecasts)];
+    const isUnknown = shown.official.missing > 0 && shown.official.outside < shown.forecasts.length;
+    const shorter = isUnknown ? null : nameShorter(shown.forecasts, offer, units, { alerts, alertsNow });
+    const about = shorter?.text ?? nameBetter(worstOf(shown.forecasts), offer, units, { alerts, alertsNow, isUnknown });
     const [from, to] = window ? [at(window.from), at(window.to)] : [forecasts[0], forecasts[0]];
     const [leaving, arriving] = [forecasts[0], forecasts.at(-1)];
     const zoneOf = (point) => (isOneClock([from, to, leaving, arriving]) ? '' : ` ${nameZone(point, 'short')}`.trimEnd());
     // The clock at the start is named once, unless it changes in between.
     const zoneAgain = (point) => (from.offset === to.offset ? '' : zoneOf(point));
     const time = window ? `between ${formatTime(from)}${zoneAgain(from)} and ${after(from, to)}${zoneOf(to)}` : `${formatTime(from)}${zoneOf(from)}`;
-    button.textContent = i === 0 ? `Leave ${time} instead ` : `Or ${time} `;
+    button.textContent = shorter ? `Shorter ${shorter.event} ${time} ` : i === 0 ? `Leave ${time} instead ` : `Or ${time} `;
     // When that is, for a window.
     const best = window && `Best at ${after(from, leaving)}${zoneAgain(leaving)}, to arrive ${after(from, arriving)}${zoneOf(arriving)}. `;
     add(button, 'span', '', `${best ?? ''}${about}`);
@@ -2192,16 +2231,16 @@ function show(kept) {
     route.unavoided?.length && `may use ${route.unavoided.join(' and ')}, which your link avoids`,
   ].filter(Boolean).join(', ');
   $('extras').textContent = extras.charAt(0).toUpperCase() + extras.slice(1);
-  $('open-routes').hidden = routes.length < 2;
-  $('open-routes').textContent = routes.length === 2 ? 'Another route' : `${routes.length - 1} other routes`;
-  if (routes.length < 2 && !$('routes').hidden) showChoice(null);
+  $('routes').hidden = routes.length < 2;
+  $('way').hidden = routes.length < 2 && !window.L;
   if (!isOffline) answersOn.set(route, answers);
   showRoutes();
   const worst = worstOf(forecasts);
   showVerdict(shown, units);
   const alerts = alertsFor(shown, forecasts);
   showAlerts(shown, units);
-  if (!isOffline) showSlider(kept);
+  const steady = isOffline ? null : findSteady(shown);
+  if (!isOffline) showSlider(kept, steady.events);
   const offers = isOffline ? [] : goodTimes(plan, answers, drive, slides);
   showOffers(offers, shown, units);
   $('advice').textContent = isOffline || offers.length ? '' : isUnderWay ? 'This trip has already started.' : shown.official.isPending ? '' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
@@ -2209,13 +2248,13 @@ function show(kept) {
   // What was asked for stays, though the drive can end a minute before it.
   if (!wanted) $('arrive-by').value = toField(forecasts.at(-1));
   $('open-times').hidden = isOffline;
-  if (isOffline && !$('times-to-leave').hidden) showChoice(null);
+  if (isOffline && !$('times-to-leave').hidden) showWeek(false);
   $('open-stops').hidden = isOffline;
   if (isOffline) showStopKinds(false);
   $('slider').hidden = isOffline;
   if (!isOffline) {
-    showChosen(shown);
-    showLeaveTable(shown);
+    showCompared(shown);
+    showLeaveTable(shown, steady);
   }
   const light = lightAlong(road, forecasts);
   $('light').textContent = light.turns.length || light.dark.length ? '' : `${light.startsLight ? 'Daylight' : 'Twilight'} all the way.`;
@@ -2243,10 +2282,13 @@ function routeButton(option, chosen, units) {
   const button = document.createElement('button');
   button.type = 'button';
   button.setAttribute('aria-pressed', chosen);
-  const name = document.createElement('strong');
-  name.textContent = option.name ? `Via ${option.name}` : 'Other route';
-  button.append(name, ` ${units.distance(option.distance)}, ${formatDuration(option.duration)}${option.tolls ? ', tolls' : ''}`);
-  const looked = weatherOn(option);
+  add(button, 'strong', '', formatDuration(option.duration));
+  button.append(' ');
+  add(button, 'span', '', `${units.distance(option.distance)}${option.tolls ? ', tolls' : ''}`);
+  button.append(' ');
+  add(button, 'span', '', option.name ? option.name.replaceAll('Parkway', 'Pkwy') : 'Other route');
+  // The page tells it of the one on show, so it only helps beside that of another one.
+  const looked = trip.plan.routes.some((other) => other !== trip.plan.route && weatherOn(other)) && weatherOn(option);
   if (looked) {
     const { level, worst, alert, leaving, gaps, isUnknown, age } = looked;
     button.append(' ');
@@ -2291,6 +2333,13 @@ function draw(points, forecasts, light, route, pieces) {
   map.invalidateSize();
   layer.clearLayers();
   const colors = Object.fromEntries(Object.keys(KEY).map((name) => [name, getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()]));
+  const others = trip.plan.routes.filter((other) => other !== route);
+  for (const other of others) {
+    const line = other.points.map(({ lat, lon }) => [lat, lon]);
+    for (const [color, weight] of [['#fff', 7], [colors.other, 4]]) L.polyline(line, { color, weight, interactive: false }).addTo(layer);
+    // As wide as a finger.
+    L.polyline(line, { opacity: 0, weight: 24 }).addTo(layer).on('click', () => takeRoute(other));
+  }
   // Drawn first, so they show as an edge around the line of the route.
   for (const [stretches, color] of [[light.dark, colors.night], [light.glare, colors.glare]]) {
     for (const { from, to } of stretches) {
@@ -2302,7 +2351,11 @@ function draw(points, forecasts, light, route, pieces) {
     const between = points.filter(({ time }) => time > from.time && time < to.time);
     L.polyline([from, ...between, to].map(({ lat, lon }) => [lat, lon]), { color: colors[COLORS.get(level)], weight: 6 }).addTo(layer);
   });
-  showKey(lineKey(pieces, light), colors);
+  // The button of the small map keeps away from the end of the route that is farthest up.
+  const top = points.reduce((a, b) => (b.lat > a.lat ? b : a));
+  const [west, east] = [Math.min(...points.map(({ lon }) => lon)), Math.max(...points.map(({ lon }) => lon))];
+  $('peek').classList.toggle('is-left', top.lon > (west + east) / 2);
+  showKey([...lineKey(pieces, light), ...(others.length ? ['other'] : [])], colors);
   const bounds = layer.getBounds();
   for (const point of forecasts) bounds.extend([point.lat, point.lon]);
   // The same route keeps the view that the viewer chose.
@@ -2314,8 +2367,7 @@ function draw(points, forecasts, light, route, pieces) {
 function fitMap() {
   // Without `reset`, the map does nothing in the middle of a zoom.
   const now = { animate: false, reset: true };
-  // The small map has only its button at the top.
-  if ($('map').inert) map.fitBounds(fitted.bounds, { paddingTopLeft: [28, 64], paddingBottomRight: [28, 36], ...now });
+  if ($('map').inert) map.fitBounds(fitted.bounds, { paddingTopLeft: [28, 24], paddingBottomRight: [28, 36], ...now });
   // The buttons of the large one lie along the top and the key along the bottom, so
   // the route is fitted between them, with room for its round signs.
   else {
@@ -2395,18 +2447,17 @@ function showKey(names, colors) {
 }
 
 function placeMap() {
-  const space = $('map-space');
+  const [way, space] = [$('way'), $('map-space')];
   const used = document.activeElement;
   dropRoom();
   // The keyboard goes from left to right.
-  if (isRoomy.matches) $('drive').after(space);
-  else if (isWide.matches) mapPlace.after(space);
-  else $('notes').prepend(space);
+  if (isRoomy.matches) $('drive').after(way);
+  else mapPlace.after(way);
   lockMap();
   // Moving an element takes the focus from what is in it.
-  if (!space.contains(used)) return;
+  if (!way.contains(used)) return;
   used.focus({ preventScroll: true });
-  if (document.activeElement !== used) $('peek').focus({ preventScroll: true });
+  if (space.contains(used) && document.activeElement !== used) $('peek').focus({ preventScroll: true });
 }
 
 // The small map is only a picture that opens the large one, so that a finger that
