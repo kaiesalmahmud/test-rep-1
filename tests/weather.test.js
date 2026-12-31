@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getForecasts, forecastsAt, compareTimes, describe, riskLevel, gravity } from '../site/js/weather.js';
+import { getForecasts, forecastsAt, compareTimes, bestIn, describe, riskLevel, gravity } from '../site/js/weather.js';
 
 const hour = 3600;
 const place = (codes) => ({
@@ -298,4 +298,18 @@ test('finds ice graver than snow, and snow graver than heavy rain', () => {
   assert.ok(ice > snow && snow > rain);
   assert.ok(gravity({ code: 65, visibility: 300, newSnow: 6 }) > gravity({ code: 65 }));
   assert.equal(gravity({ code: 0, gusts: null }), 0);
+});
+
+test('finds the best of several times to leave, which can be in the middle of them', () => {
+  const trip = [{ lat: 0, lon: 0, time: 0 }, { lat: 0, lon: 0, time: hour }];
+  // Rain at 2 PM where noon is 12 hours after midnight. It gets dark after 6 PM and light at 6 AM.
+  const codes = Array.from({ length: 60 }, (_, i) => (i <= 16 ? 95 : 0));
+  const places = [place(codes), place(codes)];
+  const night = Array.from({ length: 24 }, (_, i) => (20 + i / 2) * hour);
+  const [found, none] = bestIn([night, [15 * hour]], trip, places, 14 * hour);
+  assert.equal(none, null);
+  // All of the driving in the dark costs less than waiting for the whole night.
+  const costs = night.map((time) => bestIn([[time]], trip, places, 14 * hour)[0].cost);
+  assert.equal(found.cost, Math.min(...costs));
+  assert.deepEqual(bestIn([], trip, places, 14 * hour), []);
 });

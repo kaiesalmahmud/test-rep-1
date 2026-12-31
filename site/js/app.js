@@ -2035,12 +2035,15 @@ function showStopPlan({ stops, route, avoid, kinds, isOffline }) {
   $('stop-link').href = planLink(stops, route.points, chosen, avoid);
 }
 
+// If not, the times need the name of their clock: there are two, or the reader has another.
+function isOneClock(points) {
+  return points.every(({ arrival, offset }) => offset === points[0].offset && offset === readerClock(arrival));
+}
+
 // When the trip starts and ends, on the sign.
 function showTimes({ forecasts }) {
   const [start, end] = [forecasts[0], forecasts.at(-1)];
-  // Which clock, if there are two, or if the reader has another.
-  const isOneClock = [start, end].every(({ arrival, offset }) => offset === start.offset && offset === readerClock(arrival));
-  const zoneOf = (point) => (isOneClock ? '' : nameZone(point, 'short'));
+  const zoneOf = (point) => (isOneClock([start, end]) ? '' : nameZone(point, 'short'));
   const fillTime = (id, name, point) => $(id).replaceChildren(add(null, 'small', '', `${name} ${formatDay(point)}`), ' ', add(null, 'strong', '', formatClock(point)), ' ', add(null, 'small', 'zone', zoneOf(point)));
   fillTime('leave', 'Leave', start);
   fillTime('arrive', 'Arrive', end);
@@ -2064,10 +2067,15 @@ function showOffers(offers, shown, units) {
     button.value = offer.departure;
     const { window, forecasts } = offer;
     const about = nameBetter(worstOf(shown.forecasts), offer, units, { alerts: alertsFor(shown, forecasts), alertsNow: alertsFor(shown, shown.forecasts), isUnknown: shown.official.missing > 0 && shown.official.outside < shown.forecasts.length });
-    const time = window ? `between ${formatTime(at(window.from))} and ${after(at(window.from), at(window.to))}` : formatTime(forecasts[0]);
+    const [from, to] = window ? [at(window.from), at(window.to)] : [forecasts[0], forecasts[0]];
+    const [leaving, arriving] = [forecasts[0], forecasts.at(-1)];
+    const zoneOf = (point) => (isOneClock([from, to, leaving, arriving]) ? '' : ` ${nameZone(point, 'short')}`.trimEnd());
+    // The clock at the start is named once, unless it changes in between.
+    const zoneAgain = (point) => (from.offset === to.offset ? '' : zoneOf(point));
+    const time = window ? `between ${formatTime(from)}${zoneAgain(from)} and ${after(from, to)}${zoneOf(to)}` : `${formatTime(from)}${zoneOf(from)}`;
     button.textContent = i === 0 ? `Leave ${time} instead ` : `Or ${time} `;
     // When that is, for a window.
-    const best = window && `Best at ${after(at(window.from), forecasts[0])}, to arrive ${after(at(window.from), forecasts.at(-1))}. `;
+    const best = window && `Best at ${after(from, leaving)}${zoneAgain(leaving)}, to arrive ${after(from, arriving)}${zoneOf(arriving)}. `;
     add(button, 'span', '', `${best ?? ''}${about}`);
   });
 }
