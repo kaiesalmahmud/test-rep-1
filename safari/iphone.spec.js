@@ -2212,6 +2212,8 @@ test('says beside a stop that it meets an alert, until something else changes', 
   await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
   await page.setViewportSize({ width: 320, height: 700 });
   await expectNoSidewaysScroll(page);
+  // The time to spend there keeps inside its row, whatever the width of the letters.
+  await expect.poll(() => page.getByLabel('Time here').evaluate((field) => field.getBoundingClientRect().right - field.closest('.what').getBoundingClientRect().right)).toBeLessThanOrEqual(0);
   await impact.getByRole('button', { name: 'Undo' }).tap();
   await expect(page.locator('#verdict')).toHaveText(/^Rain/);
   await expect(page.locator('#arrive')).toContainText('12:00 PM');
