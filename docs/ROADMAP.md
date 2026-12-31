@@ -37,7 +37,7 @@ Kaies turns `proposed` into `ready`.
 | --- | --- | --- | --- | --- |
 | [0058](../backlog/0058-slow-services.md) Show the weather while alerts are still being checked | High | E04 | 0046, 0053 | Done |
 | [0059](../backlog/0059-detailed-routes.md) Place forecasts evenly, and test detailed routes | Medium | E05 | - | Done |
-| [0060](../backlog/0060-less-work.md) Draw and store only what changed | Low | E02 | 0047 | Ready |
+| [0060](../backlog/0060-less-work.md) Draw and store only what changed | Low | E02 | 0047 | Done |
 | [0061](../backlog/0061-plan-and-view.md) Separate the plan, the answers and the page | Medium | E03 | 0047, 0052, 0053, 0054, 0056, 0058 | Ready |
 | [0062](../backlog/0062-browser-checks-first.md) Publish only after the browser tests pass | High | E07 | 0055 | Proposed |
 
@@ -99,7 +99,7 @@ Kaies turns `proposed` into `ready`.
 | F14 | The eleventh saved trip removes one | [0057](../backlog/0057-saved-limit.md) | Done |
 | F15 | The message about links misleads | [0067](../backlog/0067-link-help.md) | Ready |
 | E01 | One level for every departure | [0046](../backlog/0046-alerts-in-advice.md) | Done |
-| E02 | Work done twice | [0060](../backlog/0060-less-work.md) | Ready |
+| E02 | Work done twice | [0060](../backlog/0060-less-work.md) | Done |
 | E03 | Plan apart from the page | [0061](../backlog/0061-plan-and-view.md) | Ready |
 | E04 | Slow connections | [0058](../backlog/0058-slow-services.md), [0053](../backlog/0053-keep-working-trip.md) | Done |
 | E05 | Sparse and detailed routes | [0059](../backlog/0059-detailed-routes.md) | Done |

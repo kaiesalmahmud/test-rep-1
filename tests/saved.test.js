@@ -36,6 +36,17 @@ test('keeps alerts that are still being checked as not checked', () => {
   assert.deepEqual(snapshotOf(trip, false, false).official, { alerts: [], missing: 1, outside: 0, isPending: false });
 });
 
+test('writes a trip only when it changed', () => {
+  const storage = memory();
+  let written = 0;
+  const counting = { ...storage, setItem: (key, value) => { written += 1; storage.setItem(key, value); } };
+  for (const town of ['a', 'a', 'b', 'b', 'a']) keepLast(counting, { hash: '#', town });
+  assert.equal(written, 3);
+  saveTrip(counting, { id: 1 });
+  updateTrip(counting, { id: 1 });
+  assert.equal(written, 4);
+});
+
 test('updates and removes only what is saved', () => {
   const storage = memory();
   saveTrip(storage, { id: 'a' });
