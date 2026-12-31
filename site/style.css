@@ -204,7 +204,8 @@ body:has(#result:not([hidden])) #example { display: none; }
 #slide-line { position: relative; }
 #slide-line > div { position: absolute; inset: 1.125rem .875rem auto; }
 /* Ticks as on a clock, where the road has its dashes. */
-#slide-line > .hours { top: 1.75rem; height: .4375rem; border-right: 1.5px solid; background: linear-gradient(90deg, currentColor 1.5px, transparent 0) repeat-x; }
+#slide-line > .hours { top: 1.75rem; height: .4375rem; }
+#slide-line .hours span { position: absolute; height: 100%; margin-left: -.75px; border-left: 1.5px solid; }
 #slide-line .signs span { position: absolute; top: -1rem; margin-left: -1.25rem; scale: .8; }
 #slider .levels span { translate: 0 -50%; top: 50%; }
 /* Yellow alone is hard to see on a bright sky. */
@@ -527,6 +528,7 @@ body:has(#large-map[open]) { overflow: hidden; }
   #skip { right: .375rem; margin: 0; }
   #skip:focus { background: var(--page); }
   #strip .sky span:nth-child(even) { display: none; }
+  #slide-line .signs span { scale: .5; }
   /* The sign and the arrow stand above the words, which need the whole width. */
   #verdict, #worst-at { grid-column: 1 / -1; }
   #verdict:has(+ #worst-at:empty) { grid-row: 2; }

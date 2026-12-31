@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, departureFor } from '../site/js/leave.js';
+import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks, departureFor } from '../site/js/leave.js';
 import { offsetAt } from '../site/js/zones.js';
 
 const at = (text) => Date.parse(text) / 1000;
@@ -100,4 +100,23 @@ test('puts a sign on the worst stretches of the slider only', () => {
   assert.deepEqual(slideSigns(parts([1, 40], [2, 60], [1, 100])), [{ level: 2, at: 50 }]);
   // Two that are close share the sign of the longer one.
   assert.deepEqual(slideSigns(parts([0, 40], [2, 42], [0, 44], [2, 54], [0, 100])), [{ level: 2, at: 49 }]);
+});
+
+test('has a tick at each three hours of the clock', () => {
+  const clock = (seconds) => offsetAt('America/Chicago', seconds, 0);
+  const ticks = (now, departure) => {
+    const times = slideRange({ now, departure, offsetAt: clock }).map((time) => ({ departure: time }));
+    return slideTicks(times, clock).map((at) => {
+      const { departure: time } = times[Math.round((at * (times.length - 1)) / 100)];
+      return ((time + clock(time)) % 86400) / 3600;
+    });
+  };
+  const day = [0, 3, 6, 9, 12, 15, 18, 21];
+  // Leaving at 9:40, the first one is noon.
+  assert.deepEqual(ticks(at('2027-01-11T15:40:00Z'), at('2027-01-11T15:40:00Z')), [12, 15, 18, 21, 0, 3, 6, 9]);
+  // A later day, and the one with an hour more.
+  assert.deepEqual(ticks(at('2027-01-11T15:40:00Z'), at('2027-01-14T18:00:00Z')), day);
+  assert.deepEqual(ticks(at('2026-10-30T15:40:00Z'), at('2026-11-01T18:00:00Z')), day);
+  // As far as the forecast reaches, which can be before the first.
+  assert.deepEqual(slideTicks([at('2027-01-11T15:40:00Z'), at('2027-01-11T16:00:00Z')].map((departure) => ({ departure })), clock), []);
 });

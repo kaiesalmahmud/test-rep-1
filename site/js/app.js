@@ -2,7 +2,7 @@ import { parseDirectionsLink, LinkError, MissingStartError } from './link.js';
 import { expandShortLink, LookupError } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, FORECAST_DAYS } from './weather.js';
-import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns } from './leave.js';
+import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks } from './leave.js';
 import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
 import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
@@ -824,8 +824,11 @@ function showSlider(kept) {
     sign.style.left = `${at}%`;
     return sign;
   }));
-  // A tick for each three hours, as on a clock.
-  $('slider').querySelector('.hours').style.backgroundSize = `${600 / (times.length - 1)}% 100%`;
+  $('slider').querySelector('.hours').replaceChildren(...slideTicks(times, clockOf(start)).map((at) => {
+    const tick = add(null, 'span');
+    tick.style.left = `${at}%`;
+    return tick;
+  }));
   saySlide(shown);
 }
 
@@ -849,17 +852,17 @@ function slide() {
     // These are about the time before.
     $('advice').textContent = '';
     $('leave-later').hidden = true;
+    saySlide(shown);
   });
   const { waffles, scenic } = placesOn(shown);
   drawRoad(shown, waffles, scenic, units);
-  saySlide(shown);
   clearTimeout(slideTimer);
   slideTimer = setTimeout(endSlide, 300);
 }
 
 // The slider stays under the finger when the words above it take more or less room.
 function keepSlider(change) {
-  const top = () => $('slider').getBoundingClientRect().top;
+  const top = () => $('slide').getBoundingClientRect().top;
   const before = top();
   for (const id of ['sign', 'answer', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
   // The map on a computer would give and take room instead of letting the panel scroll.

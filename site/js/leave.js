@@ -5,7 +5,7 @@ const DAY = 24 * HOUR;
 const EVERY = 3 * HOUR;
 const MOST_DAYS = 7;
 const SLIDE_EVERY = HOUR / 2;
-const SIGN_GAP = 10; // Percent of the slider that one sign takes.
+const SIGN_GAP = 13; // Percent of the slider that one sign takes.
 
 // Days of times to leave, by the clock at the start. `offsetAt(seconds)` is how
 // far that clock is from UTC, which can change on the way. `rate(departure)` gives
@@ -69,6 +69,12 @@ export function slideSigns(parts) {
     if (signs.every((other) => Math.abs(other.at - at) >= SIGN_GAP)) signs.push({ level, at });
   }
   return signs.sort((a, b) => a.at - b.at);
+}
+
+// Where the slider has a tick, in percent of its length: at each three hours of the
+// clock, such as noon and 3 PM.
+export function slideTicks(times, offsetAt) {
+  return times.flatMap(({ departure }, i) => ((departure + offsetAt(departure)) % EVERY === 0 ? [(100 * i) / (times.length - 1)] : []));
 }
 
 // When to leave to arrive at the time in the field, which is by the clock at the

@@ -875,6 +875,7 @@ test('shows the drive for the time on the slider, which stays in place', async (
   await expect(page.locator('#slide-title')).toHaveText(/^When to leave\sMon\s9:00\sAM$/);
   await expect(page.locator('#slider .signs .mark')).toHaveCount(1);
   await expect(page.locator('#slider .signs .mark')).toHaveAttribute('data-level', '1');
+  await expect(page.locator('#slider .hours span')).toHaveCount(9);
   // While the finger moves, 15 hours on.
   const moved = await slider.evaluate((input) => {
     const top = () => input.getBoundingClientRect().top;
