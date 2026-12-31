@@ -131,8 +131,11 @@ tell that a real service has changed. Try those on an iPhone.
 
 Every change merged to `main` is published to GitHub Pages once the `check`
 and `safari` jobs pass. If one of them fails, the site stays as it was. After several
-merges in a row, only the newest is published, with all of them in it. To go back to an
-older version, revert the merge: running an old job again publishes nothing.
+merges in a row, only the newest is published, with all of them in it.
+
+To go back to an older version, revert the merge. In a hurry, run only the `deploy` job of
+the older run again: it publishes that version, until the next merge. So do not run an old
+`deploy` job again for any other reason.
 
 ## Publish the short link helper
 

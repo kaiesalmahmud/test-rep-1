@@ -13,7 +13,7 @@ protected, and Kaies has allowed the change.
 
 ## Acceptance criteria
 
-- [x] Only the newest merge is published, whatever the order in which the runs end
+- [x] Only the newest merge is published, whatever the order in which the runs end, unless someone runs an old `deploy` job again by hand
 - [x] The newest run is not cancelled because another one waits, and two never publish at once
 - [x] Pushes to other branches still run every check
 - [x] The README says what happens after several merges in a row
