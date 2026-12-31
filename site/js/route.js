@@ -13,7 +13,7 @@ export async function locateStops(stops, fetchFn = fetch) {
 }
 
 async function locate(stop, fetchFn) {
-  const response = await fetchFn(`https://photon.komoot.io/api/?limit=1&q=${encodeURIComponent(stop.name)}`);
+  const response = await fetchFn(`https://photon.komoot.io/api/?limit=1&q=${encodeURIComponent(stop.name)}`, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error('The place search is not answering. Try again in a minute.');
   const found = (await response.json()).features[0];
   if (!found) throw new Error(`Could not find “${stop.name}”. Try a link with a fuller address.`);
@@ -110,8 +110,11 @@ function decodeLine(text) {
 
 export async function getRoute(stops, fetchFn = fetch) {
   const path = stops.map((stop) => `${stop.lon},${stop.lat}`).join(';');
-  const response = await fetchFn(`https://router.project-osrm.org/route/v1/driving/${path}?overview=full&geometries=geojson&annotations=duration`);
-  const body = await response.json().catch(() => ({}));
+  const response = await fetchFn(`https://router.project-osrm.org/route/v1/driving/${path}?overview=full&geometries=geojson&annotations=duration`, { signal: AbortSignal.timeout(15000) });
+  const body = await response.json().catch((error) => {
+    if (error instanceof SyntaxError) return {};
+    throw error;
+  });
   if (body.code === 'NoRoute' || body.code === 'NoSegment') throw new Error('There is no driving route between these places.');
   if (body.code !== 'Ok') throw new Error('The route service is not answering. Try again in a minute.');
   const [route] = body.routes;

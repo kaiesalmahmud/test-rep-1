@@ -26,6 +26,8 @@ const $ = (id) => document.getElementById(id);
 const OLD = 3600; // Seconds after which a forecast is worth another look.
 const LOOKING = 'Looking for scenic stops…';
 const RISK = ['Fine', 'Take care', 'Hazardous'];
+// Calm weather alone does not make a drive fine.
+const riskOf = (level, { official }) => (level === 0 && official.isPending ? 'Alerts not checked yet' : RISK[level]);
 const KEY = { fine: RISK[0], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahead', night: 'Dark' };
 const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km`, view: (m) => (m < 1000 ? `${Math.round(m / 100) * 100 || 50} m` : `${(m / 1000).toFixed(1)} km`), snow: (cm) => `${Math.round(cm)} cm` };
 const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi`, view: (m) => `${Math.max(0.1, m / 1609).toFixed(1)} mi`, snow: (cm) => `${(cm / 2.54).toFixed(1)} in` };
@@ -69,6 +71,7 @@ $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => {
   drawExample();
   // While another route or time is looked up, whatever comes of it shows them.
+  clearShare();
   if (trip) show(trip);
 });
 $('trip').addEventListener('submit', (event) => {
@@ -305,6 +308,7 @@ function startOver() {
   const onShow = trip ?? held;
   const shown = onShow && !onShow.isOffline ? entryOf(onShow) : lastTrip(tabStorage);
   request += 1;
+  dropErrands();
   waffleRequest += 1;
   scenicRequest += 1;
   dropSlide();
@@ -359,6 +363,33 @@ function noteLeft() {
 
 // Where the viewer is, and not the one who shared the trip.
 const isOwnStart = ({ name, isShared }) => name === 'Your location' && !isShared;
+// The alerts of a trip that still waits for them. A copy that is kept says that they
+// could not be checked.
+const NOT_YET = { alerts: [], missing: 1, outside: 0, isPending: true };
+
+// What each check still asks the services, so that it can stop once nobody needs it.
+const errands = new Set();
+
+function dropErrands(kept) {
+  for (const errand of errands) {
+    if (errand === kept) continue;
+    errands.delete(errand);
+    errand.abort();
+  }
+}
+
+// Asks until the errand is dropped, or its own time is up. Older browsers know only the time.
+function askFor({ signal }) {
+  return (url, options) => fetch(url, { ...options, signal: AbortSignal.any?.([signal, options.signal]) ?? options.signal });
+}
+
+function nameFailure(error) {
+  if (error instanceof TypeError) return 'Could not reach the map or weather service. Check your connection and try again.';
+  // Browsers do not agree on the name.
+  if (['TimeoutError', 'AbortError'].includes(error.name)) return 'The map or weather service takes too long to answer. Try again in a minute.';
+  return error.message;
+}
+
 // The link and its start are what makes it the same trip.
 const idOf = ({ link, stops: [start] }) => tripId(link, start.name === 'Your location' ? start : undefined);
 const isSaved = (shown) => listTrips(storage).some(({ id }) => id === idOf(shown));
@@ -427,7 +458,8 @@ function keepSaved(shown) {
   keepForReload(entryOf(shown));
   // Chosen places are known only once their list has loaded.
   const isWaiting = ($('show-waffles').checked && !shown.route.waffles) || ($('show-scenic').checked && !shown.route.scenic);
-  if (isWaiting || !isSaved(shown)) return;
+  // The older copy may have alerts, which count more than a newer forecast.
+  if (isWaiting || shown.official.isPending || !isSaved(shown)) return;
   try {
     updateTrip(storage, entryOf(shown));
   } catch {
@@ -575,16 +607,24 @@ function forecastsFor(departure) {
   return forecasts;
 }
 
+// A better time to leave, if there is one. An alert can miss it or meet it, so there is
+// none until they are known, and none once the drive has begun.
+function betterFor(shown) {
+  const { samples, places, forecasts, isByArrival, isUnderWay, official } = shown;
+  if (official.isPending) return { better: null, hoursCompared: 0 };
+  const found = compareTimes(samples, places, forecasts[0].arrival, { isEarlier: isByArrival, notBefore: Date.now() / 1000, alertsFor: (then) => alertsFor(shown, then) });
+  return isUnderWay ? { ...found, better: null } : found;
+}
+
 // Shows the trip for another departure, from the forecast that is already here.
 // False if the forecast does not reach that far.
 function leaveAt(departure, { isByArrival = false, isUnderWay = false } = {}) {
   dropSlide();
-  const { samples, places } = trip;
   const forecasts = forecastsFor(departure);
   if (!forecasts) return false;
-  Object.assign(trip, { forecasts, isByArrival, isUnderWay }, compareTimes(samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000, alertsFor: (then) => alertsFor(trip, then) }));
-  // There is no other time to leave any more.
-  if (isUnderWay) Object.assign(trip, { better: null, isByArrival: false, arriveBy: null });
+  Object.assign(trip, { forecasts, isByArrival, isUnderWay }, isUnderWay ? { isByArrival: false, arriveBy: null } : {});
+  Object.assign(trip, betterFor(trip));
+  clearShare();
   setDeparture(departure);
   lastFound.departure = $('departure').value;
   // Late since the route was chosen, or only since a stop was.
@@ -615,15 +655,15 @@ async function update() {
   updating = shown;
   $('update-status').textContent = 'Updating…';
   showAge();
-  const { route, samples, forecasts, official } = shown;
+  const { route, samples, forecasts, official, errand } = shown;
   const answers = await Promise.all([
-    getForecasts(samples, forecasts[0].arrival),
-    getAlerts(route.points, samplePoints(route.points, route.duration)),
+    getForecasts(samples, forecasts[0].arrival, askFor(errand)),
+    getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)),
   ]).catch(() => null);
   if (updating === shown) updating = null;
   if (trip !== shown) return;
   // Known alerts stay until every question is answered, since the open one may be theirs.
-  const isKnown = answers && (!answers[1].missing || (!official.alerts.length && answers[1].missing <= official.missing));
+  const isKnown = answers && (!answers[1].missing || official.isPending || (!official.alerts.length && answers[1].missing <= official.missing));
   const isDone = isKnown && showUpdate(...answers);
   $('update-status').textContent = isDone ? '' : 'Could not update.';
   showAge();
@@ -732,7 +772,7 @@ function showSlider(shown) {
 
 function saySlide(shown) {
   const { level } = gravestOf(shown.forecasts, alertsFor(shown, shown.forecasts));
-  $('slide').setAttribute('aria-valuetext', `${formatTime(shown.forecasts[0])}, ${RISK[level]}`);
+  $('slide').setAttribute('aria-valuetext', `${formatTime(shown.forecasts[0])}, ${riskOf(level, shown)}`);
 }
 
 // Shows the drive for the time under the finger. The map and what takes longer
@@ -769,7 +809,7 @@ function dropSlide() {
 
 // How rough the drive is for other times to leave, one row for each day.
 function showLeaveTable(shown) {
-  const { forecasts } = shown;
+  const { forecasts, official } = shown;
   const [start] = forecasts;
   const chosen = start.arrival;
   const clock = clockOf(start);
@@ -789,13 +829,13 @@ function showLeaveTable(shown) {
     for (const { departure, level } of times) {
       const cell = add(row, 'td');
       if (level === null) continue;
-      const button = add(cell, 'button', '', ['✓', '!', '!!'][level]);
+      const button = add(cell, 'button', '', [official.isPending ? '?' : '✓', '!', '!!'][level]);
       button.type = 'button';
       button.dataset.level = level;
       button.dataset.leave = departure;
       const isEarly = isTooEarly(departure, now);
       button.classList.toggle('far', isEarly);
-      button.setAttribute('aria-label', `Leave ${formatTime(local(departure))}: ${RISK[level]}${isEarly ? ', less certain' : ''}`);
+      button.setAttribute('aria-label', `Leave ${formatTime(local(departure))}: ${riskOf(level, shown)}${isEarly ? ', less certain' : ''}`);
       button.setAttribute('aria-pressed', departure === chosen);
       button.addEventListener('click', () => {
         $('arrival-status').textContent = '';
@@ -814,6 +854,7 @@ function showLeaveTable(shown) {
 // what a shared link says about the trip, and `saved` the copy on this device.
 async function check(found, position, shared, saved, isUpdate = Boolean(found)) {
   const id = ++request;
+  const errand = new AbortController();
   waffleRequest += 1;
   scenicRequest += 1;
   const say = (text, isError = false) => {
@@ -830,6 +871,9 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
   isUpdate &&= !$('result').hidden;
   if (!isUpdate) hideResult();
   else held = trip ?? held;
+  // The trip that stays on show may still wait for its alerts.
+  dropErrands(held?.errand);
+  errands.add(errand);
   noteRoute('');
   $('result').inert = isUpdate;
   $('use-position').hidden = true;
@@ -845,7 +889,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     const { isUnderWay, isOld } = chosen;
     let { departure } = chosen;
     if (isOld && !isUpdate) setDeparture(departure);
-    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared, isOpened && opened.isShared);
+    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared, askFor(errand), isOpened && opened.isShared);
     const timed = timeTrip({ stops, route });
     // On another route, the time to arrive that was asked for stays, if it still can.
     const wanted = isUnderWay || isOld ? null : found?.arriveBy;
@@ -860,12 +904,14 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
       else say('Getting the forecast…');
     }
     // Alerts keep to the driving times, since the stops can change.
-    const [{ forecasts, places, fetched }, official] = await Promise.all([getForecasts(timed.samples, departure), getAlerts(route.points, samplePoints(route.points, route.duration))]);
+    let official = NOT_YET;
+    const asked = getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)).then((answer) => (official = answer));
+    const { forecasts, places, fetched } = await getForecasts(timed.samples, departure, askFor(errand));
     if (id !== request) return;
     say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`].join(' ').trim());
-    // Another time to leave can miss an alert or meet one, so it takes both answers.
-    const { better, hoursCompared } = compareTimes(timed.samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000, alertsFor: (then) => alertsFor({ official, ...timed }, then) });
-    trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival, isUnderWay, official };
+    trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival, isUnderWay, official, errand };
+    Object.assign(trip, betterFor(trip));
+    dropErrands(errand);
     held = null;
     if (isUpdate) forgetLink();
     // It is no longer the trip that was shared.
@@ -876,10 +922,12 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     if (trip.isRouteLate) noteRoute(nameLate(wanted, forecasts.at(-1)));
     $('arrival-status').textContent = '';
     $('update-status').textContent = '';
+    $('alerts-news').textContent = '';
     $('result').hidden = false;
     $('result').inert = false;
     const [wasFormOpen, isRoute] = [isFormOpen(), $('routes').contains(used)];
     showTripPage();
+    clearShare();
     show(trip);
     keepFocus(used, { isUpdate, isRoute, wasFormOpen });
     const shown = trip;
@@ -887,9 +935,11 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     addStates(trip);
     addWaffles(trip);
     addScenic(trip);
+    if (official.isPending) addAlerts(trip, asked);
   } catch (error) {
     if (id !== request) return;
-    const text = error instanceof TypeError ? 'Could not reach the map or weather service. Check your connection and try again.' : error.message;
+    dropErrands(held?.errand);
+    const text = nameFailure(error);
     if (isUpdate) {
       const isRoute = found && found.route !== held.route;
       say(isRoute ? '' : text, !isRoute);
@@ -960,6 +1010,7 @@ function hideResult() {
   held = null;
   clearShare();
   $('update-status').textContent = '';
+  $('alerts-news').textContent = '';
   $('result').hidden = true;
   $('result').inert = false;
   showChoice(null);
@@ -989,6 +1040,7 @@ function paintPage(rows) {
 function usePosition() {
   leaveNow();
   const id = ++request;
+  dropErrands((trip ?? held)?.errand);
   $('use-position').hidden = true;
   $('status').textContent = 'Finding your position…';
   $('status').classList.remove('error');
@@ -1014,15 +1066,15 @@ function usePosition() {
   );
 }
 
-async function findRoutes(say, position, shared, isStartShared) {
+async function findRoutes(say, position, shared, ask, isStartShared) {
   say('Finding the route…');
   const link = $('link').value;
-  const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink(link), position);
+  const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink(link, undefined, ask), position);
   // Google can put the place where a link was made into it, but one that was chosen since
   // comes first.
   if (named[0].name === 'Your location') Object.assign(named[0], position, isStartShared && { isShared: true });
-  const stops = await locateStops(named);
-  const routes = await getRoutes(stops, avoid);
+  const stops = await locateStops(named, ask);
+  const routes = await getRoutes(stops, avoid, ask);
   // The routes have no lasting name, but their lengths tell them apart.
   const isCloser = (a, b) => Math.abs(a.distance - shared.length) < Math.abs(b.distance - shared.length);
   const route = shared?.length ? routes.reduce((best, option) => (isCloser(option, best) ? option : best)) : routes[0];
@@ -1030,6 +1082,20 @@ async function findRoutes(say, position, shared, isStartShared) {
   route.scenicPicks = shared?.scenicPicks;
   stops.slice(1, -1).forEach((stop, i) => { stop.stay = shared?.stays[i]; });
   return { link, stops, routes, route, mode, avoid };
+}
+
+// Shows the alerts once they are known, which can be long after the forecast.
+async function addAlerts(shown, asked) {
+  const official = await asked;
+  // An update can have asked again, and been faster.
+  if (!shown.official.isPending) return;
+  shown.official = official;
+  Object.assign(shown, betterFor(shown));
+  if (trip !== shown) return;
+  endSlide();
+  keepScroll(() => show(shown));
+  const [first] = alertsFor(shown, shown.forecasts);
+  $('alerts-news').textContent = first ? `Official alert: ${first.event}` : $('alerts-status').textContent;
 }
 
 // Fills in town names once the list around each point has loaded.
@@ -1086,7 +1152,7 @@ function nameClock({ change, isExact }) {
 function showVerdict(shown, units) {
   const { level, worst, alert } = gravestOf(shown.forecasts, alertsFor(shown, shown.forecasts));
   const weather = nameWorst(worst, units);
-  if (level === 0) $('verdict').textContent = 'No rough weather expected';
+  if (level === 0) $('verdict').textContent = shown.official.isPending ? 'No rough weather in the forecast' : 'No rough weather expected';
   else if (alert) $('verdict').textContent = 'Official alert on this drive';
   else $('verdict').textContent = `${weather.charAt(0).toUpperCase()}${weather.slice(1)}${worst.town ? ` near ${worst.town}` : ''}`;
   if (level === 0) $('worst-at').textContent = '';
@@ -1154,6 +1220,7 @@ function showAlerts({ official, forecasts, isOffline }, alerts, units) {
     where.textContent = stretches.length === 1 ? whole : `${stretches.length} stretches from ${whole}`;
     more.textContent = others.length ? `Also ${others.map(({ event }) => event).join(', ')}` : '';
   }
+  $('result').classList.toggle('is-checking', Boolean(official.isPending));
   $('alerts-status').textContent = describeAlerts(alerts, { ...official, isAbroad: official.outside === forecasts.length, isOffline, isEarly: isTooEarly(forecasts[0].arrival, Date.now() / 1000) });
 }
 
@@ -1239,7 +1306,7 @@ async function addWaffles(shown) {
     if (place.chosen && countChanged(shown)) return;
     detourLines.get(place).textContent = nameDetour(place);
     showPlan(shown);
-  }, isShown);
+  }, isShown, askFor(shown.errand));
 }
 
 // Suggests scenic stops if the option is on. Which ones are best depends on their
@@ -1272,7 +1339,7 @@ async function addScenic(shown) {
   if (!$('show-scenic').checked) return;
   const unknown = route.scenic.filter((place) => place.detour === undefined);
   if (!unknown.length) return;
-  await measureDetours(route.points, unknown, avoid, (place, seconds) => { place.detour = seconds; }, isShown);
+  await measureDetours(route.points, unknown, avoid, (place, seconds) => { place.detour = seconds; }, isShown, askFor(shown.errand));
   if (!isShown() || countChanged(shown)) return;
   showPlaces(shown);
   keepSaved(shown);
@@ -1683,7 +1750,6 @@ function show(shown) {
   const units = chosenUnits();
   const { lines } = linesOf(shown);
   $('rules-note').hidden = lines.length === 0;
-  clearShare();
   // Another choice for a trip that starts where somebody else was.
   $('use-position').hidden = !stops[0].isShared;
   $('places').textContent = nameTrip(stops, true);
@@ -1698,12 +1764,14 @@ function show(shown) {
   $('open-routes').hidden = routes.length < 2;
   $('open-routes').textContent = routes.length === 2 ? 'Another route' : `${routes.length - 1} other routes`;
   if (routes.length < 2 && !$('routes').hidden) showChoice(null);
+  const place = [...$('route-list').children].indexOf(document.activeElement);
   $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
+  if (place >= 0) $('route-list').children[place]?.focus({ preventScroll: true });
   const worst = worstOf(forecasts);
   showVerdict(shown, units);
   const alerts = alertsFor(shown, forecasts);
   showAlerts(shown, alerts, units);
-  $('advice').textContent = isOffline || better ? '' : isUnderWay ? 'This trip has already started.' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
+  $('advice').textContent = isOffline || better ? '' : isUnderWay ? 'This trip has already started.' : shown.official.isPending ? '' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
   $('leave-later').hidden = !better;
   if (better) {
     $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead `;

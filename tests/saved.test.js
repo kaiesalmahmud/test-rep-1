@@ -31,6 +31,11 @@ test('names the trip that a new one would push out', async () => {
   assert.match(await readFile(new URL('../site/privacy.html', import.meta.url), 'utf8'), /up to ten trips/);
 });
 
+test('keeps alerts that are still being checked as not checked', () => {
+  const trip = { route: { points: [] }, official: { alerts: [], missing: 1, outside: 0, isPending: true } };
+  assert.deepEqual(snapshotOf(trip, false, false).official, { alerts: [], missing: 1, outside: 0, isPending: false });
+});
+
 test('updates and removes only what is saved', () => {
   const storage = memory();
   saveTrip(storage, { id: 'a' });

@@ -26,7 +26,7 @@ const BETWEEN = 8; // Degrees.
 
 let list;
 export function loadScenic(fetchFn = fetch) {
-  list ??= fetchFn('data/scenic.json').then(async (response) => {
+  list ??= fetchFn('data/scenic.json', { signal: AbortSignal.timeout(20000) }).then(async (response) => {
     if (!response.ok) throw new Error('The list of scenic stops did not load.');
     return (await response.json()).map(([lat, lon, name, fame, sunrise, sunset, detail]) => ({ lat, lon, name, fame, sunrise, sunset, detail }));
   }).catch((error) => {

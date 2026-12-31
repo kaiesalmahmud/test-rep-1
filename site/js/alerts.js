@@ -41,7 +41,7 @@ export async function getAlerts(points, samples, fetchFn = fetch) {
     ask({ status: 'actual', event: STORMS.join() }, (feature) => add(feature, stretchesInside(road, feature.geometry))),
     ...samples.map((sample) => ask({ status: 'actual', point: `${sample.lat.toFixed(4)},${sample.lon.toFixed(4)}` }, (feature) => add(feature, [{ from: sample, to: sample, isSample: true }]))),
   ]);
-  return { alerts: [...found.values()], missing, outside };
+  return { alerts: [...found.values()], asked: samples.length + 1, missing, outside };
 }
 
 function readAlert({ event, severity, senderName, onset, effective, ends, expires, description, instruction, parameters }) {
@@ -96,10 +96,12 @@ export function isTooEarly(departure, now) {
 
 // Says that there are no alerts, or what is not known about them. `isEarly` is for a
 // drive that is too far ahead for most of them.
-export function describeAlerts(alerts, { missing, outside, isAbroad, isOffline, isEarly }) {
+export function describeAlerts(alerts, { asked, missing, outside, isPending, isAbroad, isOffline, isEarly }) {
+  if (isPending) return 'Checking official alerts…';
   const notes = [];
+  const isPart = alerts.length > 0 || missing + outside < asked;
   if (isAbroad) notes.push('Official alerts cover the United States only.');
-  else if (missing || (isOffline && !alerts.length)) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
+  else if (missing || (isOffline && !alerts.length)) notes.push(`${isPart ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
   else if (isEarly) notes.push(`Too early for ${alerts.length ? 'other' : 'official'} alerts.`);
   else if (!alerts.length) notes.push('No official alerts for now.');
   if (outside && !isAbroad) notes.push('Alerts cover only the part in the United States.');
