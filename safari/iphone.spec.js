@@ -2066,6 +2066,66 @@ test('keeps the time to arrive with a stop and in another time zone', async ({ p
   await expect(page.locator('#arrive')).toContainText('6:00 PM');
 });
 
+test('says beside a stop what it changes, and takes it back', async ({ page }) => {
+  await showTrip(page);
+  // Half an hour can be made up for by leaving at once, but not the whole stop.
+  await arriveBy(page, '2027-01-11T12:20');
+  await showWaffles(page);
+  const stop = page.getByRole('checkbox', { name: /Waffle House, Midway/ });
+  await stop.tap();
+  const impact = page.locator('.impact');
+  await expect(impact.locator('p')).toHaveText('35 min longer, so you arrive at 12:55 PM. That is 35 min after the time you asked for.');
+  await expect(page.locator('#road > .waffle')).toContainText('35 min longer');
+  await expect(page.locator('#stop-news')).toHaveText('35 min longer, so you arrive at 12:55 PM.');
+  // A longer stay is compared with the one before.
+  await page.getByLabel('Time here').selectOption('60');
+  await expect(impact.locator('p')).toHaveText(/^30 min longer, so you arrive at 1:25\sPM\./);
+  await impact.getByRole('button', { name: 'Undo' }).tap();
+  await expect(page.locator('#arrive')).toContainText('12:55 PM');
+  await expect(page.getByLabel('Time here')).toHaveValue('30');
+  await expect(page.getByLabel('Time here')).toBeFocused();
+  await expect(impact).toHaveCount(0);
+  await expect(page.locator('#stop-news')).toHaveText('The trip is as it was.');
+  // Without the stop, the drive leaves in time again.
+  await stop.tap();
+  await expect(impact.locator('p')).toHaveText('35 min shorter, so you arrive at 12:20 PM.');
+  await impact.getByRole('button', { name: 'Undo' }).tap();
+  await expect(stop).toBeChecked();
+  await expect(stop).toBeFocused();
+  await expect(page.locator('#arrive')).toContainText('12:55 PM');
+  await expect(page.locator('#arrive-by')).toHaveValue('2027-01-11T12:20');
+  // With enough time, it leaves earlier instead.
+  await stop.tap();
+  await arriveBy(page, '2027-01-11T15:00');
+  await expect(impact).toHaveCount(0);
+  await stop.tap();
+  await expect(impact.locator('p')).toHaveText('35 min longer, so you leave at 11:25 AM to arrive at 3:00 PM.');
+  await impact.getByRole('button', { name: 'Undo' }).tap();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 12:00 PM');
+});
+
+test('says beside a stop that it meets an alert, until something else changes', async ({ page, context }) => {
+  await standInStorm(context, [STORM]);
+  await showTrip(page);
+  // An hour before the warning, a drive counts as meeting it.
+  await showWaffles(page);
+  await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
+  const impact = page.locator('.impact');
+  await expect(impact).toContainText('New on the way: Winter Storm Warning');
+  await expect(page.locator('#stop-news')).toHaveText(/arrive at 12:35\sPM\. New on the way: Winter Storm Warning$/);
+  await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expectNoSidewaysScroll(page);
+  await impact.getByRole('button', { name: 'Undo' }).tap();
+  await expect(page.locator('#verdict')).toHaveText(/^Rain/);
+  await expect(page.locator('#arrive')).toContainText('12:00 PM');
+  // Another time to leave has nothing to do with the stop.
+  await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
+  await expect(impact).toBeVisible();
+  await page.locator('#leave-later').tap();
+  await expect(impact).toHaveCount(0);
+});
+
 test('goes back to the time to arrive when the stop that made it too late is gone', async ({ page }) => {
   await showTrip(page);
   await arriveBy(page, '2027-01-11T12:20');

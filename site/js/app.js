@@ -7,7 +7,7 @@ import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
 import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, shift, withPauses } from './stops.js';
-import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, leaveAt, leavingFor, timeDrive } from './plan.js';
+import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, stopImpact, leaveAt, leavingFor, timeDrive } from './plan.js';
 import { lightAlong } from './sun.js';
 import { loadStates, stateLines, rulesChanged } from './states.js';
 import { isFarDay, markZones, nameZone } from './zones.js';
@@ -72,6 +72,9 @@ let slides = [];
 // The time to leave from before the times were compared, with the one to arrive if that was asked for.
 let compared;
 let newsTimer;
+let impactTimer;
+// The last change at a stop, with the trip as it was before: `shown`, `place`, `was`, `key`, `plan` and `drive`.
+let impact = null;
 let slideTimer;
 // What was unfolded on the first page.
 let isTyping = false;
@@ -275,6 +278,7 @@ for (const [id, addPlaces, list] of [['show-waffles', addWaffles, 'waffles'], ['
     if (!trip) return;
     // The list can take a while, and the page can load again before it is there. With the
     // list here, what is on show changes with the switch, and is kept as a whole.
+    impact = null;
     trip.plan = { ...trip.plan, kinds: chosenKinds() };
     if ($(id).checked && !trip.plan.route[list]) keepSaved(trip);
     forgetLink();
@@ -705,6 +709,7 @@ async function copy(text) {
 function pick(departure, wanted = null, isUnderWay = false) {
   // The page now shows more than the shared link it was opened with.
   forgetLink();
+  impact = null;
   return showPlan(leaveAt(trip.plan, departure, { arriveBy: wanted, isByArrival: Boolean(wanted), isUnderWay }));
 }
 
@@ -781,6 +786,8 @@ async function update() {
 // False if the new forecast does not reach the time to leave, which may be another by now.
 function showUpdate({ places, fetched }, official) {
   endSlide();
+  // It compares with the weather that was known then.
+  impact = null;
   const { plan } = trip;
   // By now the drive may have begun, even more than a day ago.
   const next = leaveAt(plan, plan.departure, { isByArrival: plan.isByArrival, isUnderWay: hasStarted(plan.departure) });
@@ -869,6 +876,7 @@ function saySlide(shown) {
 // follow once the slider rests, or is let go. What loads in between ends the move
 // first, so that it does not bring back the time before.
 function slide() {
+  impact = null;
   const forecasts = forecastsFor(slides[$('slide').value].departure);
   const shown = { ...viewOf(trip), forecasts };
   const units = chosenUnits();
@@ -1570,7 +1578,11 @@ function countChanged(shown) {
   const { pauses } = timeDrive(shown.plan);
   const list = (all) => all.map(({ time, seconds }) => `${time} ${seconds}`).join();
   if (list(pauses) === list(shown.drive.pauses)) return false;
-  if (recount()) return true;
+  if (recount()) {
+    sayImpact();
+    return true;
+  }
+  impact = null;
   for (const place of chosenOn(shown.plan)) place.chosen = false;
   recount();
   noteShare('There is no forecast that far ahead, so the places you ticked are no longer counted as stops.');
@@ -1578,16 +1590,78 @@ function countChanged(shown) {
 }
 
 // Changes the time at a stop, unless the forecast is too short for it.
-function changeStop(place, change) {
+function changeStop(place, change, key) {
   const before = Object.fromEntries(Object.keys(change).map((name) => [name, place[name]]));
+  impact = { shown: trip, place, was: before, key, plan: trip.plan, drive: trip.drive };
   Object.assign(place, change);
   if (recount()) {
     forgetLink();
+    sayImpact();
     return;
   }
+  impact = null;
   Object.assign(place, before);
   show(trip);
   noteShare('There is no forecast that far ahead, so this stop stays as it was.');
+}
+
+// Brings back the trip as it was before the last change at a stop.
+function undoStop() {
+  const { place, was, key, plan } = impact;
+  impact = null;
+  Object.assign(place, was);
+  showPlan(leaveAt(plan, plan.departure, { isByArrival: plan.isByArrival, isUnderWay: plan.isUnderWay || hasStarted(plan.departure) }));
+  if (plan.arriveBy) $('arrive-by').value = plan.arriveBy;
+  $('arrival-status').textContent = '';
+  [...$('road').querySelectorAll('[data-key]')].find((item) => item.dataset.key === key)?.focus({ preventScroll: true });
+  say('The trip is as it was.');
+}
+
+// What the last change at a stop did, in parts: how long, how late, and what is new.
+function impactParts() {
+  const units = chosenUnits();
+  const { forecasts } = trip.drive;
+  const { longer, isMoved, late, alert, worst } = stopImpact(impact, trip, trip.answers.official);
+  const [start, end] = [forecasts[0], forecasts.at(-1)];
+  const arrival = formatDay(start) === formatDay(end) ? formatClock(end) : formatTime(end);
+  const isSame = Math.abs(longer) < 30;
+  return {
+    time: isSame ? 'As long as before' : `${formatDuration(Math.abs(longer))} ${longer > 0 ? 'longer' : 'shorter'}`,
+    rest: isMoved ? `, so you leave at ${formatClock(start)} to arrive at ${arrival}.` : `, so you arrive at ${arrival}.`,
+    late: late >= 60 ? `That is ${formatDuration(late)} after the time you asked for.` : '',
+    news: alert ? `New on the way: ${alert.event}` : worst ? `New on the way: ${nameWorst(worst, units)}${worst.town ? ` near ${worst.town}` : ''}, ${formatClock(worst)}` : '',
+  };
+}
+
+const hasImpact = (place) => impact?.shown === trip && impact.place === place;
+
+// Stands beside the stop, since the sign with the times is out of sight there.
+function impactItem() {
+  const { time, rest, late, news } = impactParts();
+  const item = add(null, 'div', 'impact');
+  const text = add(item, 'div');
+  const line = add(text, 'p');
+  add(line, 'strong', '', time);
+  line.append([rest, late].filter(Boolean).join(' '));
+  if (news) add(text, 'p', 'news', news);
+  const button = add(item, 'button', '', 'Undo');
+  button.type = 'button';
+  button.dataset.key = 'undo stop';
+  button.addEventListener('click', undoStop);
+  return item;
+}
+
+function say(text) {
+  clearTimeout(impactTimer);
+  $('stop-news').textContent = '';
+  impactTimer = setTimeout(() => { $('stop-news').textContent = text; }, 600);
+}
+
+// Read out once for several changes in a row. How late it is has a message of its own.
+function sayImpact() {
+  if (impact?.shown !== trip) return;
+  const { time, rest, news } = impactParts();
+  say(`${time}${rest} ${news}`.trim());
 }
 
 // Unfolds the kinds of stops to choose from, or folds them.
@@ -1822,13 +1896,14 @@ function fillRow(what, row, forecasts, units, shown) {
   } else if (row.kind === 'stop') {
     placeLines.set(row.stop.place, add(what, 'strong', 'label', `Stop: ${nameStop(row.stop.place)}`));
     what.append(stayField(row.stop, 0, forecasts));
+    if (hasImpact(row.stop.place)) what.append(impactItem());
   } else if (row.kind === 'scenic') {
     what.append(...scenicRow(row.stop, forecasts, units));
   } else if (row.kind === 'waffle') {
     what.append(...waffleRow(row.waffle, forecasts));
   } else {
     const group = add(what, 'details', 'group');
-    group.open = row.waffles.some(({ place }) => place.chosen);
+    group.open = row.waffles.some(({ place }) => place.chosen || hasImpact(place));
     const summary = add(group, 'summary', '', `${row.waffles.length} Waffle Houses until ${units.distance(row.to.distance).replace(' ', '\u00a0')}`);
     summary.dataset.key = `group ${row.waffles[0].place.address}`;
     for (const place of row.waffles) group.append(...waffleRow(place, forecasts, `${units.distance(place.distance)}, ${formatClock(localTime(place, forecasts))}. `));
@@ -1910,9 +1985,9 @@ function tickRow(stop, text, key, forecasts) {
   box.type = 'checkbox';
   box.dataset.key = `stop ${key}`;
   box.checked = Boolean(place.chosen);
-  box.addEventListener('change', () => changeStop(place, { chosen: box.checked }));
+  box.addEventListener('change', () => changeStop(place, { chosen: box.checked }, box.dataset.key));
   label.append(text, box);
-  return place.chosen ? [label, stayField(stop, USUAL_STAY, forecasts)] : [label];
+  return [label, ...(place.chosen ? [stayField(stop, USUAL_STAY, forecasts)] : []), ...(hasImpact(place) ? [impactItem()] : [])];
 }
 
 // Sets the time spent at a stop, and says when the drive goes on.
@@ -1924,7 +1999,7 @@ function stayField({ distance, place }, usual, forecasts) {
   const stay = place.stay ?? usual;
   for (const minutes of new Set([...STAYS, stay].sort((a, b) => a - b))) add(select, 'option', '', minutes ? formatDuration(minutes * 60) : 'Not counted').value = minutes;
   select.value = stay;
-  select.addEventListener('change', () => changeStop(place, { stay: Number(select.value) }));
+  select.addEventListener('change', () => changeStop(place, { stay: Number(select.value) }, select.dataset.key));
   const pause = trip.drive.pauses.find((other) => other.place === place);
   if (pause) add(line, 'span', '', `Go on at ${formatClock(localTime({ time: pause.ends }, forecasts))}`);
   return line;
