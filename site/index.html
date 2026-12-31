@@ -150,8 +150,14 @@
           </form>
           <p id="arrival-status" role="status"></p>
           <div id="leave-choice">
-            <p class="note" id="leave-note">Or pick a time to leave. Each mark is the roughest weather or alert on that drive.</p>
-            <div id="leave-scroll"><table id="leave-table" aria-describedby="leave-note"></table></div>
+            <p class="note" id="leave-note">Or pick a time to leave<span id="leave-clock"></span>. Each mark is the roughest weather or alert on that drive.</p>
+            <div id="chosen">
+              <span class="mark level" aria-hidden="true"></span>
+              <p><strong></strong><span class="unseen"></span><span></span></p>
+            </div>
+            <p id="chosen-news" class="unseen" role="status"></p>
+            <div id="leave-scroll"><table id="leave-table" tabindex="-1" aria-describedby="leave-note"></table></div>
+            <button id="undo-time" type="button" hidden></button>
             <p class="note" id="leave-key"><span data-level="0">✓</span> Fine <span data-level="1">!</span> Take care <span data-level="2">!!</span> Hazardous</p>
             <p class="note" id="leave-far"><span class="far" data-level="0">✓</span> More than 3 days ahead: less certain, and too early for official alerts</p>
           </div>

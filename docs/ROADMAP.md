@@ -58,7 +58,7 @@ Kaies turns `proposed` into `ready`.
 | --- | --- | --- | --- | --- |
 | [0069](../backlog/0069-answer-first.md) Lead with the answer | High | Mobile results: decision, route to detail; concept items 1 to 3 | 0046, 0058 | Done |
 | [0070](../backlog/0070-two-scales.md) Tell the road from the clock | High | Mobile results: two horizontal scales; concept item 4 | 0069 | Done |
-| [0071](../backlog/0071-compare-the-week.md) Keep the trip in sight while comparing the week | Medium | F13 | 0069 | Ready |
+| [0071](../backlog/0071-compare-the-week.md) Keep the trip in sight while comparing the week | Medium | F13 | 0069 | Done |
 | [0072](../backlog/0072-desktop-layout.md) Use the width of a computer | Medium | Desktop results, N5 | 0069 | Ready |
 | [0073](../backlog/0073-first-visit.md) Say what the app does, and how to start | Medium | First visit | 0067 | Ready |
 | [0074](../backlog/0074-clear-controls.md) Name the controls for what they do | Medium | Mobile results: discoverable controls | 0069, 0071 | Ready |
@@ -95,7 +95,7 @@ Kaies turns `proposed` into `ready`.
 | F10 | The link to copy fills the phone | [0066](../backlog/0066-share-by-hand.md) | Done |
 | F11 | Focus leaves the map, and the strip needs a pointer | [0063](../backlog/0063-map-dialog.md), [0064](../backlog/0064-reach-the-road.md) | Done |
 | F12 | Large text breaks the page | [0065](../backlog/0065-large-text.md) | Done |
-| F13 | The week table loses the trip | [0071](../backlog/0071-compare-the-week.md) | Ready |
+| F13 | The week table loses the trip | [0071](../backlog/0071-compare-the-week.md) | Done |
 | F14 | The eleventh saved trip removes one | [0057](../backlog/0057-saved-limit.md) | Done |
 | F15 | The message about links misleads | [0067](../backlog/0067-link-help.md) | Done |
 | E01 | One level for every departure | [0046](../backlog/0046-alerts-in-advice.md) | Done |
