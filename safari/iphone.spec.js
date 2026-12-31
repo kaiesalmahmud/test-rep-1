@@ -3,6 +3,18 @@ import { standIn, forecast, drive, encodeLine, NOW, SHORT_LINK, FULL_LINK, WAFFL
 
 // Each test starts on the app's first page, and fails if a script does.
 const test = base.extend({
+  // The first picture that a new browser draws can take 15 seconds on GitHub's computers. It
+  // is drawn here, and not in the time of whichever test happens to come first.
+  drawnOnce: [async ({ browser }, use, { project }) => {
+    const context = await browser.newContext(project.use);
+    await standIn(context);
+    const page = await context.newPage();
+    await page.goto('./');
+    await page.reload();
+    await page.getByRole('tab', { name: 'Google Maps link' }).tap();
+    await context.close();
+    await use();
+  }, { scope: 'worker', auto: true, timeout: 60000 }],
   // The copy of the app for use without a connection has its own test.
   serviceWorkers: 'block',
   page: async ({ page, context }, use) => {
