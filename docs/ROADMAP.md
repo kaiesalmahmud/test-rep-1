@@ -17,7 +17,7 @@ Kaies turns `proposed` into `ready`.
 | [0047](../backlog/0047-forecast-age.md) Keep the time at which the forecast was really fetched | High | F03 | - | Done |
 | [0048](../backlog/0048-leaving-now.md) Leave now means the moment the button is pressed | High | F02 | - | Done |
 | [0049](../backlog/0049-missing-numbers.md) Never show a missing number as weather | High | F05, N3 | - | Done |
-| [0050](../backlog/0050-refresh-old-forecast.md) Say how old the forecast is, and update it | High | N1, phone concept item 5 | 0047 | Ready |
+| [0050](../backlog/0050-refresh-old-forecast.md) Say how old the forecast is, and update it | High | N1, phone concept item 5 | 0047 | Done |
 | [0051](../backlog/0051-far-ahead.md) Say when a time is too far ahead to be sure | Medium | N2 | 0046 | Ready |
 
 ### 2. Functional bugs and data integrity
@@ -115,7 +115,7 @@ Kaies turns `proposed` into `ready`.
 | Opportunity | Impact of a stop | [0077](../backlog/0077-stop-impact.md) | Proposed |
 | Opportunity | Route comparison | [0078](../backlog/0078-compare-routes.md) | Proposed |
 | Usability session | Try it with people | [0080](../backlog/0080-final-audit.md) | Proposed |
-| N1 | Weather and alerts never update while the page stays open | [0050](../backlog/0050-refresh-old-forecast.md) | Ready |
+| N1 | Weather and alerts never update while the page stays open | [0050](../backlog/0050-refresh-old-forecast.md) | Done |
 | N2 | The week table is as sure about next Sunday as about tonight | [0051](../backlog/0051-far-ahead.md) | Ready |
 | N3 | Missing wind or visibility counts as “Fine” | [0049](../backlog/0049-missing-numbers.md) | Done |
 | N4 | Dry stretches have a fold named “Rain and wind”, and single points can say “Until” their own time | [0075](../backlog/0075-road-events.md) | Proposed |

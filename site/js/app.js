@@ -4,7 +4,7 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
 import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, departureFor } from './leave.js';
 import { getAlerts, alertsAt, describeAlerts } from './alerts.js';
-import { worstOf, nameWorst, nameDangers, nameUnknown, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
+import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
@@ -23,6 +23,7 @@ import { example } from './example.js';
 import { drawIcon, weatherIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
+const OLD = 3600; // Seconds after which a forecast is worth another look.
 const LOOKING = 'Looking for scenic stops…';
 const RISK = ['Fine', 'Take care', 'Hazardous'];
 const KEY = { fine: RISK[0], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahead', night: 'Dark' };
@@ -48,6 +49,8 @@ let placeLines = new Map();
 let pointLines = new Map();
 let detourLines = new Map();
 let request = 0;
+// The trip that is getting new weather.
+let updating = null;
 let waffleRequest = 0;
 let scenicRequest = 0;
 let isPasting = false;
@@ -92,6 +95,17 @@ $('arrival').addEventListener('submit', (event) => {
 
 $('use-position').addEventListener('click', usePosition);
 $('share').addEventListener('click', share);
+$('update').addEventListener('click', () => {
+  $('places').focus({ preventScroll: true });
+  if (trip.isOffline) open(readShareLink(trip.entry.hash), trip.entry);
+  else update();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !trip) return;
+  showAge();
+  if (!trip.isOffline && ageOf(trip) >= OLD) update();
+});
+setInterval(showAge, 60000);
 $('show-worst').addEventListener('click', showWorst);
 $('alert-first').addEventListener('click', () => goToAlert(alertsFor(trip, trip.forecasts)[0]));
 for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
@@ -393,14 +407,15 @@ function showSaved() {
 }
 
 // Shows a saved trip as it was, when there is no way to get a new forecast.
-function showOffline({ snapshot, checked }) {
+function showOffline(entry) {
+  const { snapshot, checked } = entry;
   dropSlide();
   const { stops, route, pauses, fetched } = snapshot;
   // The road shows what the places and pauses hold, so they must be the same ones.
   const own = [...stops, ...route.waffles, ...route.scenic ?? []];
   const same = ({ name, address, lat, lon }) => own.find((place) => place.name === name && place.address === address && place.lat === lat && place.lon === lon);
   for (const pause of pauses) pause.place = same(pause.place);
-  trip = { ...snapshot, routes: [route], road: withPauses(route.points, pauses), better: null, hoursCompared: 0, checked, isOffline: true };
+  trip = { ...snapshot, routes: [route], road: withPauses(route.points, pauses), better: null, hoursCompared: 0, checked, isOffline: true, entry };
   $('show-waffles').checked = route.waffles.length > 0;
   $('show-scenic').checked = route.scenic?.length > 0;
   $('status').classList.remove('error');
@@ -494,6 +509,50 @@ function leaveAt(departure, { isByArrival = false, isUnderWay = false } = {}) {
   const shown = trip;
   addTowns(shown, () => trip === shown && shown.forecasts === forecasts);
   return true;
+}
+
+const ageOf = ({ fetched }) => Date.now() / 1000 - fetched;
+
+function showAge() {
+  if (!trip) return;
+  // Copies from earlier versions of the app do not know it.
+  $('checked').querySelector('span').textContent = trip.fetched ? `Weather checked ${nameAge(ageOf(trip))}.` : '';
+  // Without a signal, any time is good for another try.
+  $('update').hidden = trip === updating || !(trip.isOffline || ageOf(trip) >= OLD);
+}
+
+// Gets new weather and alerts for the trip on show, and changes nothing else about it.
+async function update() {
+  const shown = trip;
+  if (shown === updating) return;
+  updating = shown;
+  $('update-status').textContent = 'Updating…';
+  showAge();
+  const { route, samples, forecasts, official } = shown;
+  const answers = await Promise.all([
+    getForecasts(samples, forecasts[0].arrival),
+    getAlerts(route.points, samplePoints(route.points, route.duration)),
+  ]).catch(() => null);
+  if (updating === shown) updating = null;
+  if (trip !== shown) return;
+  // Known alerts stay until every question is answered, since the open one may be theirs.
+  const isKnown = answers && (!answers[1].missing || (!official.alerts.length && answers[1].missing <= official.missing));
+  const isDone = isKnown && showUpdate(...answers);
+  $('update-status').textContent = isDone ? '' : 'Could not update.';
+  showAge();
+}
+
+// False if the new forecast does not reach the time to leave, which may be another by now.
+function showUpdate({ places, fetched }, official) {
+  endSlide();
+  const { places: oldPlaces, fetched: oldFetched, official: oldOfficial, forecasts: [{ arrival: departure }], isByArrival } = trip;
+  Object.assign(trip, { places, fetched, official });
+  // By now the drive may have begun, even more than a day ago.
+  const isUnderWay = departure < Date.now() / 1000 - OLD;
+  let isShown;
+  keepScroll(() => { isShown = leaveAt(departure, { isByArrival, isUnderWay }); });
+  if (!isShown) Object.assign(trip, { places: oldPlaces, fetched: oldFetched, official: oldOfficial });
+  return isShown;
 }
 
 // Counts the time at the stops again. False if the forecast is too short for it.
@@ -691,6 +750,7 @@ async function check(found, position, shared, saved) {
     const { better, hoursCompared } = compareTimes(timed.samples, places, departure, { alertsFor: (then) => alertsFor({ official, ...timed }, then) });
     trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
     $('arrival-status').textContent = '';
+    $('update-status').textContent = '';
     $('result').hidden = false;
     $('result').inert = false;
     const wasFormOpen = isFormOpen();
@@ -732,6 +792,7 @@ function isFormOpen() {
 
 function hideResult() {
   $('share-status').textContent = '';
+  $('update-status').textContent = '';
   $('result').hidden = true;
   $('result').inert = false;
   showChoice(null);
@@ -1488,6 +1549,7 @@ function show(shown) {
   showPlaces(shown);
   // Changing a stop takes the forecast of other hours.
   if (isOffline) $('road').querySelectorAll('select, input').forEach((control) => { control.disabled = true; });
+  showAge();
   showSaveButton();
   keepSaved(shown);
 }
