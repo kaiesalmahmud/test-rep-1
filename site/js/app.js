@@ -1,11 +1,11 @@
 import { parseDirectionsLink, LinkError, MissingStartError } from './link.js';
-import { expandShortLink, LookupError } from './short-link.js';
+import { LookupError } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, FORECAST_DAYS, UNSURE } from './weather.js';
 import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks } from './leave.js';
 import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
 import { worstOf, nameWorst, nameDangers, nameUnknown, nameGaps, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter, nameChange } from './advice.js';
-import { readClipboard, mainAction } from './paste.js';
+import { asksForMore, expandLink, focusRoute, markLink, routeLink, showField, showRoute, startsHere } from './route-form.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, shift, withPauses } from './stops.js';
 import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, stopImpact, leaveAt, leaveOn, leavingFor, timeDrive } from './plan.js';
 import { lightAlong } from './sun.js';
@@ -71,7 +71,6 @@ let updating = null;
 let waffleRequest = 0;
 let scenicRequest = 0;
 let shareRequest = 0;
-let isPasting = false;
 // The times on the slider, and the timer that ends a move of it.
 let slides = [];
 // The time to leave from before the times were compared, with the one to arrive if that was asked for.
@@ -81,9 +80,10 @@ let impactTimer;
 // The last change at a stop, with the trip as it was before: `shown`, `place`, `was`, `key`, `plan` and `drive`.
 let impact = null;
 let slideTimer;
-// What was unfolded on the first page.
-let isTyping = false;
+// Whether a time to leave was asked for on the first page.
 let isTiming = false;
+// A trip that is changed shows its time, until that is emptied.
+let isEmptied = false;
 
 $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => {
@@ -94,18 +94,22 @@ $('units').addEventListener('change', () => {
 });
 $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
+  if (asksForMore()) return;
+  const link = routeLink();
   // The same link keeps its route for a new start time, while stops are chosen
   // on it, or while it is on show, unless it starts from where the viewer is.
   // Otherwise asking again looks everything up again.
   const onShow = trip ?? held;
-  const isPlanned = lastFound?.link === $('link').value
+  const isPlanned = lastFound?.link === link
     && (lastFound.departure !== $('departure').value || [...lastFound.stops, ...lastFound.route.waffles ?? [], ...lastFound.route.scenic ?? []].some(({ chosen, stay }) => chosen || stay)
       || (onShow && !isOwnStart(onShow.plan.stops[0])));
   // Only after that, since a later minute is no other start time.
   leaveNow();
   // The page now shows more than the shared link it was opened with.
   forgetLink();
-  check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
+  const from = opened?.link === link ? opened.from : undefined;
+  if (!isPlanned && !from && startsHere()) usePosition();
+  else check(isPlanned ? lastFound : null, from);
 });
 for (const button of offerButtons) button.addEventListener('click', () => {
   $('arrival-status').textContent = '';
@@ -200,77 +204,31 @@ $('open-map').addEventListener('click', openMap);
 $('peek').addEventListener('click', openMap);
 $('change').addEventListener('click', () => {
   showSaved();
+  // Its start may be another one since the route was filled in.
+  showRoute(trip.plan.link, trip.plan.stops[0].isShared);
   document.body.classList.add('is-changing');
+  isEmptied = false;
   fitForm();
   $('trip').focus();
   scrollTo(0, 0);
 });
 
-// Some browsers let a page read the clipboard, after asking.
-const canPaste = Boolean(navigator.clipboard?.read || navigator.clipboard?.readText);
-$('check').addEventListener('click', (event) => {
-  if (!mainAction($('link').value, canPaste).pastes) return;
-  event.preventDefault();
-  pasteLink();
-});
-$('paste').addEventListener('click', pasteLink);
-$('link').addEventListener('input', showLink);
-
-async function pasteLink() {
-  // A second tap must not make the phone ask twice.
-  if (isPasting) return;
-  isPasting = true;
-  // An empty answer and a refusal both leave pasting by hand.
-  const text = await readClipboard(navigator.clipboard).catch(() => '');
-  isPasting = false;
-  if (text) {
-    $('link').value = text;
-    showLink();
-    $('trip').requestSubmit();
-    return;
-  }
-  isTyping = true;
-  fitForm();
-  $('link').focus();
-  $('paste-status').textContent = 'Nothing was pasted. Touch and hold the link field, or right-click it, then choose Paste.';
-}
-
-// Fits the form to the link in it, or to none.
-function showLink() {
-  markLink(false);
-  $('paste-status').textContent = '';
-  const { pastes, label } = mainAction($('link').value, canPaste);
-  $('check').textContent = label;
-  $('paste').hidden = !canPaste || pastes;
-  fitForm();
-}
-
-// Ties what is wrong with the link to its field.
-function markLink(isWrong) {
-  if (isWrong) $('link').setAttribute('aria-invalid', 'true');
-  else $('link').removeAttribute('aria-invalid');
-  $('link').setAttribute('aria-describedby', isWrong ? 'status' : 'link-help');
-}
-
-// The first page keeps the link and the time to leave folded until they are needed.
-// A computer has room for the field of the link.
+// The first page says “Leaving now” until another time is asked for.
 function fitForm() {
-  // The field stays for who is about to paste into it.
-  if ($('link-part').contains(document.activeElement)) isTyping = true;
-  const isChanging = document.body.classList.contains('is-changing');
-  const [hasLink, hasTime] = [isTyping || isChanging || !canPaste || isWide.matches || Boolean($('link').value), isTiming || isChanging];
-  $('link-part').hidden = !hasLink;
-  $('type-link').hidden = hasLink;
+  const hasTime = isTiming || (document.body.classList.contains('is-changing') && !isEmptied);
   $('leaving-part').hidden = !hasTime;
   $('set-leaving').hidden = hasTime;
-  document.body.classList.add('has-started');
 }
-$('type-link').addEventListener('click', () => {
-  isTyping = true;
-  fitForm();
-  $('link').focus();
-});
 $('departure').addEventListener('input', () => { isTiming = true; });
+// Without a time, it is now again.
+$('departure').addEventListener('blur', () => {
+  if ($('departure').value) return;
+  // A date that is half emptied would hold back the form, unseen.
+  setUpDeparture();
+  isTiming = false;
+  isEmptied = true;
+  fitForm();
+});
 // It may have had the focus all along.
 for (const use of ['focus', 'pointerdown', 'keydown']) $('departure').addEventListener(use, moveLatest);
 $('set-leaving').addEventListener('click', () => {
@@ -279,8 +237,7 @@ $('set-leaving').addEventListener('click', () => {
   fitForm();
   $('departure').focus();
 });
-showLink();
-isWide.addEventListener('change', fitForm);
+fitForm();
 $('open-stops').addEventListener('click', () => showStopKinds($('stop-kinds').hidden));
 $('stop-kinds').addEventListener('change', nameStopsButton);
 for (const [id, addPlaces, list] of [['show-waffles', addWaffles, 'waffles'], ['show-scenic', addScenic, 'scenic']]) {
@@ -309,7 +266,8 @@ function setUpDeparture() {
 
 // The page may have been open for a while, so the time that it opened is not “now”.
 function leaveNow() {
-  if (!$('set-leaving').hidden) setUpDeparture();
+  if (!$('departure').value) isTiming = false;
+  if (!$('set-leaving').hidden || !$('departure').value) setUpDeparture();
 }
 
 // Never back, since a time beyond it can be known to be good.
@@ -343,8 +301,7 @@ function openLast() {
 }
 
 function open(shared, saved) {
-  $('link').value = shared.link;
-  showLink();
+  showRoute(shared.link, Boolean(shared.from) && (!saved || saved.isShared));
   if (shared.units) $('units').value = shared.units;
   drawExample();
   setDeparture(shared.leave ?? Date.now() / 1000);
@@ -397,17 +354,14 @@ function startOver() {
   if (tabStorage) dropLast(tabStorage);
   noteLeft();
   forgetLink();
-  $('link').value = '';
-  // Or its field would stay unfolded.
-  if ($('link-part').contains(document.activeElement)) document.activeElement.blur();
-  [isTyping, isTiming] = [false, false];
+  showRoute('');
+  isTiming = false;
   setUpDeparture();
   $('show-waffles').checked = false;
   $('show-scenic').checked = false;
   nameStopsButton();
   showStopKinds(false);
   hideResult();
-  showLink();
   $('status').textContent = '';
   $('progress').textContent = '';
   $('use-position').hidden = true;
@@ -591,7 +545,9 @@ function showSaved() {
         noteLeft();
       }
       showSaved();
-      ($('saved-list').querySelector('.remove') ?? ($('link-part').hidden ? $('type-link') : $('link'))).focus();
+      const next = $('saved-list').querySelector('.remove');
+      if (next) next.focus();
+      else focusRoute();
     });
     return item;
   }));
@@ -1021,7 +977,8 @@ function focusTime(departure) {
 // Checks the link in the form, or a route that was already found. `position` is
 // the viewer's own, for a link that starts from “Your location”. `shared` is
 // what a shared link says about the trip, and `saved` the copy on this device.
-async function check(found, position, shared, saved, isUpdate = Boolean(found)) {
+// `submitted` is the link that was asked about, since the form can change meanwhile.
+async function check(found, position, shared, saved, isUpdate = Boolean(found), submitted = routeLink()) {
   const id = ++request;
   const errand = new AbortController();
   waffleRequest += 1;
@@ -1039,7 +996,6 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
   if (map) resizeMap(false);
   // The same trip stays in place, out of use, until its new forecast is in.
   const used = document.activeElement;
-  const submitted = $('link').value;
   isUpdate &&= !$('result').hidden;
   if (!isUpdate) hideResult();
   else held = trip ?? held;
@@ -1053,7 +1009,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
   try {
     const typed = new Date($('departure').value) / 1000;
     // Not from the start that the viewer chose instead.
-    const isOpened = opened?.link === $('link').value && opened.from === position;
+    const isOpened = opened?.link === submitted && opened.from === position;
     const isShared = isOpened && opened.departure === $('departure').value;
     // Another route is for the same drive, which may have started by now.
     const known = found?.forecasts?.[0].arrival ?? (isShared ? opened.leave : undefined);
@@ -1061,7 +1017,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     const { isUnderWay, isOld } = chosen;
     let { departure } = chosen;
     if (isOld && !isUpdate) setDeparture(departure);
-    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared, askFor(errand), isOpened && opened.isShared);
+    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, submitted, position, shared, askFor(errand), isOpened && opened.isShared);
     if (id !== request) return;
     const kinds = chosenKinds();
     // On another route, the time to arrive that was asked for stays, if it still can.
@@ -1137,13 +1093,11 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
       return;
     }
     say(text, true);
-    if (!(error instanceof LinkError) || error instanceof LookupError || $('link').value !== submitted) return;
+    if (!(error instanceof LinkError) || error instanceof LookupError || routeLink() !== submitted) return;
+    showField();
     markLink(true);
     // Looking up a short link takes a while, and the viewer may have gone on.
     if (![used, document.body].includes(document.activeElement)) return;
-    // The field stays while it is cleared.
-    isTyping = true;
-    fitForm();
     $('link').focus();
     $('link').select();
   }
@@ -1259,8 +1213,10 @@ function usePosition() {
   $('use-position').hidden = true;
   $('status').textContent = 'Finding your position…';
   $('status').classList.remove('error');
+  // The other side of the form may be open by the time of the answer.
+  const [link, isFromTowns] = [routeLink(), startsHere()];
   const explain = () => {
-    $('status').textContent = 'Your position is not available. In Google Maps, type a place instead of “Your location” as the start, then copy the link again.';
+    $('status').textContent = `Your position is not available. ${isFromTowns ? 'Type a town in “From” instead.' : 'In Google Maps, type a place instead of “Your location” as the start, then copy the link again.'}`;
     $('status').classList.add('error');
     if (!trip) return;
     $('use-position').hidden = !trip.plan.stops[0].isShared;
@@ -1275,16 +1231,15 @@ function usePosition() {
   const unlessReplaced = (action) => (answer) => id === request && action(answer);
   navigator.geolocation.getCurrentPosition(
     // A trip on show stays until there is one from here.
-    unlessReplaced(({ coords }) => check(null, { lat: coords.latitude, lon: coords.longitude }, undefined, undefined, true)),
+    unlessReplaced(({ coords }) => check(null, { lat: coords.latitude, lon: coords.longitude }, undefined, undefined, true, link)),
     unlessReplaced(explain),
     { timeout: 15000, maximumAge: 300000 },
   );
 }
 
-async function findRoutes(say, position, shared, ask, isStartShared) {
+async function findRoutes(say, link, position, shared, ask, isStartShared) {
   say('Finding the route…');
-  const link = $('link').value;
-  const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink(link, undefined, ask), position);
+  const { stops: named, mode, avoid } = parseDirectionsLink(await expandLink(link, ask), position);
   // Google can put the place where a link was made into it, but one that was chosen since
   // comes first.
   if (named[0].name === 'Your location') Object.assign(named[0], position, isStartShared && { isShared: true });

@@ -1,6 +1,6 @@
 # Project
 
-- **Goal:** paste a Google Maps directions link and see the weather along the
+- **Goal:** type two towns or paste a Google Maps directions link, and see the weather along the
   drive, at the time you would reach each part of it.
 - **Must have:** reads full and short Google Maps directions links, shows the route on a map
   with the forecast along it, lets you choose when you leave, works on a phone,
@@ -48,6 +48,13 @@ once a year.
 Towns of about 1,000 people or more are files in `site/data/towns/`, one for each
 square of 10 degrees, from [GeoNames](https://www.geonames.org/export/) under CC BY 4.0.
 The page must credit it. `tools/update-towns.mjs` says how to refresh them.
+
+`site/data/us-towns.json` has the US ones among them by state, for the two fields on the
+first page. The same tool makes it. The browser loads the whole list once somebody uses a
+field, and searches it there, so nothing that is typed is sent anywhere. Two chosen towns
+become a Google Maps link with their positions (`site/js/town-search.js`), so the rest of
+the app knows only links, and Photon is not asked. Addresses, businesses and places in
+other countries need a pasted link.
 
 State outlines are `site/data/states.json`, from the US Census Bureau by way of
 us-atlas. `tools/update-states.mjs` says how to make the file. The driving rules

@@ -16,13 +16,27 @@ const test = base.extend({
   },
 });
 
-// The first page keeps the field folded where it can paste.
+// The link of the route on show makes room for another one first.
 async function typeLink(page, link) {
-  const unfold = page.getByRole('button', { name: 'Type a link' });
-  // A computer has the field from the start, a moment after the window gets its size.
-  if (page.viewportSize().width >= 960) await expect(unfold).toBeHidden();
-  if (await unfold.isVisible()) await unfold.tap();
-  await page.getByLabel('Google Maps directions link').fill(link);
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  const remove = page.getByRole('button', { name: 'Remove this route' });
+  if (await remove.isVisible()) await remove.tap();
+  await page.getByLabel('Google Maps link').fill(link);
+}
+
+// Puts a link where the browser keeps what was copied, and pastes it.
+async function pasteRoute(page, link) {
+  await page.evaluate((text) => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => text } });
+  }, link);
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  await page.getByRole('button', { name: 'Paste', exact: true }).tap();
+}
+
+// Types the start of a name and takes the suggestion.
+async function pickTown(page, field, text, name) {
+  await page.getByRole('combobox', { name: field }).fill(text);
+  await page.getByRole('option', { name }).tap();
 }
 
 async function expectRain(page) {
@@ -63,7 +77,13 @@ test('shows the weather for a short link that was copied as a link', async ({ pa
     Object.defineProperty(navigator, 'clipboard', { value: { read: async () => [item] } });
   }, SHORT_LINK);
   await page.reload();
-  await page.getByRole('button', { name: 'Paste link and show weather' }).tap();
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  await page.getByRole('button', { name: 'Paste', exact: true }).tap();
+  // It shows where the route leads, and waits.
+  await expect(page.locator('#found-from')).toHaveText('38.50, -99.00');
+  await expect(page.locator('#found-to')).toHaveText('38.50, -95.40');
+  await expect(page.locator('#result')).toBeHidden();
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await expectRain(page);
   await expect(page.locator('#totals')).toHaveText('3 h of driving, 200 mi');
   await expect(page.locator('#road > .weather')).toHaveCount(4);
@@ -138,24 +158,287 @@ test('says until when it lasts, though the clock goes back on the way', async ({
   await expect(page.locator('#road > .weather').nth(2).locator('summary')).toHaveText(/^Until 10:30\sAM MST$/);
 });
 
-test('starts with one button, and unfolds the fields that are asked for', async ({ page }) => {
-  // Some test browsers have no clipboard to paste from.
-  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => '' } }); });
+test('starts with two towns, and pastes a route only when asked', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.reads = 0;
+    Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => { window.reads += 1; return ''; } } });
+  });
   await page.reload();
-  const [link, leaving] = [page.getByLabel('Google Maps directions link'), page.getByLabel('Leaving', { exact: true })];
+  const [towns, route] = ['Set destination', 'Paste route'].map((name) => page.getByRole('tab', { name }));
+  const [link, leaving, show] = [page.getByLabel('Google Maps link'), page.getByLabel('Leaving', { exact: true }), page.getByRole('button', { name: 'Show weather', exact: true })];
+  await expect(towns).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('combobox', { name: 'From' })).toBeVisible();
   await expect(link).toBeHidden();
   await expect(leaving).toBeHidden();
-  await page.getByRole('button', { name: 'Type a link' }).tap();
-  await expect(link).toBeFocused();
+  const before = await show.boundingBox();
+  await route.tap();
+  await expect(link).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'From' })).toBeHidden();
+  expect(await page.evaluate(() => window.reads)).toBe(0);
+  // Nothing moves for a finger that is on its way to the button.
+  expect(await show.boundingBox()).toEqual(before);
   await page.getByRole('button', { name: 'Leaving now' }).tap();
   await expect(leaving).toBeFocused();
+  // On the narrowest screen the date takes a line of its own.
+  if (page.viewportSize().width > 352) expect(await show.boundingBox()).toEqual(before);
   await expectNoSidewaysScroll(page);
   // Pasting by hand needs the field.
-  await page.reload();
-  await page.getByRole('button', { name: 'Paste link and show weather' }).tap();
+  await page.getByRole('button', { name: 'Paste', exact: true }).tap();
   await expect(link).toBeFocused();
-  await expect(page.locator('#paste-status')).toContainText('Nothing was pasted');
+  await expect(page.locator('#plan-status')).toContainText('Nothing was pasted');
+  expect(await page.evaluate(() => window.reads)).toBe(1);
 });
+
+test('leaves now again once the time is emptied', async ({ page }) => {
+  await page.getByRole('button', { name: 'Leaving now' }).tap();
+  const leaving = page.getByLabel('Leaving', { exact: true });
+  await leaving.fill('2027-01-12T08:00');
+  await leaving.fill('');
+  await leaving.blur();
+  await expect(leaving).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Leaving now' })).toBeVisible();
+  await showTrip(page);
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+  // The same goes for a trip that is changed, also with the keyboard.
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
+  await leaving.fill('');
+  await leaving.press('Enter');
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
+  await leaving.fill('2027-01-12T08:00');
+  await leaving.fill('');
+  await leaving.blur();
+  await expect(leaving).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Leaving now' })).toBeVisible();
+});
+
+test('leaves now again when a changed trip gets a link that does not work', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
+  await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
+  await typeLink(page, 'https://example.com/');
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#status')).toContainText(/link/i);
+  await expect(page.getByLabel('Leaving', { exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Leaving now' })).toBeVisible();
+});
+
+test('shows the weather between two towns that were typed', async ({ page, context }) => {
+  const asked = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  const show = page.getByRole('button', { name: 'Show weather', exact: true });
+  await expect(page.locator('#road')).toBeEmpty();
+  expect(asked).not.toContain('/data/us-towns.json');
+  await pickTown(page, 'From', 'nashv', 'Nashville Tennessee');
+  // On to the other field, and no weather before it is asked for.
+  await expect(page.getByRole('combobox', { name: 'To' })).toBeFocused();
+  await pickTown(page, 'To', 'ashev', 'Asheville North Carolina');
+  await expect(page.getByRole('combobox', { name: 'To' })).toHaveValue('Asheville, NC');
+  await expect(page.getByRole('listbox')).toBeHidden();
+  await expectNoSidewaysScroll(page);
+  expect(asked).not.toContain('/route');
+  let route;
+  await context.route((url) => url.pathname === '/route', (question) => { route = question.request(); return question.fallback(); });
+  await show.tap();
+  await expectRain(page);
+  await expect(page.locator('#places')).toHaveText('Nashville to Asheville');
+  expect(decodeURIComponent(route.url()) + (route.postData() ?? '')).toContain('36.17');
+  expect(asked.filter((path) => path === '/data/us-towns.json')).toHaveLength(1);
+  // The towns are there again to change one of them, also after the page has loaded again.
+  await page.reload();
+  await expect(page.locator('#places')).toHaveText('Nashville to Asheville');
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
+  await expect(page.getByRole('combobox', { name: 'From' })).toHaveValue('Nashville, TN');
+  await page.getByRole('button', { name: 'Swap start and destination' }).tap();
+  await show.tap();
+  await expect(page.locator('#places')).toHaveText('Asheville to Nashville');
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await expect(page.getByRole('combobox', { name: 'From' })).toHaveValue('');
+});
+
+test('says which town is missing, and goes there', async ({ page }) => {
+  const [from, to] = ['From', 'To'].map((name) => page.getByRole('combobox', { name }));
+  const show = page.getByRole('button', { name: 'Show weather', exact: true });
+  const says = page.locator('#plan-status');
+  await show.tap();
+  await expect(says).toHaveText('Type where you start and where you are going.');
+  await expect(from).toBeFocused();
+  await from.fill('Macon');
+  await expect(page.getByRole('listbox').getByRole('option').first()).toHaveText('Macon Georgia');
+  await from.press('Escape');
+  await show.tap();
+  // A whole name needs no tap on the suggestion.
+  await expect(from).toHaveValue('Macon, GA');
+  await expect(says).toHaveText('Type where you are going, in “To”.');
+  await expect(to).toBeFocused();
+  await to.fill('Savan');
+  await expect(page.getByRole('listbox').getByRole('option').first()).toHaveText(/^Savannah Georgia$/);
+  await to.press('Escape');
+  await show.tap();
+  await expect(says).toHaveText('Pick a town from the suggestions in “To”.');
+  await to.fill('10 Made-up Street');
+  await expect(page.locator('#towns .none')).toHaveText('No US town with that name. For any other place, use “Paste route”.');
+  await to.press('Escape');
+  await show.tap();
+  await expect(says).toHaveText('No US town has the name in “To”.');
+  await pickTown(page, 'To', 'macon', 'Macon Georgia');
+  await show.tap();
+  await expect(says).toHaveText('Pick another town in “To”. It is the same as the start.');
+  await expect(page.locator('#result')).toBeHidden();
+  // The other side has its own word.
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  await expect(says).toBeEmpty();
+  await show.tap();
+  await expect(says).toHaveText('Paste the link of your route first.');
+  await expect(page.getByLabel('Google Maps link')).toBeFocused();
+  await expectNoSidewaysScroll(page);
+});
+
+test('takes the towns with the keyboard alone', async ({ page }) => {
+  const [from, to] = ['From', 'To'].map((name) => page.getByRole('combobox', { name }));
+  await from.focus();
+  await page.keyboard.type('portland');
+  await expect(page.getByRole('listbox').getByRole('option', { selected: true })).toHaveText('Portland Oregon');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('listbox').getByRole('option', { selected: true })).toHaveText('Portland Maine');
+  await expect(from).toHaveAttribute('aria-activedescendant', await page.getByRole('listbox').getByRole('option', { selected: true }).getAttribute('id'));
+  await page.keyboard.press('Enter');
+  await expect(from).toHaveValue('Portland, ME');
+  await expect(to).toBeFocused();
+  await page.keyboard.type('boston');
+  await expect(page.getByRole('listbox').getByRole('option', { selected: true })).toHaveText('Boston Massachusetts');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Show weather', exact: true })).toBeFocused();
+  await expect(page.locator('#result')).toBeHidden();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#places')).toHaveText('Portland to Boston');
+});
+
+test('takes the town that the arrows went to, or a whole name, without a tap on it', async ({ page }) => {
+  const [from, to] = ['From', 'To'].map((name) => page.getByRole('combobox', { name }));
+  await from.focus();
+  await page.keyboard.type('portland');
+  await expect(page.getByRole('listbox').getByRole('option', { selected: true })).toHaveText('Portland Oregon');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await expect(from).toHaveValue('Portland, ME');
+  await to.focus();
+  await page.keyboard.type('boston');
+  await expect(page.getByRole('listbox').getByRole('option').first()).toHaveText('Boston Massachusetts');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#places')).toHaveText('Portland to Boston');
+});
+
+test('forgets what was wrong with a link on the other side, and a lookup for another trip', async ({ page, context }) => {
+  const link = page.getByLabel('Google Maps link');
+  const help = 'In Google Maps, tap Share, then Copy.';
+  await pasteRoute(page, 'https://www.google.com/search?q=Austin');
+  await expect(link).toHaveAttribute('aria-invalid', 'true');
+  await page.getByRole('tab', { name: 'Set destination' }).tap();
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  await expect(link).not.toHaveAttribute('aria-invalid');
+  await expect(link).toHaveAccessibleDescription(help);
+  // A short link whose answer never comes.
+  await context.route((url) => url.hostname.startsWith('route-weather-links.'), () => {});
+  await pasteRoute(page, SHORT_LINK);
+  await expect(page.locator('#link-help')).toHaveText('Looking up the route…');
+  await page.getByRole('link', { name: 'Miami to Key West' }).tap();
+  await expect(page.locator('#places')).toHaveText('Miami to Key West');
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  await expect(link).toHaveAccessibleDescription(help);
+});
+
+test('changes between the sides with the arrows', async ({ page }) => {
+  const [towns, route] = ['Set destination', 'Paste route'].map((name) => page.getByRole('tab', { name }));
+  await towns.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(route).toBeFocused();
+  await expect(route).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Google Maps link')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(towns).toBeFocused();
+  await expect(page.getByRole('combobox', { name: 'From' })).toBeVisible();
+});
+
+test('starts from the own position when that is picked, and asks for it only with the weather', async ({ page }) => {
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (found, refuse) => { Object.assign(window, { found, refuse }); }; });
+  await page.reload();
+  const from = page.getByRole('combobox', { name: 'From' });
+  await from.tap();
+  await page.getByRole('option', { name: 'Your location' }).tap();
+  await pickTown(page, 'To', 'ashev', 'Asheville North Carolina');
+  expect(await page.evaluate(() => typeof window.refuse)).toBe('undefined');
+  const show = page.getByRole('button', { name: 'Show weather', exact: true });
+  await show.tap();
+  await expect(page.locator('#status')).toHaveText('Finding your position…');
+  // The answer is about what was asked, though the other side is open by now.
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  await page.evaluate(() => window.refuse());
+  await page.getByRole('tab', { name: 'Set destination' }).tap();
+  await expect(page.locator('#status')).toHaveText('Your position is not available. Type a town in “From” instead.');
+  await show.tap();
+  // Nor does the other side take the place of the trip that was asked for.
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  await page.evaluate(() => window.found({ coords: { latitude: 38.5, longitude: -99 } }));
+  await expectRain(page);
+  await expect(page.locator('#places')).toHaveText('Your location to Asheville');
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
+  await expect(from).toHaveValue('Your location');
+  // It has no name as the end of a drive.
+  await page.getByRole('button', { name: 'Swap start and destination' }).tap();
+  await expect(from).toHaveValue('Asheville, NC');
+  await expect(page.getByRole('combobox', { name: 'To' })).toHaveValue('');
+  await expect(page.locator('#plan-status')).toContainText('can only be the start');
+});
+
+test('does not take the start of somebody else for the position of the reader', async ({ page }) => {
+  const link = 'https://www.google.com/maps/dir//Ottawa,+KS/data=!4m7!4m6!1m0!1m3!2m2!1d-95.4!2d38.5!3e0';
+  await page.goto('about:blank');
+  await page.goto(`./#${new URLSearchParams({ link, leave: NOW / 1000, from: '38.5,-99', units: 'imperial' })}`);
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to Ottawa');
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
+  await expect(page.locator('#found-from')).toHaveText('Shared start');
+  await expect(page.locator('#found-to')).toHaveText('Ottawa, KS');
+});
+
+test('says when the list of towns does not load, and tries it again', async ({ page, context }) => {
+  const fail = (route) => route.abort();
+  await context.route('**/data/us-towns.json', fail);
+  const from = page.getByRole('combobox', { name: 'From' });
+  await from.fill('Macon');
+  await expect(page.locator('#plan-status')).toContainText('The list of towns did not load.');
+  await context.unroute('**/data/us-towns.json', fail);
+  await from.fill('Maco');
+  await expect(page.getByRole('option', { name: 'Macon Georgia' })).toBeVisible();
+  await expect(page.locator('#plan-status')).toBeEmpty();
+});
+
+test('names the ends of a pasted route, with its stops, and removes it', async ({ page }) => {
+  await pasteRoute(page, 'https://www.google.com/maps/dir/Macon,+GA/Dublin,+GA/Savannah,+GA/');
+  await expect(page.locator('#found-from')).toHaveText('Macon, GA');
+  await expect(page.locator('#found-to')).toHaveText('Savannah, GA');
+  await expect(page.locator('#found-between')).toHaveText(', after 1 stop');
+  await expect(page.getByRole('button', { name: 'Show weather', exact: true })).toBeFocused();
+  await expect(page.locator('#result')).toBeHidden();
+  // The other side keeps it for later.
+  await page.getByRole('tab', { name: 'Set destination' }).tap();
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
+  await expect(page.locator('#found-to')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove this route' }).tap();
+  await expect(page.getByLabel('Google Maps link')).toBeFocused();
+  await expect(page.getByLabel('Google Maps link')).toHaveValue('');
+});
+
+for (const [width, height] of [[393, 659], [320, 568]]) {
+  test(`has the sun and the button on the first screen of a phone, ${width} pixels wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByRole('button', { name: 'Show weather', exact: true })).toBeInViewport({ ratio: 1 });
+    if (height > 600) for (const part of ['.sun', '.hills', '.narrow .pin-far g']) await expect(page.locator(`#scene ${part}`)).toBeInViewport({ ratio: part === '.hills' ? 0.3 : 1 });
+    await expectNoSidewaysScroll(page);
+  });
+}
 
 test('leads the road of the first page into the example drive', async ({ page }) => {
   for (const [width, picture] of [[320, '.narrow'], [390, '.narrow'], [700, '.narrow'], [1280, '.broad']]) {
@@ -299,66 +582,23 @@ test('asks before a saved trip is pushed out', async ({ page }) => {
   expect(await ids()).toContain('other-9');
 });
 
-test('shows the field for the link at once on a computer, and folds it on a phone', async ({ page }) => {
-  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => '' } }); });
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.reload();
-  const link = page.getByLabel('Google Maps directions link');
-  await expect(link).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: 'Type a link' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Paste link and show weather' })).toBeInViewport({ ratio: 1 });
-  await page.setViewportSize({ width: 393, height: 852 });
-  await expect(link).toBeHidden();
-  await page.setViewportSize({ width: 1366, height: 768 });
-  // A link that is there stays in sight.
-  await expect(link).toBeVisible();
-  const setLink = (value) => link.evaluate((input, text) => { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); }, value);
-  await setLink(FULL_LINK);
-  const unfold = page.getByRole('button', { name: 'Type a link' });
-  // Two frames after the page has learned of its new size.
-  const narrow = async () => {
-    await page.setViewportSize({ width: 393, height: 852 });
-    await page.waitForFunction(() => !matchMedia('(min-width: 60rem)').matches);
-    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
-  };
-  await narrow();
-  await expect(link).toBeVisible();
-  await expect(link).toHaveValue(FULL_LINK);
-  await setLink('');
-  await expect(link).toBeHidden();
-  // Nor does the field go from under who is about to paste, as when a tablet is turned.
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await expect(link).toBeVisible();
-  await link.focus();
-  await narrow();
-  await expect(link).toBeFocused();
-  await expect(unfold).toBeHidden();
-  await link.fill(FULL_LINK);
-  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
-  await expectRain(page);
-});
-
-test('starts over with the field folded, though it was in use', async ({ page }) => {
-  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => '' } }); });
-  await page.reload();
+test('starts over with an empty form, though it was in use', async ({ page }) => {
   await showTrip(page);
   await page.locator('#change').tap();
-  const link = page.getByLabel('Google Maps directions link');
-  await link.focus();
+  await page.getByRole('button', { name: 'Remove this route' }).focus();
   // Safari leaves the focus there when a button is tapped.
   await page.locator('#new-trip').evaluate((button) => button.click());
-  await expect(page.getByRole('button', { name: 'Paste link and show weather' })).toBeVisible();
-  await expect(link).toBeHidden();
+  await expect(page.getByRole('combobox', { name: 'From' })).toBeVisible();
+  await expect(page.getByLabel('Google Maps link')).toBeHidden();
   await expect(page.locator('#trip')).toBeFocused();
   // It stays for who clears a link there.
-  await page.getByRole('button', { name: 'Type a link' }).tap();
-  await link.fill(FULL_LINK);
-  await link.fill('');
-  await expect(link).toBeFocused();
+  await typeLink(page, FULL_LINK);
+  await typeLink(page, '');
+  await expect(page.getByLabel('Google Maps link')).toBeVisible();
 });
 
 test('says what the app does, and that the drive in the picture is an example', async ({ page }) => {
-  await expect(page.locator('header')).toContainText('The weather along your driving route, timed to when you get there.');
+  await expect(page.locator('header')).toContainText('The weather at each mile, as you reach it.');
   const at = (part) => part.boundingBox();
   // Real large text makes the letters larger, but not the picture.
   for (const letters of ['', '24px']) {
@@ -385,7 +625,7 @@ test('says what the app does, and that the drive in the picture is an example', 
   }
 });
 
-test('goes on to the folded link when the last saved trip is removed', async ({ page }) => {
+test('goes on to the towns when the last saved trip is removed', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();
   await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
@@ -393,15 +633,15 @@ test('goes on to the folded link when the last saved trip is removed', async ({ 
   await page.goto('about:blank');
   await page.goto('./');
   await page.locator('#saved-list .remove').tap();
-  await expect(page.getByRole('button', { name: 'Type a link' })).toBeFocused();
+  await expect(page.getByRole('combobox', { name: 'From' })).toBeFocused();
 });
 
-test('goes on to the link in sight when the last saved trip is removed during a change', async ({ page }) => {
+test('goes on to the route in sight when the last saved trip is removed during a change', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();
   await page.getByRole('button', { name: 'Edit trip' }).tap();
   await page.locator('#saved-list .remove').tap();
-  await expect(page.getByLabel('Google Maps directions link')).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Remove this route' })).toBeFocused();
 });
 
 test('keeps the time in sight after a link that does not work', async ({ page }) => {
@@ -426,7 +666,7 @@ test('leads back to the field when the link does not work, and says how to get o
   await page.getByLabel('Leaving', { exact: true }).fill('2027-01-12T08:00');
   await typeLink(page, 'https://www.google.com/search?q=Austin');
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
-  const field = page.getByLabel('Google Maps directions link');
+  const field = page.getByLabel('Google Maps link');
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
   await expect(field).toHaveAccessibleDescription(/^In Google Maps, open Directions, then tap Share, then Copy link\. .*maps\.app\.goo\.gl works\./);
@@ -447,15 +687,14 @@ for (const way of ['pasted', 'shared']) {
   test(`keeps the field of a ${way} link that does not work while it is cleared`, async ({ page }) => {
     const wrong = 'https://www.google.com/search?q=Austin';
     if (way === 'pasted') {
-      await page.evaluate((text) => {
-        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => text } });
-      }, wrong);
-      await page.getByRole('button', { name: 'Paste link and show weather' }).tap();
+      await pasteRoute(page, wrong);
+      await expect(page.getByLabel('Google Maps link')).toHaveAccessibleDescription(/This is not a Google Maps directions link\.$/);
+      await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
     } else {
       await page.goto('about:blank');
       await page.goto(`./#link=${encodeURIComponent(wrong)}`);
     }
-    const field = page.getByLabel('Google Maps directions link');
+    const field = page.getByLabel('Google Maps link');
     await expect(field).toHaveAttribute('aria-invalid', 'true');
     await expect(field).toBeFocused();
     await page.keyboard.press('Backspace');
@@ -472,11 +711,11 @@ test('does not blame a short link that could not be looked up', async ({ page, c
   await typeLink(page, SHORT_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await expect(page.locator('#status')).toHaveText(/^Try the short link again\./);
-  await expect(page.getByLabel('Google Maps directions link')).not.toHaveAttribute('aria-invalid');
+  await expect(page.getByLabel('Google Maps link')).not.toHaveAttribute('aria-invalid');
 });
 
 for (const [name, act] of [
-  ['a newer link', async (page) => { await page.getByLabel('Google Maps directions link').fill(FULL_LINK); }],
+  ['a newer link', async (page) => { await page.getByLabel('Google Maps link').fill(FULL_LINK); }],
   ['the time to leave', async (page) => { await page.getByLabel('Leaving', { exact: true }).focus(); }],
 ]) {
   test(`leaves ${name} alone when an earlier link turns out wrong`, async ({ page, context }) => {
@@ -494,7 +733,7 @@ for (const [name, act] of [
     release();
     await expect(page.locator('#status')).toContainText('In Google Maps, open Directions');
     expect(await page.evaluate(() => document.activeElement.id)).toBe(focused);
-    const field = page.getByLabel('Google Maps directions link');
+    const field = page.getByLabel('Google Maps link');
     if (name === 'a newer link') {
       await expect(field).not.toHaveAttribute('aria-invalid');
       expect(await field.evaluate((input) => input.selectionEnd - input.selectionStart)).toBe(0);
@@ -509,7 +748,7 @@ test('says that a service failed without blaming the link', async ({ page, conte
   await typeLink(page, FULL_LINK);
   await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
   await expect(page.locator('#status')).toHaveText(/^Could not reach/);
-  await expect(page.getByLabel('Google Maps directions link')).not.toHaveAttribute('aria-invalid');
+  await expect(page.getByLabel('Google Maps link')).not.toHaveAttribute('aria-invalid');
 });
 
 test('groups the kinds of stops, and shows that one is on when folded', async ({ page }) => {
@@ -1525,12 +1764,9 @@ for (const [wait, time] of [[45, '9:45 AM'], [180, '12:00 PM']]) {
 }
 
 test('leaves now when a link is pasted into a page that was open for a while', async ({ page }) => {
-  await page.addInitScript((link) => {
-    Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => link } });
-  }, FULL_LINK);
-  await page.reload();
   await waitMinutes(page, 45);
-  await page.getByRole('button', { name: 'Paste link and show weather' }).tap();
+  await pasteRoute(page, FULL_LINK);
+  await showWeather(page);
   await expect(page.locator('#leave')).toContainText('Leave Mon 9:45 AM');
 });
 
@@ -3172,7 +3408,9 @@ test('plans a whole trip with the keyboard alone on a computer', async ({ page }
     expect(await target.evaluate((element) => [element, element.parentElement].some((shown) => getComputedStyle(shown).outlineStyle !== 'none'))).toBe(true);
   };
   const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
-  await goTo(page.getByLabel('Google Maps directions link'));
+  await goTo(page.getByRole('tab', { name: 'Set destination' }));
+  await page.keyboard.press('ArrowRight');
+  await goTo(page.getByLabel('Google Maps link'));
   await page.keyboard.type(FULL_LINK);
   await page.keyboard.press('Enter');
   await expectRain(page);
@@ -3374,7 +3612,7 @@ test('shows the sample trips as road signs beside each other, unlike the choices
   const tops = await samples.evaluateAll((all) => all.map((item) => item.getBoundingClientRect().top));
   expect(new Set(tops).size).toBe(1);
   await expect(samples.first()).toHaveCSS('background-color', 'rgb(11, 93, 59)');
-  await expect(page.locator('#type-link')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(page.locator('#set-leaving')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expectNoSidewaysScroll(page);
 });
 
@@ -3709,7 +3947,7 @@ test.describe('without a connection', () => {
 });
 
 test('explains itself below the example drive, but not on a trip', async ({ page }) => {
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Weathermile The weather along your driving route, timed to when you get there.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Weathermile The weather at each mile, as you reach it.');
   const how = page.locator('#how');
   await expect(how.getByRole('listitem')).toHaveCount(3);
   await expect(how.locator('details')).toHaveCount(4);
@@ -3759,7 +3997,6 @@ test('does not move the first page while it starts', async ({ page, context }) =
     start();
     await expect(page.locator('#example-road > li').first()).toBeAttached();
     await page.waitForLoadState('load');
-    await expect(page.locator('#link')).toBeVisible({ visible: width > 1000 });
     expect(await placeOf()).toBe(before);
     await context.unroute(/js\/app\.js/);
   }

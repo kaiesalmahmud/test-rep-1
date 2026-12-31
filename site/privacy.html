@@ -23,7 +23,7 @@
       <li><strong>Official alerts:</strong> the same points go to the US National Weather Service, for trips anywhere. <span class="address">api.weather.gov</span></li>
       <li><strong>Map:</strong> the map picture comes from OpenStreetMap, which can tell from it which area you are looking at. <span class="address">tile.openstreetmap.org</span></li>
       <li><strong>Short Google Maps links:</strong> a maps.app.goo.gl link goes to a small helper that we run on Cloudflare. It asks Google where the link leads, and does not save or log the link.</li>
-      <li><strong>The site itself:</strong> the pages come from GitHub, and so do the lists of towns, state lines, Waffle Houses and scenic stops. Your browser asks for the town lists of the areas you drive through, each about 700 miles (1,100 km) tall, so GitHub can tell roughly where the trip is, but not its places or times. The code that draws the map comes from cdnjs, which learns nothing about your trip. <span class="address">weathermile.com, cdnjs.cloudflare.com</span></li>
+      <li><strong>The site itself:</strong> the pages come from GitHub, and so do the lists of towns, state lines, Waffle Houses and scenic stops. Your browser asks for the town lists of the areas you drive through, each about 700 miles (1,100 km) tall, so GitHub can tell roughly where the trip is, but not its places or times. The list of US towns for the two fields is loaded as a whole and searched on your device, so what you type there is not sent. The code that draws the map comes from cdnjs, which learns nothing about your trip. <span class="address">weathermile.com, cdnjs.cloudflare.com</span></li>
     </ul>
 
     <h2>What they keep</h2>
@@ -33,7 +33,7 @@
     <p>A trip you save is kept in this browser, with its places, stops, times and last forecast, and your position if you used it as the start. We never receive it. There is room for up to ten trips, and the app asks before a new one takes the place of the oldest. A saved trip stays until you press Remove on the first page or clear the browser’s data for this site, and some browsers clear it themselves when you have not visited for a while. The trip you are looking at, and the last one you left with New trip, are also kept in their browser tab, so that you can get back to them. The browser clears that when you close the tab. The browser also keeps a copy of the app’s own files, including town lists for areas you looked at, so that it opens without a connection.</p>
 
     <h2>Your position and your clipboard</h2>
-    <p>The app asks for your position only when you press “Start from my position”. It is then used as the start of your trip, and sent like any other place in it. The app reads what you copied only when you press a button that pastes.</p>
+    <p>The app asks for your position only when you press “Start from my position”, or “Show weather” after you picked “Your location” as the start. It is then used as the start of your trip, and sent like any other place in it. The app reads what you copied only when you press a button that pastes.</p>
 
     <h2>Links you share</h2>
     <p>A shared link holds the places and times of your trip, and your position if you used it as the start. Anyone who has the link can see them. That part of the link is not sent to GitHub, but it can stay in your browser’s history.</p>
@@ -41,7 +41,7 @@
     <h2>Questions and problems</h2>
     <p>Write on the project’s <a href="https://github.com/kaiesalmahmud/weathermile/issues">public list of issues</a>, which needs a GitHub account. Everyone can read it, so leave out your trip and other personal details.</p>
 
-    <p>Last changed on December 30, 2026.</p>
+    <p>Last changed on December 31, 2026.</p>
   </main>
 </body>
 </html>
