@@ -29,7 +29,7 @@ Kaies turns `proposed` into `ready`.
 | [0054](../backlog/0054-route-after-reload.md) Keep the chosen route after the page loads again | High | F07 | - | Done |
 | [0055](../backlog/0055-reload-while-opening.md) Do not lose a trip that is still opening | Medium | E06 | - | Done |
 | [0056](../backlog/0056-shared-start.md) Name the start of a shared trip for the person who reads it | High | F08 | - | Done |
-| [0057](../backlog/0057-saved-limit.md) Ask before a saved trip is pushed out | Medium | F14 | - | Ready |
+| [0057](../backlog/0057-saved-limit.md) Ask before a saved trip is pushed out | Medium | F14 | - | Done |
 
 ### 3. Reliability and engineering
 
@@ -96,7 +96,7 @@ Kaies turns `proposed` into `ready`.
 | F11 | Focus leaves the map, and the strip needs a pointer | [0063](../backlog/0063-map-dialog.md), [0064](../backlog/0064-reach-the-road.md) | Ready |
 | F12 | Large text breaks the page | [0065](../backlog/0065-large-text.md) | Ready |
 | F13 | The week table loses the trip | [0071](../backlog/0071-compare-the-week.md) | Proposed |
-| F14 | The eleventh saved trip removes one | [0057](../backlog/0057-saved-limit.md) | Ready |
+| F14 | The eleventh saved trip removes one | [0057](../backlog/0057-saved-limit.md) | Done |
 | F15 | The message about links misleads | [0067](../backlog/0067-link-help.md) | Ready |
 | E01 | One level for every departure | [0046](../backlog/0046-alerts-in-advice.md) | Done |
 | E02 | Work done twice | [0060](../backlog/0060-less-work.md) | Ready |

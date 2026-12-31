@@ -23,6 +23,13 @@ export function saveTrip(storage, trip) {
   write(storage, KEY, [trip, ...listTrips(storage).filter(({ id }) => id !== trip.id)].slice(0, MOST));
 }
 
+// The one that goes when this trip is saved. Null if there is room, or if this one
+// is in the list already.
+export function tripToGo(storage, id) {
+  const trips = listTrips(storage);
+  return trips.length < MOST || trips.some((trip) => trip.id === id) ? null : trips.at(-1);
+}
+
 // The same trip in the same place of the list. Does nothing if it is not saved.
 export function updateTrip(storage, trip) {
   const trips = listTrips(storage);

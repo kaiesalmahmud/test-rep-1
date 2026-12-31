@@ -12,7 +12,7 @@ import { loadStates, stateLines, rulesChanged } from './states.js';
 import { markZones, nameZone, offsetAt } from './zones.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, tripId, readShareLink, chooseDeparture } from './share.js';
-import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, dropLast, leftTrip, keepLeft, snapshotOf } from './saved.js';
+import { listTrips, saveTrip, updateTrip, removeTrip, tripToGo, lastTrip, keepLast, dropLast, leftTrip, keepLeft, snapshotOf } from './saved.js';
 import { loadWaffleHouses, placesNear, choosePlaces, measureDetours, extraDriving, planLink, MAX_STOPS } from './waffles.js';
 import { loadScenic, scenicNear, pickScenic, lightAt } from './scenic.js';
 import { visibleMarkers, lineStretches, lineKey, MARKER_SIZE } from './markers.js';
@@ -106,8 +106,7 @@ $('share').addEventListener('click', () => {
     share();
     return;
   }
-  $('share-status').textContent = 'This link holds the exact place where the trip starts. Anyone who has it can see that.';
-  $('share-anyway').hidden = false;
+  ask('This link holds the exact place where the trip starts. Anyone who has it can see that.', 'share-anyway');
 });
 $('share-anyway').addEventListener('click', () => {
   clearShare();
@@ -130,6 +129,10 @@ $('alert-first').addEventListener('click', () => goToAlert(alertsFor(trip, trip.
 for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
 $('strip').addEventListener('click', goAlong);
 $('save').addEventListener('click', toggleSaved);
+$('replace-saved').addEventListener('click', () => {
+  $('save').focus({ preventScroll: true });
+  save($('replace-saved').value);
+});
 $('try-again').addEventListener('click', () => takeRoute(failedRoute));
 $('open-map').addEventListener('click', openMap);
 $('peek').addEventListener('click', openMap);
@@ -373,14 +376,31 @@ function entryOf(shown) {
 }
 
 function toggleSaved() {
+  if (!isSaved(trip)) {
+    save();
+    return;
+  }
   try {
-    if (isSaved(trip)) {
-      removeTrip(storage, idOf(trip));
-      noteShare('Removed from this device.');
-    } else {
-      saveTrip(storage, entryOf(trip));
-      noteShare('Saved on this device. It opens from the first page, also without a signal.');
-    }
+    removeTrip(storage, idOf(trip));
+    noteShare('Removed from this device.');
+  } catch {
+    noteShare('This browser does not let the app save trips.');
+  }
+  showSaveButton();
+}
+
+// With no room left, the trip that would go is named first. It only goes if it is
+// the one that was agreed to, since another tab may have changed the list.
+function save(agreed) {
+  const old = tripToGo(storage, idOf(trip));
+  if (old && old.id !== agreed) {
+    $('replace-saved').value = old.id;
+    ask(`There is room for ten saved trips. Saving this one removes the oldest: ${old.name}, leaving ${old.when}.`, 'replace-saved');
+    return;
+  }
+  try {
+    saveTrip(storage, entryOf(trip));
+    noteShare('Saved on this device. It opens from the first page, also without a signal.');
   } catch {
     noteShare('This browser does not let the app save trips.');
   }
@@ -508,6 +528,14 @@ async function share() {
 function clearShare() {
   $('share-status').textContent = '';
   $('share-anyway').hidden = true;
+  $('replace-saved').hidden = true;
+}
+
+// The question stays until it is answered or something else is said here.
+function ask(text, button) {
+  clearShare();
+  $('share-status').textContent = text;
+  $(button).hidden = false;
 }
 
 // The bar it stands in covers the road, so it leaves once it has been read.
