@@ -159,10 +159,18 @@ export function samplePoints(points, duration) {
   for (let n = 0; n <= gaps; n++) {
     const target = (duration * n) / gaps;
     while (i < points.length - 1 && points[i].time < target) i++;
-    const point = n === gaps ? points.at(-1) : points[i];
+    const [before, after] = [points[Math.max(0, i - 1)], points[i]];
+    // A straight road has no corner to stand at.
+    const point = n === gaps ? points.at(-1) : after.time <= target ? after : pointBetween((target - before.time) / (after.time - before.time), before, after);
     samples.push({ ...point, heading: headingAt(points, point.time) });
   }
   return samples;
+}
+
+// A place on a straight piece of road, a `part` of the way along it.
+export function pointBetween(part, from, to) {
+  const mix = (name) => from[name] + (to[name] - from[name]) * part;
+  return { lat: mix('lat'), lon: mix('lon'), time: mix('time'), distance: mix('distance'), ...(from.drive === undefined ? {} : { drive: mix('drive') }) };
 }
 
 // The way the road goes around a time, over a few minutes, since one bend says

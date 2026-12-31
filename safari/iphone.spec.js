@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import { standIn, forecast, drive, NOW, SHORT_LINK, FULL_LINK, WAFFLE_HOUSE } from './services.js';
+import { standIn, forecast, drive, encodeLine, NOW, SHORT_LINK, FULL_LINK, WAFFLE_HOUSE } from './services.js';
 
 // Each test starts on the app's first page, and fails if a script does.
 const test = base.extend({
@@ -79,7 +79,7 @@ test('fits the screen, before and after there is a trip', async ({ page }) => {
 
 test('tells the same weather once, and unfolds to each forecast', async ({ page }) => {
   await showTrip(page);
-  const rain = page.locator('#road > .weather').nth(1);
+  const rain = page.locator('#road > .weather').nth(2);
   await expect(rain).toContainText('Take care, near');
   await expect(rain.locator('.temperature')).toHaveText('46 to 50°F');
   await expect(rain.locator('.detail')).toBeHidden();
@@ -353,18 +353,53 @@ test('has the other times and routes side by side, and unfolds one of them', asy
 });
 
 test('says what to expect at a better time to leave', async ({ page, context }) => {
-  const dryFrom = Date.parse('2027-01-12T06:00:00Z') / 1000;
+  const dryFrom = Date.parse('2027-01-12T05:00:00Z') / 1000;
   await context.route((url) => url.hostname === 'api.open-meteo.com', (route) => {
     const places = forecast(new URL(route.request().url()).searchParams);
     for (const { hourly } of places) hourly.weather_code = hourly.weather_code.map((code, i) => (hourly.time[i] >= dryFrom ? 1 : code));
     return route.fulfill({ json: places });
   });
   await showTrip(page);
-  const later = page.getByRole('button', { name: /^Leave Mon\s11:00\sPM instead No rough weather, all in the dark$/ });
+  const later = page.getByRole('button', { name: /^Leave Mon\s10:00\sPM instead No rough weather, all in the dark$/ });
   await later.tap();
-  await expect(page.locator('#leave')).toContainText('Leave Mon 11:00 PM');
+  await expect(page.locator('#leave')).toContainText('Leave Mon 10:00 PM');
   await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
 });
+
+// A road as the services give it, with a corner every few hundred metres.
+function winding() {
+  const line = Array.from({ length: 1001 }, (_, i) => ({ lat: 38.5 + Math.sin(i / 7) / 200, lon: -99 + (3.6 * i) / 1000 }));
+  return { trip: { ...drive().trip, legs: [{ shape: encodeLine(line), maneuvers: [{ begin_shape_index: 0, end_shape_index: 1000, time: 10800, length: 322, street_names: ['Example Highway'] }] }] } };
+}
+
+for (const reader of ['America/Chicago', 'America/New_York']) {
+  test.describe(`read in ${reader}`, () => {
+    test.use({ timezoneId: reader });
+
+    test('shows a detailed route through two time zones by the clock of each place', async ({ page, context }) => {
+      await context.route((url) => url.hostname === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('/route'), (route) => route.fulfill({ json: winding() }));
+      const asked = [];
+      await context.route(isForecast, (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        asked.push(...query.get('longitude').split(',').map(Number));
+        const places = forecast(query);
+        // The west of the drive is an hour behind.
+        places.forEach((place, i) => { if (asked[i] < -98) Object.assign(place, { timezone: 'America/Denver', utc_offset_seconds: -7 * 3600 }); });
+        return route.fulfill({ json: places });
+      });
+      await typeLink(page, FULL_LINK);
+      await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+      await expect(page.locator('#leave')).toContainText('Leave Mon 8:00 AM');
+      await expect(page.locator('#arrive')).toContainText('Arrive Mon 12:00 PM');
+      await expect(page.locator('#road')).toContainText('goes forward 1 h');
+      await expect(page.locator('#worst-at')).toHaveText(/^Take care, Mon\s10:30\sAM, 100 mi in$/);
+      // Every half hour, to the corner of the road.
+      expect(asked.map((lon) => Math.round((lon + 99) * 10) / 10)).toEqual([0, 0.6, 1.2, 1.8, 2.4, 3, 3.6]);
+      await expect(page.locator('#road > .weather').first()).toContainText('8:00 AM');
+      await expectNoSidewaysScroll(page);
+    });
+  });
+}
 
 // Rain halfway until 11 AM, and a warning at the finish from 1:30 to 5 PM.
 async function standInStorm(context, features) {
@@ -914,8 +949,8 @@ test('says where the wind and the visibility are not known', async ({ page, cont
   const rows = page.locator('#road > .weather');
   await expect(rows.first()).toContainText('Wind gusts and visibility not known');
   // Rain needs care either way.
-  await expect(rows.nth(1)).toContainText('Rain');
-  await expect(rows.nth(1)).not.toContainText('not known');
+  await expect(rows.nth(2)).toContainText('Rain');
+  await expect(rows.nth(2)).not.toContainText('not known');
 });
 
 const showWeather = (page) => page.getByRole('button', { name: 'Show weather', exact: true }).tap();
@@ -1814,7 +1849,7 @@ test('makes an official alert stand out, also on the map', async ({ page, contex
   await expect(page.locator('#verdict')).toHaveText('Official alert on this drive');
   await expect(page.locator('#worst-at')).toHaveText('Hazardous');
   const alert = page.getByRole('button', { name: /^Winter Storm Warning/ });
-  await expect(alert).toContainText(/^Winter Storm Warning 3 stretches from 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM\s*$/);
+  await expect(alert).toContainText(/^Winter Storm Warning 0\smi to 200\smi, Mon\s9:00\sAM to 12:00\sPM\s*$/);
   await expect(alert).toHaveCSS('background-color', 'rgb(179, 35, 26)');
   // Danger comes before the small map.
   await expect(page.locator('#alert-first + #map-space')).toBeVisible();
