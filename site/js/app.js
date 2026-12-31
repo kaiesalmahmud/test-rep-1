@@ -143,6 +143,11 @@ $('replace-saved').addEventListener('click', () => {
   $('save').focus({ preventScroll: true });
   save($('replace-saved').value);
 });
+for (const type of ['focus', 'click']) $('share-link').addEventListener(type, ({ target }) => target.select());
+$('close-link').addEventListener('click', () => {
+  clearShare();
+  $('share').focus({ preventScroll: true });
+});
 $('try-again').addEventListener('click', () => takeRoute(failedRoute));
 $('open-map').addEventListener('click', openMap);
 $('peek').addEventListener('click', openMap);
@@ -582,14 +587,23 @@ async function share() {
       if (error.name === 'AbortError') return;
     }
   }
-  if (await copy(url)) noteShare(`Link copied. ${warning}`);
-  else $('share-status').textContent = `Copy this link to share the trip. ${warning} ${url}`;
+  if (await copy(url)) {
+    noteShare(`Link copied. ${warning}`);
+    return;
+  }
+  // Stays until it is closed, unlike a note.
+  clearShare();
+  $('share-status').textContent = `Copy this link. ${warning}`;
+  $('by-hand').hidden = false;
+  $('share-link').value = url;
+  $('share-link').focus({ preventScroll: true });
 }
 
 function clearShare() {
   $('share-status').textContent = '';
   $('share-anyway').hidden = true;
   $('replace-saved').hidden = true;
+  $('by-hand').hidden = true;
 }
 
 // The question stays until it is answered or something else is said here.

@@ -2030,6 +2030,47 @@ test('names where the arrow beside the answer goes, and says the drive only once
   await expect(page.locator('#strip :is(a, button, input, [tabindex])')).toHaveCount(0);
 });
 
+for (const [width, height] of [[320, 568], [393, 659], [1100, 800]]) {
+  test(`offers the link in one line when it cannot be copied, ${width} pixels wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => {
+      navigator.share = undefined;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error(); } } });
+    });
+    await typeLink(page, `${LONG_LINK}?notes=${'a'.repeat(1000)}`);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expectRain(page);
+    const share = page.getByRole('button', { name: 'Share', exact: true });
+    await share.tap();
+    const field = page.getByRole('textbox', { name: 'Link to this trip' });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAccessibleDescription('Copy this link. Anyone who has it can see the places in your trip.');
+    const [link, selected] = await field.evaluate((input) => [input.value, input.value.slice(input.selectionStart, input.selectionEnd)]);
+    expect(link.length).toBeGreaterThan(1000);
+    expect(selected).toBe(link);
+    if (width < 1000) expect((await page.locator('#bar').boundingBox()).height).toBeLessThan(height / 3);
+    await expectNoSidewaysScroll(page);
+    await expect(field).toBeInViewport({ ratio: 1 });
+    // It selects itself again after a tap in the middle.
+    await share.focus();
+    await field.tap();
+    expect(await field.evaluate((input) => input.selectionEnd - input.selectionStart)).toBe(link.length);
+    await page.getByRole('button', { name: 'Close', exact: true }).tap();
+    await expect(field).toBeHidden();
+    await expect(page.locator('#share-status')).toBeEmpty();
+    await expect(share).toBeFocused();
+    // Another note takes its place.
+    await share.tap();
+    await page.getByRole('button', { name: 'Save', exact: true }).tap();
+    await expect(page.locator('#share-status')).toContainText('Saved');
+    await expect(field).toBeHidden();
+    // It opens the same trip.
+    await page.goto('about:blank');
+    await page.goto(link);
+    await expectRain(page);
+  });
+}
+
 test('goes back to the first page for a new trip, and to the trip from there', async ({ page }) => {
   await showTrip(page);
   await showWaffles(page);
