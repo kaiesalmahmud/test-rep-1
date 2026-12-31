@@ -131,8 +131,8 @@ tell that a real service has changed. Try those on an iPhone.
 
 Every change merged to `main` is published to GitHub Pages once the `check`
 and `safari` jobs pass. If one of them fails, the site stays as it was. After several
-merges in a row, only the newest is published, with all of them in it. The runs before it
-are listed as cancelled.
+merges in a row, only the newest is published, with all of them in it. To go back to an
+older version, revert the merge: running an old job again publishes nothing.
 
 ## Publish the short link helper
 

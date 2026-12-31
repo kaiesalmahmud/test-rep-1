@@ -13,10 +13,11 @@ protected, and Kaies has allowed the change.
 
 ## Acceptance criteria
 
-- [x] A newer merge to `main` stops the run of an older one, so an older version is never published after it
+- [x] Only the newest merge is published, whatever the order in which the runs end
+- [x] A run is not cancelled because another one waits
 - [x] Pushes to other branches still run every check
-- [x] The README says what happens to the older runs
+- [x] The README says what happens after several merges in a row
 
 ## How to check
 
-Push twice within a minute to a trial branch that is treated like `main`.
+Push twice in a row to a trial branch that is treated like `main`, and look at the `deploy` job of both.
