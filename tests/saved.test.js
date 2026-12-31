@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
-import { listTrips, saveTrip, updateTrip, removeTrip, lastTrip, keepLast, dropLast, leftTrip, keepLeft, snapshotOf } from '../site/js/saved.js';
+import { listTrips, saveTrip, updateTrip, removeTrip, tripToGo, lastTrip, keepLast, dropLast, leftTrip, keepLeft, snapshotOf } from '../site/js/saved.js';
 
 const memory = (start) => {
   const kept = new Map(start ? [['trips', start]] : []);
@@ -15,6 +15,20 @@ test('keeps the newest trips first, each once', () => {
   assert.deepEqual(ids(storage), ['a', 'b']);
   for (let i = 0; i < 12; i++) saveTrip(storage, { id: i });
   assert.deepEqual(ids(storage), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+});
+
+test('names the trip that a new one would push out', async () => {
+  const storage = memory();
+  for (let i = 0; i < 9; i++) saveTrip(storage, { id: i });
+  assert.equal(tripToGo(storage, 'new'), null);
+  saveTrip(storage, { id: 9 });
+  assert.deepEqual(tripToGo(storage, 'new'), { id: 0 });
+  // One that is in the list takes no more room.
+  assert.equal(tripToGo(storage, 0), null);
+  assert.equal(tripToGo(null, 'new'), null);
+  saveTrip(storage, { id: 0 });
+  assert.deepEqual(ids(storage), [0, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.match(await readFile(new URL('../site/privacy.html', import.meta.url), 'utf8'), /up to ten trips/);
 });
 
 test('updates and removes only what is saved', () => {

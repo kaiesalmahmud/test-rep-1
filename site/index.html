@@ -168,7 +168,8 @@
             <label><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3v18M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M16.5 21v-7M16.5 14c-2 0-2.5-2-2.5-5s1-6 2.5-6z"/></svg><span><strong>Waffle Houses</strong> <small>With the detour to each</small></span><input id="show-waffles" type="checkbox" role="switch"></label>
           </div>
           <p id="share-status" role="status"></p>
-          <button id="share-anyway" type="button" hidden>Share it anyway</button>
+          <button id="share-anyway" type="button" aria-describedby="share-status" hidden>Share it anyway</button>
+          <button id="replace-saved" type="button" aria-describedby="share-status" hidden>Replace it</button>
           <p id="scenic-status" role="status"></p>
           <p id="waffle-status" role="status"></p>
         </div>

@@ -193,6 +193,61 @@ test('folds the rules of a state, and keeps two times into one state apart', asy
   await expect(lines.last().locator('.rules')).toBeHidden();
 });
 
+test('asks before a saved trip is pushed out', async ({ page }) => {
+  await showTrip(page);
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const replace = page.getByRole('button', { name: 'Replace it' });
+  const ids = () => page.evaluate(() => JSON.parse(localStorage.getItem('trips')).map(({ id }) => id));
+  await save.tap();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.evaluate(() => {
+    const [entry] = JSON.parse(localStorage.getItem('trips'));
+    localStorage.setItem('trips', JSON.stringify([...Array(10)].map((_, i) => ({ ...entry, id: `other-${i}`, name: `Town ${i} to Boston` }))));
+  });
+  await page.reload();
+  await save.tap();
+  await expect(page.locator('#share-status')).toContainText('Town 9 to Boston');
+  await expectNoSidewaysScroll(page);
+  await expect(replace).toHaveAccessibleDescription(/Town 9 to Boston/);
+  // Sharing asks nothing about it, also when the link cannot be copied.
+  await page.evaluate(() => {
+    navigator.share = undefined;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error(); } } });
+  });
+  await page.getByRole('button', { name: 'Share', exact: true }).tap();
+  await expect(page.locator('#share-status')).toContainText('Copy this link');
+  await expect(replace).toBeHidden();
+  // Without room for it, nothing goes.
+  await page.evaluate(() => {
+    window.setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException('', 'QuotaExceededError'); };
+  });
+  await save.tap();
+  await replace.tap();
+  await expect(page.locator('#share-status')).toHaveText('This browser has no room left for this trip, so nothing was saved or removed.');
+  await page.evaluate(() => { Storage.prototype.setItem = window.setItem; });
+  expect(await ids()).toContain('other-9');
+  await save.tap();
+  // Pressing the same button again is no answer, and neither is doing something else.
+  await save.tap();
+  await page.getByRole('button', { name: 'Share', exact: true }).tap();
+  await expect(replace).toBeHidden();
+  expect(await ids()).toHaveLength(10);
+  expect(await ids()).toContain('other-9');
+  await save.tap();
+  // Another tab made another one the oldest.
+  await page.evaluate(() => { localStorage.setItem('trips', JSON.stringify(JSON.parse(localStorage.getItem('trips')).reverse())); });
+  await replace.tap();
+  await expect(page.locator('#share-status')).toContainText('Town 0 to Boston');
+  expect(await ids()).toContain('other-0');
+  await replace.tap();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeFocused();
+  await expect(replace).toBeHidden();
+  expect(await ids()).toHaveLength(10);
+  expect(await ids()).not.toContain('other-0');
+  expect(await ids()).toContain('other-9');
+});
+
 test('goes on to the folded link when the last saved trip is removed', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();
