@@ -1941,7 +1941,7 @@ for (const width of [160, 196, 274, 318]) {
       const box = button.getBoundingClientRect();
       const day = button.closest('tr').querySelector('th').getBoundingClientRect();
       const { left, right } = document.getElementById('leave-scroll').getBoundingClientRect();
-      return Math.max(day.right - box.left, left + 5 - box.left, box.right + 5 - right, 0);
+      return Math.max(day.right + 5 - box.left, left + 5 - box.left, box.right + 5 - right, 0);
     });
     await expect.poll(() => hidden(week.locator('[aria-pressed="true"]'))).toBeLessThanOrEqual(1);
     // No day or hour runs into the next one.
