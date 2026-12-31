@@ -71,6 +71,8 @@ $('trip').addEventListener('submit', (event) => {
   const isPlanned = lastFound?.link === $('link').value
     && (lastFound.departure !== $('departure').value || [...lastFound.stops, ...lastFound.route.waffles ?? [], ...lastFound.route.scenic ?? []].some(({ chosen, stay }) => chosen || stay)
       || (trip && trip.stops[0].name !== 'Your location'));
+  // Only after that, since a later minute is no other start time.
+  leaveNow();
   // The page now shows more than the shared link it was opened with.
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
@@ -158,7 +160,9 @@ $('type-link').addEventListener('click', () => {
   $('link').focus();
 });
 $('departure').addEventListener('input', () => { isTiming = true; });
+$('departure').addEventListener('focus', moveLatest);
 $('set-leaving').addEventListener('click', () => {
+  leaveNow();
   isTiming = true;
   fitForm();
   $('departure').focus();
@@ -174,7 +178,19 @@ const toInput = (date) => new Date(date - date.getTimezoneOffset() * 60000).toIS
 
 function setUpDeparture() {
   $('departure').value = toInput(new Date());
-  $('departure').max = toInput(new Date(Date.now() + FORECAST_DAYS * 86400000));
+  $('departure').max = '';
+  moveLatest();
+}
+
+// The page may have been open for a while, so the time that it opened is not “now”.
+function leaveNow() {
+  if (!$('set-leaving').hidden) setUpDeparture();
+}
+
+// Never back, since a time beyond it can be known to be good.
+function moveLatest() {
+  const latest = toInput(new Date(Date.now() + FORECAST_DAYS * 86400000));
+  if (latest > $('departure').max) $('departure').max = latest;
 }
 setUpDeparture();
 
@@ -742,6 +758,7 @@ function paintPage(rows) {
 
 // The browser asks for permission here, so only a click may lead to it.
 function usePosition() {
+  leaveNow();
   const id = ++request;
   $('use-position').hidden = true;
   $('status').textContent = 'Finding your position…';

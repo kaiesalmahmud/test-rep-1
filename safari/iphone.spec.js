@@ -464,6 +464,71 @@ test('keeps the knob in place on a later day, also when a list loads while it mo
   await expect(slider).toHaveValue('16');
 });
 
+// The clock moves on while the page stays open.
+const waitMinutes = (page, minutes) => page.clock.setFixedTime(NOW.getTime() + minutes * 60000);
+const showWeather = (page) => page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+
+for (const [wait, time] of [[45, '9:45 AM'], [180, '12:00 PM']]) {
+  test(`leaves now, also when the page was opened ${wait} minutes ago`, async ({ page }) => {
+    await waitMinutes(page, wait);
+    await typeLink(page, FULL_LINK);
+    await expect(page.getByRole('button', { name: 'Leaving now' })).toBeVisible();
+    await showWeather(page);
+    await expect(page.locator('#leave')).toContainText(`Leave Mon ${time}`);
+  });
+}
+
+test('leaves now when a link is pasted into a page that was open for a while', async ({ page }) => {
+  await page.addInitScript((link) => {
+    Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => link } });
+  }, FULL_LINK);
+  await page.reload();
+  await waitMinutes(page, 45);
+  await page.getByRole('button', { name: 'Paste link and show weather' }).tap();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:45 AM');
+});
+
+test('leaves now when the position came after a wait', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 38.5, longitude: -99 });
+  await typeLink(page, 'https://www.google.com/maps/dir//38.5,-95.4/');
+  await showWeather(page);
+  await expect(page.locator('#use-position')).toBeVisible();
+  await waitMinutes(page, 45);
+  await page.locator('#use-position').tap();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:45 AM');
+});
+
+test('keeps a time that was chosen, and offers the days that there are by now', async ({ page }) => {
+  await waitMinutes(page, 45);
+  await page.getByRole('button', { name: 'Leaving now' }).tap();
+  const leaving = page.getByLabel('Leaving', { exact: true });
+  await expect(leaving).toHaveValue('2027-01-11T09:45');
+  await expect(leaving).toHaveAttribute('max', '2027-01-25T09:45');
+  await leaving.fill('2027-01-11T10:30');
+  await waitMinutes(page, 24 * 60);
+  await leaving.blur();
+  await leaving.focus();
+  await expect(leaving).toHaveAttribute('max', '2027-01-26T09:00');
+  await waitMinutes(page, 80);
+  await typeLink(page, FULL_LINK);
+  await showWeather(page);
+  await expect(page.locator('#leave')).toContainText('Leave Mon 10:30 AM');
+});
+
+test('keeps the time of a saved and of a shared trip', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  const address = page.url();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await waitMinutes(page, 45);
+  await page.locator('#saved-list .open').tap();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+  await page.goto(`${address}#link=${encodeURIComponent(FULL_LINK)}&leave=${NOW.getTime() / 1000}`);
+  await page.reload();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+});
+
 test('sets a time to leave and a time to arrive', async ({ page }) => {
   await page.getByRole('button', { name: 'Leaving now' }).tap();
   await page.getByLabel('Leaving').fill('2027-01-12T08:00');
