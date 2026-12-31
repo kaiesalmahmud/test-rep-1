@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAlerts, alertsAt, alertLevel, describeAlerts } from '../site/js/alerts.js';
+import { getAlerts, alertsAt, alertLevel, describeAlerts, isTooEarly } from '../site/js/alerts.js';
 
 const HOUR = 3600;
 const iso = (seconds) => new Date(seconds * 1000).toISOString();
@@ -157,6 +157,22 @@ test('joins forecast points across a stop, but not two storms on either side of 
   const storms = alert(false);
   Object.assign(storms[0].stretches[1], { from: place(9000, 60), to: place(9000, 60) });
   assert.equal(alertsAt(storms, 0, 1800)[0].stretches.length, 2);
+});
+
+test('is too early for alerts from three days ahead', () => {
+  const now = 1000;
+  assert.equal(isTooEarly(now + 72 * 3600, now), false);
+  assert.equal(isTooEarly(now + 72 * 3600 + 1, now), true);
+  assert.equal(isTooEarly(now - 3600, now), false);
+});
+
+test('does not say that there are no alerts when it is too early for them', () => {
+  const say = (alerts, more) => describeAlerts(alerts, { missing: 0, outside: 0, isEarly: true, ...more });
+  const canChange = 'This far ahead, the forecast can still change.';
+  assert.equal(say([], {}), `Too early for official alerts. ${canChange}`);
+  assert.equal(say([{ event: 'Flood Warning' }], {}), `Too early for other alerts. ${canChange}`);
+  assert.equal(say([], { isAbroad: true, outside: 3 }), `Official alerts cover the United States only. ${canChange}`);
+  assert.equal(say([], { missing: 2 }), `Official alerts could not be checked. See weather.gov before you leave. ${canChange}`);
 });
 
 test('says what is not known about alerts', () => {

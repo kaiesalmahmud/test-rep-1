@@ -3,7 +3,7 @@ import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
 import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, departureFor } from './leave.js';
-import { getAlerts, alertsAt, describeAlerts } from './alerts.js';
+import { getAlerts, alertsAt, describeAlerts, isTooEarly } from './alerts.js';
 import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
@@ -676,7 +676,8 @@ function showLeaveTable(shown) {
   const chosen = start.arrival;
   const clock = clockOf(start);
   const local = (arrival) => ({ arrival, offset: clock(arrival) });
-  const days = leaveTable({ now: Date.now() / 1000, offsetAt: clock, rate: rateOf(shown) });
+  const now = Date.now() / 1000;
+  const days = leaveTable({ now, offsetAt: clock, rate: rateOf(shown) });
   const used = document.activeElement?.dataset.leave;
   $('leave-choice').hidden = days.length === 0;
   if (days.length === 0) return;
@@ -694,7 +695,9 @@ function showLeaveTable(shown) {
       button.type = 'button';
       button.dataset.level = level;
       button.dataset.leave = departure;
-      button.setAttribute('aria-label', `Leave ${formatTime(local(departure))}: ${RISK[level]}`);
+      const isEarly = isTooEarly(departure, now);
+      button.classList.toggle('far', isEarly);
+      button.setAttribute('aria-label', `Leave ${formatTime(local(departure))}: ${RISK[level]}${isEarly ? ', less certain' : ''}`);
       button.setAttribute('aria-pressed', departure === chosen);
       button.addEventListener('click', () => {
         $('arrival-status').textContent = '';
@@ -704,6 +707,7 @@ function showLeaveTable(shown) {
     return row;
   });
   $('leave-table').replaceChildren(head, ...rows);
+  $('leave-far').hidden = !$('leave-table').querySelector('.far');
   if (used) $('leave-table').querySelector(`[data-leave="${used}"]`)?.focus({ preventScroll: true });
 }
 
@@ -979,7 +983,7 @@ function showAlerts({ official, forecasts, isOffline }, alerts, units) {
     where.textContent = stretches.length === 1 ? whole : `${stretches.length} stretches from ${whole}`;
     more.textContent = others.length ? `Also ${others.map(({ event }) => event).join(', ')}` : '';
   }
-  $('alerts-status').textContent = describeAlerts(alerts, { ...official, isAbroad: official.outside === forecasts.length, isOffline });
+  $('alerts-status').textContent = describeAlerts(alerts, { ...official, isAbroad: official.outside === forecasts.length, isOffline, isEarly: isTooEarly(forecasts[0].arrival, Date.now() / 1000) });
 }
 
 function alertItem({ event, level, stretches, notices }, forecasts, units) {

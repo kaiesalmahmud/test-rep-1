@@ -655,6 +655,20 @@ test('leaves out a temperature that is missing, instead of showing 32°F', async
   await expect(page.locator('#result')).not.toContainText('32°F');
 });
 
+test('says where it is too far ahead to be sure', async ({ page }) => {
+  await showTrip(page);
+  await expect(page.locator('#alerts-status')).toHaveText('No official alerts for now.');
+  await page.getByRole('button', { name: 'Other times' }).tap();
+  const at = (day, time) => page.getByRole('button', { name: new RegExp(`^Leave ${day}\\s${time}: Take care`) });
+  await expect(at('Thu', '9:00\\sAM')).toHaveAttribute('aria-label', /Take care$/);
+  await expect(at('Thu', '12:00\\sPM')).toHaveAttribute('aria-label', /Take care, less certain$/);
+  await expect(at('Thu', '12:00\\sPM')).toHaveCSS('border-style', 'dashed');
+  await expect(page.locator('#leave-far')).toContainText('More than 3 days ahead: less certain, and too early for official alerts');
+  await expectNoSidewaysScroll(page);
+  await at('Fri', '9:00\\sAM').tap();
+  await expect(page.locator('#alerts-status')).toHaveText('Too early for official alerts. This far ahead, the forecast can still change.');
+});
+
 test('names the gusts alone where the wind is missing', async ({ page, context }) => {
   await changeForecast(context, { wind_speed_10m: null, wind_gusts_10m: 45 });
   await showTrip(page);

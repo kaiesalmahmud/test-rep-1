@@ -1,6 +1,6 @@
 ---
 title: Say when a time is too far ahead to be sure
-status: ready
+status: done
 owner: claude
 depends: 0046
 ---
@@ -13,9 +13,9 @@ Priority: Medium. Covers N2 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] Days beyond the reach of official alerts look less certain in the table, not only by color, with one line that says why
-- [ ] The headline for such a day does not say “No official alerts”
-- [ ] The number of days comes from a source of the Weather Service, named in the code
+- [x] Days beyond the reach of official alerts look less certain in the table, not only by color, with one line that says why
+- [x] The headline for such a day does not say “No official alerts”
+- [x] The number of days comes from a source of the Weather Service, named in the code
 
 ## How to check
 
