@@ -64,7 +64,7 @@ header { padding: 2.25rem 1.5rem 0; }
 #status { max-width: 36rem; padding-inline: 1rem; }
 footer > * { padding-inline: 1rem; }
 h1 { margin: 0; font-size: clamp(2.5rem, 14vw, 3.75rem); font-weight: 700; line-height: 1; letter-spacing: -.045em; }
-header p { margin: .5rem 0 0; font-size: 1.0625rem; font-weight: 300; line-height: 1.3; }
+h1 span { display: block; margin-top: .5rem; font-size: 1.0625rem; font-weight: 300; line-height: 1.3; letter-spacing: 0; }
 form { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: .75rem .5rem; align-items: end; }
 #trip { max-width: 32rem; padding: 1.5rem 1.5rem .5rem; }
 #status { margin: 0; padding-block: .5rem; }
@@ -140,7 +140,15 @@ body:not(.has-trip) #start {
 .way text + text { font-size: .75rem; font-weight: 400; }
 /* Room for the drive before its script has run, so that nothing jumps. */
 #example { position: relative; min-height: 60rem; }
-body:has(#result:not([hidden])) #example { display: none; }
+body:has(#result:not([hidden])) :is(#example, #how) { display: none; }
+#how > * { max-width: 45rem; padding-inline: 1rem; }
+/* On the sky at the end of the example drive, also before its script has run. */
+#how { --text: #0e1a22; padding-block: .5rem; color: var(--text); background: var(--end-sky, #bfe0f2); }
+#how h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
+#how ol { margin: 0 0 2rem; padding-left: 2.25rem; }
+#how li { margin-bottom: .375rem; }
+#how p { margin: 0; padding-bottom: .75rem; }
+#how details:last-child { margin-bottom: 1.5rem; }
 /* Beside the farthest pin in the picture, whose places are in pixels. */
 #example-title { position: absolute; left: calc(var(--lane) + 62px); bottom: calc(100% + 245px); translate: calc(-100% - .5rem) 50%; margin: 0; padding: .125rem .625rem; font-size: .875rem; font-weight: 500; white-space: nowrap; color: #fff; background: rgb(16 20 47 / .8); border-radius: 1rem; }
 #example-road > li:first-child { padding-top: 0; }
@@ -509,7 +517,8 @@ body:has(#large-map[open]) { overflow: hidden; }
   body { --lane: 10.25rem; }
   header, #trip, #status, #saved, #samples { padding-inline: 2rem; }
   #go-back { width: calc(100% - 4rem); max-width: 28rem; margin-inline: 2rem; }
-  footer > * { padding-inline: 2rem; }
+  footer > *, #how > * { padding-inline: 2rem; }
+  #how ol { padding-left: 3.25rem; }
   .road > li { grid-template-columns: 6rem 2.5rem minmax(0, 38rem); column-gap: 1rem; padding-inline: 2rem; }
 }
 @media (min-width: 60rem) {
@@ -518,7 +527,7 @@ body:has(#large-map[open]) { overflow: hidden; }
   body:not(.has-started) #type-link { display: none; }
   body:not(.has-trip) #start { --land: 18.75rem; --glow: 24rem; min-height: min(92vh, 60rem); padding: 1rem 0 calc(var(--land) + 13rem); }
   h1 { font-size: 5.25rem; }
-  header p { font-size: 1.5rem; }
+  h1 span { font-size: 1.5rem; }
   #scene .narrow { display: none; }
   #scene .broad { display: block; left: calc(var(--lane) - 196px); }
   #example-title { left: calc(var(--lane) + 264px); bottom: calc(100% + 330px); font-size: 1rem; }

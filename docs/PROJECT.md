@@ -17,6 +17,10 @@ Saved trips stay in the browser (`site/js/saved.js`). `site/sw.js` keeps the app
 own files for use without a connection, and lists every script, which a test checks.
 It must never keep map pictures, which OpenStreetMap does not allow.
 
+A new page also belongs in `site/sitemap.xml`, which a test checks. The page names no
+`canonical` address or `og:url`, since some apps would share that instead of the trip.
+`site/icons/preview.png` is the picture that messages show for a link to the site.
+
 ## Services
 
 All are free, need no key, and answer calls from a web page.
