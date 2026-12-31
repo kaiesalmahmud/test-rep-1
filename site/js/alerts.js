@@ -1,6 +1,6 @@
 // Finds official alerts along a route, from the US National Weather Service.
 
-import { metresBetween } from './route.js';
+import { metresBetween, pointBetween } from './route.js';
 
 const SERVICE = 'https://api.weather.gov/alerts/active';
 const MARGIN = 3600; // Drives run early and late, so alerts count this long before and after.
@@ -130,11 +130,6 @@ const driven = ({ time, drive = time }) => drive;
 
 function pointAt(time, from, to) {
   return { ...pointBetween((time - from.time) / (to.time - from.time || 1), from, to), time };
-}
-
-function pointBetween(part, from, to) {
-  const mix = (name) => from[name] + (to[name] - from[name]) * part;
-  return { lat: mix('lat'), lon: mix('lon'), time: mix('time'), distance: mix('distance'), ...(from.drive === undefined ? {} : { drive: mix('drive') }) };
 }
 
 // Straight roads have few points, so adds some between those far apart.

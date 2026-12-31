@@ -1,6 +1,6 @@
 ---
 title: Place forecasts evenly, and test detailed routes
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,10 +13,10 @@ Priority: Medium. Covers E05 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] Points between two far corners are placed on the line between them, at even times
-- [ ] No two points stand at the same place, unless the drive has a stop there
-- [ ] The start, the finish, the direction of the road and the limit of 24 stay as they are
-- [ ] The browser tests also have a detailed route, one with two time zones, and a reader in a third
+- [x] Points between two far corners are placed on the line between them, at even times
+- [x] No two points stand at the same place, unless the drive has a stop there
+- [x] The start, the finish, the direction of the road and the limit of 24 stay as they are
+- [x] The browser tests also have a detailed route, one with two time zones, and a reader in a third
 
 ## How to check
 

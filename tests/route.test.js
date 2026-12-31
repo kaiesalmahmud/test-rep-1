@@ -27,6 +27,20 @@ test('keeps long trips to 24 points and short trips to two', () => {
   assert.equal(samplePoints(drive(1).slice(0, 6), 300).length, 2);
 });
 
+test('places the points at even times on a long straight road', () => {
+  // Two hours without a corner, then one with.
+  const corners = [[0, 0], [0, 2], [1, 2]].map(([lat, lon], i) => ({ lat, lon, time: [0, 7200, 10800][i], distance: [0, 200, 300][i] }));
+  const samples = samplePoints(corners, 10800);
+  assert.deepEqual(samples.map(({ time }) => time), [0, 1800, 3600, 5400, 7200, 9000, 10800]);
+  assert.deepEqual(samples.map(({ lat, lon }) => [lat, lon]), [[0, 0], [0, 0.5], [0, 1], [0, 1.5], [0, 2], [0.5, 2], [1, 2]]);
+  assert.deepEqual(samples.map(({ distance }) => distance), [0, 50, 100, 150, 200, 250, 300]);
+  assert.deepEqual([samples[1], samples[5]].map(({ heading }) => Math.round(heading)), [90, 0]);
+  const long = samplePoints([corners[0], { ...corners[2], time: 40 * 3600 }], 40 * 3600);
+  assert.equal(new Set(long.map(({ lat, lon }) => `${lat} ${lon}`)).size, 24);
+  // The last corner can be a moment off from the time that the service gives.
+  assert.deepEqual([samplePoints(corners, 10801).at(-1).lat, samplePoints(corners, 10801).length], [1, 8]);
+});
+
 test('looks up only stops without a position', async () => {
   const asked = [];
   const fetchFn = async (url) => {
@@ -137,4 +151,13 @@ test('knows which way the road runs, bends aside', () => {
   // East all the way, but for a short bend to the north at the middle.
   const points = [[0, 0], [0, 0.9], [0.01, 0.9], [0.01, 1.8]].map(([lat, lon], i) => ({ lat, lon, time: [0, 1790, 1810, 3600][i], distance: 0 }));
   for (const { heading } of samplePoints(points, 3600)) assert.ok(Math.abs(heading - 90) < 2, `${heading}`);
+});
+
+test('stays on the road where east meets west', () => {
+  for (const [from, to] of [[179, -179], [-179, 179]]) {
+    const points = [from, to].map((lon, i) => ({ lat: 0, lon, time: i * 7200, distance: i * 222000 }));
+    const found = samplePoints(points, 7200);
+    assert.deepEqual(found.map(({ lon }) => Math.abs(lon)), [179, 179.5, 180, 179.5, 179]);
+    assert.deepEqual([found[1].lon, found[3].lon].map(Math.sign), [Math.sign(from), Math.sign(to)]);
+  }
 });

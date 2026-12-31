@@ -1,5 +1,5 @@
 // Stands in for every service on the internet, with one made-up trip: a straight
-// drive of 200 miles east through Kansas, with rain halfway.
+// drive of 200 miles east through Kansas, with rain from halfway almost to the end.
 
 export const NOW = new Date('2027-01-11T15:00:00Z');
 export const SHORT_LINK = 'https://maps.app.goo.gl/MadeUpTrip123';
@@ -43,7 +43,7 @@ export function drive(hasStop = false) {
 }
 
 // The opposite of what the app does to read a line.
-function encodeLine(points) {
+export function encodeLine(points) {
   let text = '';
   let last = [0, 0];
   for (const { lat, lon } of points) {
@@ -63,7 +63,7 @@ export function forecast(query, midway = 63) {
   const first = Date.parse('2027-01-10T06:00:00Z') / 1000;
   const time = Array.from({ length: 17 * 24 }, (_, i) => first + i * HOUR);
   const all = (value) => time.map(() => value);
-  const isMidway = (lon) => Math.abs(lon - MIDDLE.lon) < 0.5;
+  const isMidway = (lon) => lon > MIDDLE.lon - 0.1 && lon < END.lon - 0.3;
   // After its first point, the same weather is a little warmer and more certain.
   return query.get('longitude').split(',').map((lon, i, lons) => ({ lon, isLater: isMidway(lon) && isMidway(lons[i - 1]) })).map(({ lon, isLater }) => ({
     timezone: 'America/Chicago',
