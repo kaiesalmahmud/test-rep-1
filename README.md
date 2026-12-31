@@ -45,7 +45,8 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 
 - **Compare times or set arrival.** See a table with a departure every three hours
   over the next week, or say when you need to arrive and get the time to leave.
-- **Pick another route** if Google Maps shows a different one. Links that avoid
+- **Pick another route** if Google Maps shows a different one. The routes that you
+  looked at keep their worst weather in the list. Links that avoid
   tolls or highways are followed where possible.
 - **Start from where you are.** A link that starts from “Your location”, or a link to
   one place, can use your current position.

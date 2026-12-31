@@ -97,6 +97,15 @@ export function leavingFor(wanted, forecasts, duration) {
   return departureFor(wanted, clockOf(forecasts.at(-1)), duration);
 }
 
+// When to leave on a route, with its stops worked in. One asked to be there at a time, so
+// it keeps that as long as it can, or else leaves `now`.
+export function leaveOn({ stops, route, kinds }, wanted, forecasts, departure, now) {
+  const timed = timeDrive({ stops, route, kinds });
+  const leaving = wanted ? leavingFor(wanted, forecasts, timed.samples.at(-1).time) : null;
+  const isByArrival = leaving !== null && leaving >= now;
+  return { timed, isByArrival, departure: !wanted ? departure : isByArrival ? leaving : now };
+}
+
 // The same plan with another time to leave. `isByArrival` says that the time follows
 // from the one to arrive, which no longer counts once the drive has begun.
 export function leaveAt(plan, departure, { arriveBy = plan.arriveBy, isByArrival = false, isUnderWay = false } = {}) {

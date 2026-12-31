@@ -1732,6 +1732,136 @@ test('keeps the trip when the forecast for another route fails, and tries again'
   await expect(fast).toBeFocused();
 });
 
+// The minutes pass faster.
+async function hurry(page) {
+  await page.addInitScript(() => {
+    const { setInterval } = window;
+    window.setInterval = (run, wait) => setInterval(run, wait / 200);
+  });
+  await page.reload();
+}
+
+test('keeps the weather of the routes that were looked at, and asks for it only once', async ({ page, context }) => {
+  await hurry(page);
+  await offerSlowRoute(context);
+  // The slow route has snow, and tolls.
+  await context.route((url) => url.hostname === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('/route'), (route) => {
+    const trip = (time, name, toll) => {
+      const { trip: one } = drive();
+      Object.assign(one.summary, { time, has_toll: toll });
+      Object.assign(one.legs[0].maneuvers[0], { time, street_names: [name] });
+      return one;
+    };
+    return route.fulfill({ json: { trip: trip(3 * 3600, 'I 70', false), alternates: [{ trip: trip(3.5 * 3600, 'US 50', true) }] } });
+  });
+  let asked = 0;
+  await context.route(isForecast, (route) => {
+    asked += 1;
+    return route.fulfill({ json: forecast(new URL(route.request().url()).searchParams, asked === 1 ? 1 : 75) });
+  });
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
+  await expect(page.locator('#extras')).toHaveText('Via I-70');
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  const [fast, slow] = [0, 1].map((i) => page.locator('#route-list button').nth(i));
+  await expect(fast).toHaveText(/^Via I-70 200 mi, 3 h No rough weather$/);
+  await expect(slow).toHaveText(/^Via US 50 200 mi, 3 h 30 min, tolls$/);
+  await page.waitForTimeout(300);
+  expect(asked).toBe(1);
+  await slow.tap();
+  await expect(slow).toHaveText(/tolls Hazardous: Heavy snow$/);
+  await expect(fast).toHaveText(/3 h No rough weather$/);
+  await expect(page.locator('#extras')).toHaveText('Via US 50, has tolls');
+  await expect(page.locator('#alerts-status')).toContainText('No official alerts');
+  // Back and forth, without a question to any service.
+  const requests = [];
+  page.on('request', (request) => { if (!/localhost|tile/.test(new URL(request.url()).hostname)) requests.push(request.url()); });
+  await fast.tap();
+  await expect(fast).toHaveAttribute('aria-pressed', 'true');
+  await expect(fast).toBeFocused();
+  await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
+  await expect(slow).toHaveText(/tolls Hazardous: Heavy snow$/);
+  await slow.tap();
+  await expect(page.locator('#verdict')).toHaveText(/^Heavy snow/);
+  await expect(page.locator('#arrive')).toContainText('12:30 PM');
+  expect(requests).toEqual([]);
+  // An hour later, the forecast is no longer new.
+  await waitMinutes(page, 61);
+  await expect(fast).toHaveText(/3 h No rough weather, 1 h ago$/);
+  await fast.tap();
+  await expect.poll(() => asked).toBe(3);
+});
+
+test('knows the alerts of a route that came while another one was looked up', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  const release = await holdAlerts(context, [TORNADO]);
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  const [fast, slow] = [0, 1].map((i) => page.locator('#route-list button').nth(i));
+  let letGo;
+  const gate = new Promise((resolve) => { letGo = resolve; });
+  await context.route(isForecast, async (route) => { await gate; await route.fallback(); });
+  const answered = page.waitForResponse((response) => response.url().includes('point='));
+  await slow.tap();
+  await expect(page.locator('#progress')).toHaveText('Getting the forecast…');
+  release();
+  await answered;
+  await page.waitForTimeout(300);
+  letGo();
+  await expect(slow).toHaveAttribute('aria-pressed', 'true');
+  await expect(fast).toHaveText(/3 h Hazardous: Tornado Warning$/);
+});
+
+test('says that the alerts of a route were not checked', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  await holdAlerts(context);
+  await showTrip(page);
+  await takeRoute(page, 2);
+  const [fast, slow] = [0, 1].map((i) => page.locator('#route-list button').nth(i));
+  await expect(fast).toHaveText(/, alerts not checked$/);
+  await expect(slow).not.toContainText('No rough weather');
+});
+
+test('compares the routes for the time that each one would leave', async ({ page, context }) => {
+  await hurry(page);
+  await offerSlowRoute(context);
+  await context.route(isForecast, (route) => route.fulfill({ json: forecast(new URL(route.request().url()).searchParams, 1) }));
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
+  await arriveBy(page, '2027-01-11T13:00');
+  const [fast, slow] = [0, 1].map((i) => page.locator('#route-list button').nth(i));
+  await takeRoute(page, 2);
+  await expect(page.locator('#leave')).toContainText('9:30 AM');
+  await expect(fast).toHaveText(/3 h No rough weather, leaving Mon\s10:00\sAM$/);
+  await expect(slow).toHaveText(/30 min No rough weather$/);
+  await takeRoute(page, 1);
+  await expect(slow).toHaveText(/30 min No rough weather, leaving Mon\s9:30\sAM$/);
+  // Once the drive has begun, another route is for the same start.
+  await waitMinutes(page, 125);
+  await expect(slow).toHaveText(/30 min No rough weather, 2 h ago$/);
+  await slow.tap();
+  await expect(page.locator('#leave')).toContainText('10:00 AM');
+});
+
+test('keeps a long road name inside a narrow screen', async ({ page, context }) => {
+  const long = 'Donaudampfschifffahrtsgesellschaftskapitänsstraße'.repeat(2);
+  await context.route((url) => url.hostname === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('/route'), (route) => {
+    const [one, two] = [drive().trip, drive().trip];
+    for (const trip of [one, two]) trip.legs[0].maneuvers[0].street_names = [long];
+    two.summary.time += 1800;
+    return route.fulfill({ json: { trip: one, alternates: [{ trip: two }] } });
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  await expect(page.locator('#extras')).toContainText('Donau');
+  await expectNoSidewaysScroll(page);
+  expect(await page.locator('#route-list button').first().evaluate((button) => button.scrollWidth <= button.clientWidth && button.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  expect(await page.locator('#extras').evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);
+});
+
 // Holds the next forecast back until it is let go.
 async function holdForecast(context) {
   let release;
