@@ -1,6 +1,6 @@
 ---
 title: Never show a missing number as weather
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,9 +13,9 @@ Priority: High. Covers F05, N3 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] A missing temperature is left out on the strip, the map, its labels and scenic stops, as on the road
-- [ ] A real 0°C still shows, in both units
-- [ ] If the wind or the visibility is missing where the level would be “Fine”, the row says that it is not known
+- [x] A missing temperature is left out on the strip, the map, its labels and scenic stops, as on the road
+- [x] A real 0°C still shows, in both units
+- [x] If the wind or the visibility is missing where the level would be “Fine”, the row says that it is not known
 
 ## How to check
 

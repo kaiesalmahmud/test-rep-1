@@ -12,7 +12,7 @@ test('joins the same weather, but never the start or the arrival', () => {
 });
 
 test('starts a new row for other weather, nightfall, another level or a new danger', () => {
-  for (const change of [{ label: 'Drizzle' }, { icon: 'moon' }, { level: 2 }, { gusts: 60 }, { sideGusts: 50 }, { visibility: 1000 }, { newSnow: 1 }]) {
+  for (const change of [{ label: 'Drizzle' }, { icon: 'moon' }, { level: 2 }, { gusts: 60 }, { sideGusts: 50 }, { visibility: 1000 }, { newSnow: 1 }, { unknown: ['visibility'] }]) {
     assert.deepEqual(sizes([point(1), point(1), point(1, change), point(1), point(1)]), [1, 1, 1, 1, 1], JSON.stringify(change));
   }
   assert.deepEqual(sizes([point(1), point(1), point(9, { gusts: 40 }), point(1)]), [1, 2, 1]);

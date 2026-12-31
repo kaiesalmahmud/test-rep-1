@@ -45,8 +45,15 @@ export function nameDangers(point, units) {
 export function nameDetails({ rainChance, wind, gusts }, units) {
   return [
     rainChance >= 20 && `${rainChance}% chance of rain or snow`,
-    gusts >= 40 && `wind ${units.speed(wind)}, gusts ${units.speed(gusts)}`,
+    gusts >= 40 && `${Number.isFinite(wind) ? `wind ${units.speed(wind)}, ` : ''}gusts ${units.speed(gusts)}`,
   ].filter(Boolean).join(', ');
+}
+
+// What is missing where the weather would otherwise look fine.
+export function nameUnknown({ level, unknown = [] }) {
+  if (level > 0 || !unknown.length) return '';
+  const text = `${unknown.map((name) => ({ gusts: 'wind gusts', visibility: 'visibility' })[name]).join(' and ')} not known`;
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // Whether to wait, or to leave earlier if `isEarlier`, for a trip planned by its

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise, nameBetter, nameDangers } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise, nameBetter, nameDangers, nameUnknown } from '../site/js/advice.js';
 import { skyAt } from '../site/js/road.js';
 
 const units = { speed: (k) => `${k} km/h` };
@@ -81,6 +81,7 @@ test('names what the weather’s name does not tell', () => {
 test('tells the rain and the wind only where they matter', () => {
   assert.equal(nameDetails({ rainChance: 10, wind: 20, gusts: 39 }, units), '');
   assert.equal(nameDetails({ rainChance: null, wind: 20, gusts: null }, units), '');
+  assert.equal(nameDetails({ rainChance: null, wind: null, gusts: 45 }, units), 'gusts 45 km/h');
   assert.equal(nameDetails({ rainChance: 20, wind: 25, gusts: 40 }, units), '20% chance of rain or snow, wind 25 km/h, gusts 40 km/h');
 });
 
@@ -141,4 +142,14 @@ test('names the wind that makes a place rough, once', () => {
   assert.deepEqual(nameDangers({ ...calm, gusts: 95, sideGusts: 90 }, units), ['gusts of 90 km/h from the side']);
   assert.deepEqual(nameDangers({ ...calm, gusts: 65, sideGusts: 55 }, units), ['gusts of 55 km/h from the side']);
   assert.deepEqual(nameDangers({ ...calm, gusts: 95, sideGusts: 55 }, units), ['gusts to 95 km/h', 'gusts of 55 km/h from the side']);
+});
+
+test('says what is not known only where the weather would look fine', () => {
+  assert.equal(nameUnknown({ level: 0, unknown: ['gusts', 'visibility'] }), 'Wind gusts and visibility not known');
+  assert.equal(nameUnknown({ level: 0, unknown: ['visibility'] }), 'Visibility not known');
+  assert.equal(nameUnknown({ level: 0, unknown: ['gusts'] }), 'Wind gusts not known');
+  assert.equal(nameUnknown({ level: 0, unknown: [] }), '');
+  assert.equal(nameUnknown({ level: 1, unknown: ['gusts'] }), '');
+  // Saved by an earlier version.
+  assert.equal(nameUnknown({ level: 0 }), '');
 });
