@@ -60,15 +60,16 @@ function standing({ time, starts, ends }, from, to) {
   return [{ ...place, time: starts }, { ...place, time: ends }];
 }
 
-// A link can give a stop only as numbers, which tell a reader nothing.
-export function isPositionOnly({ name }) {
-  return /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(name);
+// A link can give a stop only as numbers, which tell a reader nothing. So does “Your
+// location” when it was that of somebody else, who shared the trip.
+export function isPositionOnly({ name, isShared }) {
+  return isShared || /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(name);
 }
 
 // What to call a stop. `town` is a town close to it, once that is known.
-export function nameStop({ name, lat, lon, town }) {
-  if (!isPositionOnly({ name })) return name;
-  return town ? `near ${town}` : `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+export function nameStop({ name, lat, lon, town, isShared }) {
+  if (!isPositionOnly({ name, isShared })) return name;
+  return town ? `near ${town}` : isShared ? 'shared start' : `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
 }
 
 // The town alone out of an American or Canadian address, which is long to read.
