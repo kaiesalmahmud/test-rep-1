@@ -653,14 +653,17 @@ async function countWork(page) {
   return () => page.evaluate(() => window.work);
 }
 
-test('draws and keeps a trip only when it changed', async ({ page }) => {
+test('draws and keeps a trip only when it changed', async ({ page, context }) => {
+  const release = await holdAlerts(context);
   const count = await countWork(page);
   await showTrip(page);
   await expect(page.locator('#road > .weather').last()).toContainText('Ottawa');
   await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.last).snapshot.forecasts.at(-1).town)).toBe('Ottawa');
   // The drive stays in one state, and its towns are filled in without another road.
-  expect((await count()).drawn).toBeLessThanOrEqual(2);
-  expect((await count()).written).toBeLessThanOrEqual(3);
+  expect(await count()).toEqual({ drawn: 1, written: 2 });
+  release();
+  await expect(page.locator('#alerts-status')).toHaveText('No official alerts for now.');
+  expect(await count()).toEqual({ drawn: 2, written: 3 });
   await showWaffles(page);
   await expect(page.locator('#road > .waffle')).toContainText('+5');
   const { drawn, written } = await count();
