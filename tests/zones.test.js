@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { offsetAt, markZones, nameZone } from '../site/js/zones.js';
+import { isFarDay, offsetAt, markZones, nameZone } from '../site/js/zones.js';
 
 const at = (text) => Date.parse(text) / 1000;
 const HOUR = 3600;
@@ -37,6 +37,21 @@ test('names a zone', () => {
   const [, , last] = trip();
   assert.match(nameZone(last, 'longGeneric'), /Central/);
   assert.equal(nameZone({ zone: 'Nowhere/Land', arrival: 0 }, 'short'), '');
+  // An older trip has none, and the reader's own would be wrong.
+  assert.equal(nameZone({ arrival: 0 }, 'short'), '');
+});
+
+test('knows which days a weekday alone would not tell, also around daylight saving', () => {
+  const isFar = (now, then, zone = 'America/Chicago') => isFarDay({ arrival: at(then), offset: offsetAt(zone, at(then), -6 * HOUR), zone }, at(now));
+  assert.equal(isFar('2027-01-11T15:00:00Z', '2027-01-18T05:59:00Z'), false);
+  assert.equal(isFar('2027-01-11T15:00:00Z', '2027-01-18T06:00:00Z'), true);
+  assert.equal(isFar('2027-01-11T15:00:00Z', '2027-01-04T15:00:00Z'), true);
+  // Saturday late in the evening, and the next Saturday by the new clock.
+  assert.equal(isFar('2027-03-14T05:30:00Z', '2027-03-20T15:00:00Z'), true);
+  // Sunday just after midnight, and Saturday by the old clock.
+  assert.equal(isFar('2027-11-07T05:30:00Z', '2027-11-13T16:00:00Z'), false);
+  // An older trip does not know its zone.
+  assert.equal(isFarDay({ arrival: at('2027-01-18T06:00:00Z'), offset: -6 * HOUR }, at('2027-01-11T15:00:00Z')), true);
 });
 
 test('does not put daylight saving at a state line', () => {

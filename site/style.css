@@ -359,6 +359,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 .road > .sunrise :is(.when, .what) { padding-top: 4rem; }
 .when { padding-block: .875rem; font-size: .9375rem; line-height: 1.35; }
 .when span { display: block; white-space: nowrap; }
+.when .day { white-space: normal; }
 .when .day, .when .time { font-size: .9375rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .lane { position: relative; display: flex; justify-content: center; padding-top: .75rem; }
 .lane::before { content: ""; position: absolute; inset: 0 .25rem; background: repeating-linear-gradient(var(--dash, #fff) 0 .875rem, transparent .875rem 2rem) center / 3px 100% no-repeat, var(--asphalt, #454d54); }

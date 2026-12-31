@@ -10,7 +10,7 @@ import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, shift, withPause
 import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, leaveAt, leavingFor, timeDrive } from './plan.js';
 import { lightAlong } from './sun.js';
 import { loadStates, stateLines, rulesChanged } from './states.js';
-import { markZones, nameZone } from './zones.js';
+import { isFarDay, markZones, nameZone } from './zones.js';
 import { nameTowns } from './towns.js';
 import { makeShareLink, tripId, readShareLink, chooseDeparture } from './share.js';
 import { listTrips, saveTrip, updateTrip, removeTrip, tripToGo, lastTrip, keepLast, dropLast, leftTrip, keepLeft, snapshotOf } from './saved.js';
@@ -248,6 +248,8 @@ for (const [id, addPlaces, list] of [['show-waffles', addWaffles, 'waffles'], ['
 }
 
 // The departure field holds the viewer's own clock time.
+// How far that clock is from UTC at a moment, in seconds.
+const readerClock = (seconds) => -60 * new Date(seconds * 1000).getTimezoneOffset();
 const toInput = (date) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 function setUpDeparture() {
@@ -752,7 +754,7 @@ function recount() {
 
 // True whether the road or a stop on it takes too long.
 function nameLate(wanted, last) {
-  return `On this route you would not arrive by ${formatTime({ arrival: Date.parse(`${wanted}Z`) / 1000, offset: 0 })}, but at about ${formatTime(last)}.`;
+  return `On this route you would not arrive by ${formatTime({ arrival: Date.parse(`${wanted}Z`) / 1000 - last.offset, offset: last.offset, zone: last.zone })}, but at about ${formatTime(last)}.`;
 }
 
 function arriveBy() {
@@ -762,7 +764,7 @@ function arriveBy() {
   const departure = leavingFor(wanted, forecasts, last.time);
   if (departure === null) return;
   const now = thisMinute();
-  if (departure < now) $('arrival-status').textContent = `That is too soon. Leaving now gets you there at about ${formatTime({ arrival: now + last.time, offset: clockOf(last)(now + last.time) })}.`;
+  if (departure < now) $('arrival-status').textContent = `That is too soon. Leaving now gets you there at about ${formatTime({ arrival: now + last.time, offset: clockOf(last)(now + last.time), zone: last.zone })}.`;
   else if (!pick(departure, wanted)) $('arrival-status').textContent = 'There is no forecast that far ahead. Pick an earlier arrival.';
   else $('arrival-status').textContent = `Leave ${formatTime(trip.drive.forecasts[0])} to arrive by then, without traffic.`;
 }
@@ -791,7 +793,7 @@ function showSlider(kept) {
   if (times.length < 2) return;
   $('slide').max = times.length - 1;
   $('slide').value = closestSlide(times, departure);
-  const nameEnd = ({ departure }) => (departure <= Date.now() / 1000 ? 'Now' : formatTime({ arrival: departure, offset: clockOf(start)(departure) }));
+  const nameEnd = ({ departure }) => (departure <= Date.now() / 1000 ? 'Now' : formatTime({ arrival: departure, offset: clockOf(start)(departure), zone: start.zone }));
   const ends = $('slider').querySelectorAll('p span');
   [times[0], times.at(-1)].forEach((time, i) => { ends[i].textContent = nameEnd(time); });
   $('slider').querySelector('.levels').replaceChildren(...bands(slideLevels(times), 'level'));
@@ -841,7 +843,7 @@ function showLeaveTable(shown) {
   const [start] = forecasts;
   const chosen = start.arrival;
   const clock = clockOf(start);
-  const local = (arrival) => ({ arrival, offset: clock(arrival) });
+  const local = (arrival) => ({ arrival, offset: clock(arrival), zone: start.zone });
   const now = Date.now() / 1000;
   const days = leaveTable({ now, offsetAt: clock, rate: rateOf(shown) });
   const used = document.activeElement?.dataset.leave;
@@ -1050,6 +1052,7 @@ function hideResult() {
   clearShare();
   $('update-status').textContent = '';
   $('alerts-news').textContent = '';
+  $('field-clock').textContent = '';
   $('result').hidden = true;
   $('result').inert = false;
   showChoice(null);
@@ -1204,8 +1207,8 @@ function showVerdict(shown, units) {
 
 // When the driver passes a point, by the clock there.
 function localTime({ time }, forecasts) {
-  const { offset } = forecasts.findLast(({ since = 0 }) => since <= time) ?? forecasts[0];
-  return { arrival: forecasts[0].arrival + time, offset };
+  const { offset, zone } = forecasts.findLast(({ since = 0 }) => since <= time) ?? forecasts[0];
+  return { arrival: forecasts[0].arrival + time, offset, zone };
 }
 
 // Goes to the row of what the verdict names.
@@ -1282,9 +1285,9 @@ function alertItem({ event, level, stretches, notices }, forecasts, units) {
   add(summary, 'strong', '', event);
   add(summary, 'span', '', `${RISK[level]}. ${stretches.map((stretch) => nameStretch(stretch, forecasts, units)).join('; ')}`);
   for (const { sender, start, end, text, at } of notices) {
-    const { offset } = localTime(at, forecasts);
+    const { offset, zone } = localTime(at, forecasts);
     const notice = add(item, 'div');
-    add(notice, 'h4', '', `${sender}, ${formatTime({ arrival: start, offset })} ${end === Infinity ? 'until further notice' : `to ${formatTime({ arrival: end, offset })}`}`);
+    add(notice, 'h4', '', `${sender}, ${formatTime({ arrival: start, offset, zone })} ${end === Infinity ? 'until further notice' : `to ${formatTime({ arrival: end, offset, zone })}`}`);
     add(notice, 'p', '', text);
   }
   return item;
@@ -1788,11 +1791,16 @@ function showStopPlan({ stops, route, avoid, kinds, isOffline }) {
 // When the trip starts and ends, on the sign.
 function showTimes({ forecasts }) {
   const [start, end] = [forecasts[0], forecasts.at(-1)];
-  // Which clock, if there are two.
-  const zoneOf = (point) => (start.offset === end.offset ? '' : nameZone(point, 'short'));
+  // Which clock, if there are two, or if the reader has another.
+  const isOneClock = [start, end].every(({ arrival, offset }) => offset === start.offset && offset === readerClock(arrival));
+  const zoneOf = (point) => (isOneClock ? '' : nameZone(point, 'short'));
   const fillTime = (id, name, point) => $(id).replaceChildren(add(null, 'small', '', `${name} ${formatDay(point)}`), ' ', add(null, 'strong', '', formatClock(point)), ' ', add(null, 'small', 'zone', zoneOf(point)));
   fillTime('leave', 'Leave', start);
   fillTime('arrive', 'Arrive', end);
+  // The field keeps the reader's own clock, which the start may not have.
+  const { timeZone: zone } = new Intl.DateTimeFormat().resolvedOptions();
+  const name = nameZone({ zone, arrival: start.arrival }, 'short');
+  $('field-clock').textContent = start.offset === readerClock(start.arrival) ? '' : `, by your clock${name && ` (${name})`}`;
 }
 
 function show(kept) {
@@ -2098,9 +2106,12 @@ function updateMarkers() {
 
 // Keeps AM or PM on the line of its hour.
 const join = (time) => time.replace(/\s(?=[AP]M)/, '\u00a0');
-const formatTime = ({ arrival, offset }) => join(new Date((arrival + offset) * 1000).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
+// A weekday alone could be of the next week, or of the last.
+const dayParts = (point) => ({ weekday: 'short', ...(isFarDay(point, Date.now() / 1000) && { month: 'short', day: 'numeric' }) });
+const formatTime = ({ arrival, offset, zone }) => join(new Date((arrival + offset) * 1000).toLocaleString(undefined, { ...dayParts({ arrival, offset, zone }), hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
 
-const formatDay = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
+// Breaks only after the weekday.
+const formatDay = ({ arrival, offset, zone }) => new Date((arrival + offset) * 1000).toLocaleDateString(undefined, { ...dayParts({ arrival, offset, zone }), timeZone: 'UTC' }).replace(/\s(?=\S+$)/, '\u00a0');
 const formatClock = ({ arrival, offset }) => join(new Date((arrival + offset) * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
 
 const formatHour = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toLocaleTimeString(undefined, { hour: 'numeric', timeZone: 'UTC' });

@@ -483,6 +483,7 @@ for (const reader of ['America/Chicago', 'America/New_York']) {
       await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
       await expect(page.locator('#leave')).toContainText('Leave Mon 8:00 AM');
       await expect(page.locator('#arrive')).toContainText('Arrive Mon 12:00 PM');
+      await expect(page.locator('#times .zone')).toHaveText(['MST', 'CST']);
       await expect(page.locator('#road')).toContainText('goes forward 1 h');
       await expect(page.locator('#worst-at')).toHaveText(/^Take care, Mon\s10:30\sAM, 100 mi in$/);
       // Every half hour, to the corner of the road.
@@ -492,6 +493,72 @@ for (const reader of ['America/Chicago', 'America/New_York']) {
     });
   });
 }
+
+test('leaves the zone and the date out where they are clear', async ({ page }) => {
+  await showTrip(page);
+  await expect(page.locator('#leave')).toHaveText(/^Leave Mon 9:00\sAM $/);
+  await expect(page.locator('#arrive')).toHaveText(/^Arrive Mon 12:00\sPM $/);
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
+});
+
+test.describe('read in New York', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  test('says whose clock is meant for a trip in Kansas', async ({ page }) => {
+    await page.getByRole('button', { name: 'Leaving now' }).tap();
+    // The trip is not known yet.
+    await page.getByLabel('Leaving', { exact: true }).fill('2027-01-12T12:00');
+    await typeLink(page, FULL_LINK);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expect(page.locator('#leave')).toHaveText(/^Leave Tue 11:00\sAM CST$/);
+    await expect(page.locator('#arrive')).toHaveText(/^Arrive Tue 2:00\sPM CST$/);
+    await page.getByRole('button', { name: 'Change' }).tap();
+    await expect(page.getByLabel('Leaving, by your clock (EST)', { exact: true })).toHaveValue('2027-01-12T12:00');
+    await expectNoSidewaysScroll(page);
+    // Neither a link that does not work nor a new trip has a clock.
+    await typeLink(page, 'https://www.google.com/search?q=Austin');
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expect(page.locator('#status')).toContainText('This is not a Google Maps directions link.');
+    await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
+    await typeLink(page, FULL_LINK);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expect(page.locator('#leave')).toContainText('CST');
+    await page.getByRole('button', { name: 'New trip' }).tap();
+    await page.getByRole('button', { name: 'Leaving now' }).tap();
+    await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
+  });
+});
+
+test('counts the days by the clock of the day, when it changes in between', async ({ page, context }) => {
+  // Saturday, 11:30 PM. In Kansas the clock goes forward that night.
+  const now = Date.parse('2027-03-14T05:30:00Z');
+  const later = Math.floor((now - NOW) / 86400000) * 86400;
+  await context.route(isForecast, (route) => route.fulfill({ json: forecast(new URL(route.request().url()).searchParams)
+    .map((place) => ({ ...place, hourly: { ...place.hourly, time: place.hourly.time.map((time) => time + later) } })) }));
+  await page.clock.setFixedTime(now);
+  await page.reload();
+  await page.getByRole('button', { name: 'Leaving now' }).tap();
+  await page.getByLabel('Leaving', { exact: true }).fill('2027-03-20T10:00');
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#leave')).toHaveText(/^Leave Sat, Mar\s20 10:00\sAM $/);
+});
+
+test('gives a time beyond six days its date', async ({ page }) => {
+  await page.getByRole('button', { name: 'Leaving now' }).tap();
+  // Late in the evening, so that the drive goes on into the day after.
+  await page.getByLabel('Leaving', { exact: true }).fill('2027-01-17T22:30');
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#leave')).toHaveText(/^Leave Sun 10:30\sPM $/);
+  await expect(page.locator('#arrive')).toHaveText(/^Arrive Mon, Jan\s18 1:30\sAM $/);
+  await expect(page.locator('#worst-at')).toHaveText(/^Take care, Mon, Jan 18, 12:00\sAM, /);
+  await expect(page.locator('#road .day')).toHaveText(['Sun', 'Mon, Jan 18']);
+  // Within its column, also on the narrowest phone.
+  expect(await page.locator('#road .day').last().evaluate((day) => day.scrollWidth - day.clientWidth)).toBeLessThanOrEqual(0);
+  await expectNoSidewaysScroll(page);
+});
 
 // Rain halfway until 11 AM, and a warning at the finish from 1:30 to 5 PM.
 async function standInStorm(context, features) {
