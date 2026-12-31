@@ -1,5 +1,5 @@
 import { parseDirectionsLink, LinkError, MissingStartError } from './link.js';
-import { expandShortLink } from './short-link.js';
+import { expandShortLink, LookupError } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, FORECAST_DAYS } from './weather.js';
 import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels } from './leave.js';
@@ -897,6 +897,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
   if (map) resizeMap(false);
   // The same trip stays in place, out of use, until its new forecast is in.
   const used = document.activeElement;
+  const submitted = $('link').value;
   isUpdate &&= !$('result').hidden;
   if (!isUpdate) hideResult();
   else held = trip ?? held;
@@ -991,8 +992,13 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
       return;
     }
     say(text, true);
-    if (!(error instanceof LinkError)) return;
+    if (!(error instanceof LinkError) || error instanceof LookupError || $('link').value !== submitted) return;
     markLink(true);
+    // Looking up a short link takes a while, and the viewer may have gone on.
+    if (![used, document.body].includes(document.activeElement)) return;
+    // The field stays while it is cleared.
+    isTyping = true;
+    fitForm();
     $('link').focus();
     $('link').select();
   }

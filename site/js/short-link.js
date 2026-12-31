@@ -2,6 +2,9 @@
 
 import { LinkError } from './link.js';
 
+// The link may be right.
+export class LookupError extends LinkError {}
+
 // Where `worker/` is published. If empty, short links get instructions instead.
 export const HELPER = 'https://route-weather-links.kaies-rmedu03.workers.dev/';
 
@@ -20,7 +23,7 @@ export async function expandShortLink(text, helper = HELPER, fetchFn = fetch) {
   } catch {
     // Explained below, like any other failure.
   }
-  throw new LinkError(FAILED);
+  throw new LookupError(FAILED);
 }
 
 function findShortLink(text) {

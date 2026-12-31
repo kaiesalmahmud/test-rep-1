@@ -307,6 +307,67 @@ test('leads back to the field when the link does not work, and says how to get o
   await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
 });
 
+for (const way of ['pasted', 'shared']) {
+  test(`keeps the field of a ${way} link that does not work while it is cleared`, async ({ page }) => {
+    const wrong = 'https://www.google.com/search?q=Austin';
+    if (way === 'pasted') {
+      await page.evaluate((text) => {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => text } });
+      }, wrong);
+      await page.getByRole('button', { name: 'Paste link and show weather' }).tap();
+    } else {
+      await page.goto('about:blank');
+      await page.goto(`./#link=${encodeURIComponent(wrong)}`);
+    }
+    const field = page.getByLabel('Google Maps directions link');
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(field).toBeFocused();
+    await page.keyboard.press('Backspace');
+    await expect(field).toHaveValue('');
+    await expect(field).toBeFocused();
+    await page.keyboard.type(FULL_LINK);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expectRain(page);
+  });
+}
+
+test('does not blame a short link that could not be looked up', async ({ page, context }) => {
+  await context.route((url) => url.hostname.startsWith('route-weather-links.'), (route) => route.fulfill({ status: 502 }));
+  await typeLink(page, SHORT_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#status')).toHaveText(/^Try the short link again\./);
+  await expect(page.getByLabel('Google Maps directions link')).not.toHaveAttribute('aria-invalid');
+});
+
+for (const [name, act] of [
+  ['a newer link', async (page) => { await page.getByLabel('Google Maps directions link').fill(FULL_LINK); }],
+  ['the time to leave', async (page) => { await page.getByLabel('Leaving', { exact: true }).focus(); }],
+]) {
+  test(`leaves ${name} alone when an earlier link turns out wrong`, async ({ page, context }) => {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    await context.route((url) => url.hostname.startsWith('route-weather-links.'), async (route) => {
+      await gate;
+      await route.fulfill({ body: 'https://www.google.com/search?q=Austin', headers: { 'Access-Control-Allow-Origin': '*' } });
+    });
+    await page.getByRole('button', { name: 'Leaving now' }).tap();
+    await typeLink(page, SHORT_LINK);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await act(page);
+    const focused = await page.evaluate(() => document.activeElement.id);
+    release();
+    await expect(page.locator('#status')).toContainText('In Google Maps, open Directions');
+    expect(await page.evaluate(() => document.activeElement.id)).toBe(focused);
+    const field = page.getByLabel('Google Maps directions link');
+    if (name === 'a newer link') {
+      await expect(field).not.toHaveAttribute('aria-invalid');
+      expect(await field.evaluate((input) => input.selectionEnd - input.selectionStart)).toBe(0);
+    } else {
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+    }
+  });
+}
+
 test('says that a service failed without blaming the link', async ({ page, context }) => {
   await context.route(isForecast, (route) => route.abort());
   await typeLink(page, FULL_LINK);

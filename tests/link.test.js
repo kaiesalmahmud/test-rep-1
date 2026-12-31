@@ -46,7 +46,7 @@ test('refuses a link with more places than anyone would drive to', () => {
     `https://www.google.com/maps/dir/?api=1&destination=B&waypoints=${waypoints(19)}`,
   ];
   for (const link of tooLong) {
-    assert.throws(() => parseDirectionsLink(link), (error) => error instanceof LinkError && !(error instanceof MissingStartError) && /21 places.*at most 20/.test(error.message), link);
+    assert.throws(() => parseDirectionsLink(link), (error) => error instanceof LinkError && !(error instanceof MissingStartError) && /^Plan the trip in shorter parts\..*21 places.*at most 20/.test(error.message), link);
   }
 });
 
@@ -56,7 +56,10 @@ test('finds the link inside shared text, on other Google domains', () => {
 
 test('explains links it cannot use', () => {
   const cases = [
-    ['https://maps.app.goo.gl/abc123', /Short links/],
+    // Only when the helper did not take it, such as with something after it.
+    ['https://maps.app.goo.gl/abc123', /^Open the link in a browser, wait for the map, then copy the full address.* This short link could not be read here\.$/],
+    ['https://maps.app.goo.gl/abc123/', /^Open the link in a browser/],
+    ['https://goo.gl/maps/abc', /Short links of another kind do not\.$/],
     ['https://www.google.com/maps/place/', /not a Google Maps directions link/],
     ['https://www.google.com/maps/place/@31.5,-97.2,12z', /not a Google Maps directions link/],
     ['https://www.google.com/maps/place/data=!3m1!4b1', /not a Google Maps directions link/],
@@ -79,8 +82,8 @@ test('explains links it cannot use', () => {
     ['https://www.google.com/maps/dir/?api=1&origin=Austin&destination=', /no fixed start or destination/],
     ['hello there', /not a link/],
     // What to do comes first, and the link that the app of Google Maps gives is fine.
-    ...['hello there', 'https://goo.gl/maps/abc', 'https://www.google.com/search?q=Austin'].map((link) => [link, /^In Google Maps, open Directions, then tap Share, then Copy link\. .*maps\.app\.goo\.gl/]),
-    ['https://www.google.com/maps/dir/Austin/Your+Location/', /^In Google Maps, open Directions and type a start and a destination.*then Copy link\./],
+    ...['hello there', 'https://goo.gl/maps/abc', 'https://www.google.com/search?q=Austin'].map((link) => [link, /^In Google Maps, open Directions, then tap Share, then Copy link\. .*maps\.app\.goo\.gl works\./]),
+    ['https://www.google.com/maps/dir/Austin/Your+Location/', /^In Google Maps, open Directions and type a start and a destination.*then Copy link\. .*maps\.app\.goo\.gl works\./],
   ];
   for (const [link, message] of cases) {
     assert.throws(() => parseDirectionsLink(link), (error) => error instanceof LinkError && !(error instanceof MissingStartError) && message.test(error.message), link);

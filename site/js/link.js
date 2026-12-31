@@ -6,7 +6,8 @@ const MOST_PLACES = 20; // Each can take a question to the place search.
 
 export class LinkError extends Error {}
 
-const HOW_TO_GET = 'In Google Maps, open Directions, then tap Share, then Copy link. The short link that starts with maps.app.goo.gl works.';
+const SHORT_WORKS = 'The short link that starts with maps.app.goo.gl works.';
+const HOW_TO_GET = `In Google Maps, open Directions, then tap Share, then Copy link. ${SHORT_WORKS}`;
 
 // Only the start is missing, so the viewer's own position can stand in for it.
 export class MissingStartError extends LinkError {}
@@ -19,6 +20,9 @@ export function parseDirectionsLink(text, position) {
     url = new URL(text.match(/https?:\/\/\S+/)?.[0] ?? `https://${text.trim()}`);
   } catch {
     throw new LinkError(`${HOW_TO_GET} This text is not a link.`);
+  }
+  if (url.hostname === 'maps.app.goo.gl') {
+    throw new LinkError('Open the link in a browser, wait for the map, then copy the full address from the address bar. This short link could not be read here.');
   }
   if (/(^|\.)goo\.gl$/.test(url.hostname)) {
     throw new LinkError(`${HOW_TO_GET} Short links of another kind do not.`);
@@ -48,7 +52,7 @@ export function parseDirectionsLink(text, position) {
     return { ...link, stops: [{ name: 'Your location', ...from }, ...others] };
   }
   if (link.stops.length < 2 || link.stops.some(isMissing)) {
-    throw new LinkError('In Google Maps, open Directions and type a start and a destination instead of “Your location”, then tap Share, then Copy link. This link has no fixed start or destination.');
+    throw new LinkError(`In Google Maps, open Directions and type a start and a destination instead of “Your location”, then tap Share, then Copy link. ${SHORT_WORKS} This link has no fixed start or destination.`);
   }
   return link;
 }
