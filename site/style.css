@@ -398,6 +398,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 .when span { display: block; white-space: nowrap; }
 .when .day { white-space: normal; }
 .when .day, .when .time { font-size: .9375rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.when .time { font-weight: 700; }
 .lane { position: relative; display: flex; justify-content: center; padding-top: .75rem; }
 .lane::before { content: ""; position: absolute; inset: 0 .25rem; background: repeating-linear-gradient(var(--dash, #fff) 0 .875rem, transparent .875rem 2rem) center / 3px 100% no-repeat, var(--asphalt, #454d54); }
 [data-surface="wet"] { --asphalt: #587082; }
@@ -434,8 +435,10 @@ body:has(#large-map[open]) { overflow: hidden; }
 .weather-line .label { flex: 1 0 100%; }
 /* Small enough for a range such as “100 to 108°F” to stay beside the icon. */
 .temperature { white-space: nowrap; font-size: clamp(1.25rem, calc((100vw - 13.4rem) * .165), 2rem); font-weight: 400; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.weather .when { padding-top: 1.25rem; }
-.weather .lane { padding-top: 1.125rem; }
+/* The example has no places. Else the time and the sign are level with the place. */
+#example-road .weather .when { padding-top: 1.25rem; }
+#example-road .weather .lane { padding-top: 1.125rem; }
+#road .weather .lane { padding-top: .3125rem; }
 .when .distance { font-size: .8125rem; }
 /* What is told only on a tap. */
 .more summary { display: inline-block; font-size: .9375rem; list-style: none; }
@@ -443,7 +446,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 .more :is(p, ul) { margin: 0; padding-bottom: .25rem; font-size: .9375rem; line-height: 1.4; }
 .more ul { padding-left: 1.125rem; }
 .hazards { font-weight: 500; font-size: .9375rem; }
-.place { min-height: 1.45em; font-size: .9375rem; }
+.place { min-height: 1.35em; margin-bottom: .125rem; font-size: 1rem; font-weight: 700; line-height: 1.35; }
 .detail { font-size: .9375rem; line-height: 1.4; }
 .dark .what, .alert .what, .scenic .what, .waffle .what { padding-block: .5rem; }
 .dark .what { padding-top: .875rem; }

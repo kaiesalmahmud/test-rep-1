@@ -41,12 +41,22 @@ export function nameDangers(point, units) {
   return [...(point.gusts >= WINDY && !isTold ? [`gusts to ${units.speed(point.gusts)}`] : []), ...nameHazards(point, units)];
 }
 
+// The chance of rain in percent and the gusts in km/h that are worth a word.
+const LIKELY = 20;
+const BREEZY = 40;
+
 // The chance of rain and the wind, where they are worth a word.
 export function nameDetails({ rainChance, wind, gusts }, units) {
   return [
-    rainChance >= 20 && `${rainChance}% chance of rain or snow`,
-    gusts >= 40 && `${Number.isFinite(wind) ? `wind ${units.speed(wind)}, ` : ''}gusts ${units.speed(gusts)}`,
+    rainChance >= LIKELY && `${rainChance}% chance of rain or snow`,
+    gusts >= BREEZY && `${Number.isFinite(wind) ? `wind ${units.speed(wind)}, ` : ''}gusts ${units.speed(gusts)}`,
   ].filter(Boolean).join(', ');
+}
+
+// What a fold with these details is called.
+export function nameFold({ rainChance, gusts }) {
+  const text = [rainChance >= LIKELY && 'rain or snow chance', gusts >= BREEZY && 'wind'].filter(Boolean).join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // What is missing where the weather would otherwise look fine.
