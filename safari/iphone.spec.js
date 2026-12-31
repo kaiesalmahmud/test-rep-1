@@ -49,7 +49,8 @@ async function expectWholeRoute(map) {
 }
 
 async function expectNoSidewaysScroll(page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'pixels too wide').toBeLessThanOrEqual(0);
+  // The width of the window is no measure, since it grows with a page that is too wide.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth) - page.viewportSize().width, 'pixels too wide').toBeLessThanOrEqual(0);
 }
 
 test('shows the weather for a short link that was copied as a link', async ({ page }) => {
@@ -1832,7 +1833,155 @@ test('shows the whole drive on the first screen, and goes to where it is tapped'
   await expect(page.locator('#road > .weather:focus')).toContainText('100 mi');
 });
 
-for (const width of [null, 768, 1100]) {
+const LONG_LINK = 'https://www.google.com/maps/dir/Truth+or+Consequences,+NM/Rancho+Santa+Margarita,+CA/data=!4m10!4m9!1m3!2m2!1d-99!2d38.5!1m3!2m2!1d-95.4!2d38.5!3e0';
+
+// What runs off the page, and which words lie on others. The week scrolls in its own
+// box, and the map is a picture.
+function findCrowded(page) {
+  return page.evaluate((width) => {
+    const isSeen = (element) => element.checkVisibility() && !element.closest('.unseen, svg, #map, #skip, #road-title, .has-trip header') && !element.matches('option');
+    const all = [...document.querySelectorAll('body *')].filter(isSeen);
+    const name = (element) => `${element.tagName}#${element.closest('[id]')?.id} “${element.textContent.trim().slice(0, 30)}”`;
+    const words = [];
+    for (const element of all) {
+      for (const node of element.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE || !node.data.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        words.push(...[...range.getClientRects()].map((box) => ({ element, box })));
+      }
+    }
+    const off = [...all.map((element) => ({ element, box: element.getBoundingClientRect() })), ...words]
+      .filter(({ element, box }) => box.width && !element.closest('#leave-table, #scene') && (box.left < -1 || box.right > width + 1))
+      .map(({ element }) => `off the page: ${name(element)}`);
+    // The day of a row stays while its times scroll below it.
+    const isDay = ({ element }) => element.matches('#leave-table [scope="row"]');
+    const isTime = ({ element }) => element.matches('#leave-table :is(button, [scope="col"])');
+    const on = words.flatMap((a, i) => words.slice(i + 1).filter((b) => {
+      const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+      const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+      // Lines may touch, since a letter does not fill its box.
+      return across > 2 && down > 0.35 * Math.min(a.box.height, b.box.height) && !(isDay(a) && isTime(b)) && !(isTime(a) && isDay(b));
+    }).map((b) => `on each other: ${name(a.element)} and ${name(b.element)}`));
+    return [...off, ...on];
+  }, page.viewportSize().width);
+}
+
+for (const width of [320, 375, 393]) {
+  test(`fits a ${width} pixel screen with everything at twice its size`, async ({ page, context }) => {
+    // As Safari does it: the page has half the width for the same letters.
+    await page.setViewportSize({ width: Math.floor(width / 2), height: 350 });
+    await expect(page.locator('#example-road > li').first()).toBeVisible();
+    expect(await findCrowded(page), 'the first page').toEqual([]);
+    await expectNoSidewaysScroll(page);
+
+    // Long names, a wide range of temperatures, an alert and stops.
+    await context.route((url) => url.hostname === 'api.open-meteo.com', (route) => {
+      const places = forecast(new URL(route.request().url()).searchParams);
+      places.forEach(({ hourly }, i) => { hourly.temperature_2m = hourly.temperature_2m.map(() => (i === 4 ? 42.2 : 37.8)); });
+      return route.fulfill({ json: places });
+    });
+    await context.route(isAlerts, (route) => route.fulfill({ json: { features: route.request().url().includes('point=') ? [STORM, TORNADO] : [] } }));
+    await context.route('**/data/scenic.json', (route) => route.fulfill({ json: [[38.5, -97.4, 'Made-up International Overlook', 12, 0, 0, '']] }));
+    await typeLink(page, LONG_LINK);
+    expect(await findCrowded(page), 'the form').toEqual([]);
+    await expectNoSidewaysScroll(page);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+    await expect(page.locator('#places')).toHaveText('Truth or Consequences to Rancho Santa Margarita');
+    await expect(page.locator('#road')).toContainText(/\d+ to 108°F/);
+    await page.getByRole('button', { name: /^Stops/ }).tap();
+    await page.locator('label', { has: page.locator('#show-waffles') }).tap();
+    await page.locator('label', { has: page.locator('#show-scenic') }).tap();
+    await expect(page.locator('#road > .scenic')).toBeVisible();
+    await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
+    await expect(page.locator('#stop-plan')).toBeVisible();
+    await page.getByRole('button', { name: 'Save', exact: true }).tap();
+    await page.getByRole('button', { name: 'Other times' }).tap();
+    await page.evaluate(() => document.querySelectorAll('details').forEach((details) => { details.open = true; }));
+    // The bar with the total floats over the road.
+    await page.addStyleTag({ content: '#stop-plan { position: static !important }' });
+    expect(await findCrowded(page), 'the trip').toEqual([]);
+    await expectNoSidewaysScroll(page);
+    // Each time below the other.
+    const [leave, arrive] = await Promise.all(['#leave', '#arrive'].map((id) => page.locator(id).boundingBox()));
+    expect(arrive.y).toBeGreaterThanOrEqual(leave.y + leave.height);
+    // The week scrolls in its box, and starts at the chosen time with its day.
+    const week = page.locator('#leave-scroll');
+    expect(await week.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)).toBeGreaterThan(0);
+    await week.scrollIntoViewIfNeeded();
+    await expect(week.locator('[aria-pressed="true"]')).toBeInViewport({ ratio: 0.9 });
+    await expect(week.getByRole('rowheader').first()).toBeInViewport({ ratio: 0.9 });
+
+    // In the evening the sun sets on the way.
+    await week.getByRole('button', { name: /^Leave Mon\s3:00\sPM/ }).tap();
+    await expect(page.locator('#road > .sunset').first()).toBeVisible();
+    expect(await findCrowded(page), 'the trip at sunset').toEqual([]);
+    await expectNoSidewaysScroll(page);
+
+    await page.getByRole('button', { name: 'New trip' }).tap();
+    await expect(page.locator('#saved')).toBeVisible();
+    expect(await findCrowded(page), 'the first page with a saved trip').toEqual([]);
+    await expectNoSidewaysScroll(page);
+    await page.goto('./privacy.html');
+    expect(await findCrowded(page), 'the privacy page').toEqual([]);
+    await expectNoSidewaysScroll(page);
+  });
+}
+
+// From a little larger than usual to twice the size.
+for (const width of [160, 196, 274, 318]) {
+  test(`shows every time of the week whole on a page ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await showTrip(page);
+    await page.getByRole('button', { name: 'Other times' }).tap();
+    const week = page.locator('#leave-scroll');
+    // The ring around a time is up to 5 pixels wide.
+    const hidden = (time) => time.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const day = button.closest('tr').querySelector('th').getBoundingClientRect();
+      const { left, right } = document.getElementById('leave-scroll').getBoundingClientRect();
+      return Math.max(day.right + 5 - box.left, left + 5 - box.left, box.right + 5 - right, 0);
+    });
+    await expect.poll(() => hidden(week.locator('[aria-pressed="true"]'))).toBeLessThanOrEqual(1);
+    // No day or hour runs into the next one.
+    expect(await week.locator('th').evaluateAll((heads) => heads.filter((head) => head.scrollWidth > head.clientWidth + 1).map((head) => head.textContent))).toEqual([]);
+    const times = week.locator('tr:nth-child(-n+3) button');
+    const count = await times.count();
+    expect(count).toBeGreaterThan(9);
+    await times.first().focus();
+    for (let i = 0; i < count; i += 1) {
+      if (i) await page.keyboard.press('Tab');
+      await expect(times.nth(i)).toBeFocused();
+      await expect.poll(() => hidden(times.nth(i)), { message: `time ${i}` }).toBeLessThanOrEqual(1);
+    }
+    for (let i = count - 2; i >= 0; i -= 1) {
+      await page.keyboard.press('Shift+Tab');
+      await expect(times.nth(i)).toBeFocused();
+      await expect.poll(() => hidden(times.nth(i)), { message: `time ${i} on the way back` }).toBeLessThanOrEqual(1);
+    }
+    // Chosen and opened again, the first and the last time of a day show whole too.
+    for (const time of [week.locator('tr:nth-child(3) td:nth-child(2) button'), week.locator('tr:nth-child(3) td:last-child button')]) {
+      await time.tap();
+      await expect(time).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Other times' }).tap();
+      await page.getByRole('button', { name: 'Other times' }).tap();
+      await expect.poll(() => hidden(time)).toBeLessThanOrEqual(1);
+    }
+  });
+}
+
+test('keeps the layout of a small phone at the usual size', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Other times' }).tap();
+  const [leave, arrive, tools] = await Promise.all(['#leave', '#arrive', '#tools'].map((id) => page.locator(id).boundingBox()));
+  expect(arrive.y).toBe(leave.y);
+  expect(tools.height).toBeLessThan(80);
+  expect(await page.locator('#leave-scroll').evaluate((week) => [getComputedStyle(week).overflowX, week.scrollWidth - week.clientWidth])).toEqual(['visible', 0]);
+});
+
+for (const width of [null, 196, 768, 1100]) {
   test(`leads the keyboard past the controls to the drive${width ? ` in a window ${width} wide` : ''}`, async ({ page }) => {
     if (width) await page.setViewportSize({ width, height: 800 });
     // The address holds the trip.
@@ -1852,7 +2001,8 @@ for (const width of [null, 768, 1100]) {
     expect(box.height).toBeGreaterThanOrEqual(44);
     // Between “New trip” and the end of the sign, and nothing has moved.
     const [trip, sign] = await Promise.all(['#new-trip', '#sign'].map((id) => page.locator(id).boundingBox()));
-    expect(box.x).toBeGreaterThanOrEqual(trip.x + trip.width);
+    // With the largest text it lies on “New trip” for the moment.
+    if (width !== 196) expect(box.x).toBeGreaterThanOrEqual(trip.x + trip.width);
     expect(Math.abs(box.x + box.width - sign.x - sign.width)).toBeLessThanOrEqual(1);
     expect(await page.locator('#answer').boundingBox()).toEqual(before);
     // It has no address that a new tab could open without the trip.

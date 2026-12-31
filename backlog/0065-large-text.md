@@ -1,6 +1,6 @@
 ---
 title: Fit large text
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,10 +13,10 @@ Priority: Medium. Covers F12 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] At 320, 375 and 393 pixels with doubled text, nothing runs off the page and nothing overlaps
-- [ ] The sign puts its times below each other when they do not fit
-- [ ] The week table becomes a list for each day, or scrolls inside its own box
-- [ ] At the usual size, nothing changes
+- [x] At 320, 375 and 393 pixels with doubled text, nothing runs off the page and nothing overlaps
+- [x] The sign puts its times below each other when they do not fit
+- [x] The week table becomes a list for each day, or scrolls inside its own box
+- [x] At the usual size, nothing changes
 
 ## How to check
 

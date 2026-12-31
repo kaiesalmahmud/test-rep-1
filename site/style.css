@@ -100,7 +100,7 @@ footer { padding-bottom: 2rem; }
 footer p { max-width: 45rem; margin-top: 0; }
 
 /* The privacy page is only text. */
-.text { max-width: 45rem; padding: 1.375rem 1rem 3rem; }
+.text { max-width: 45rem; padding: 1.375rem 1rem 3rem; overflow-wrap: break-word; }
 .text h1 { font-size: clamp(2.25rem, 10vw, 3rem); }
 .text h2 { margin: 2rem 0 .5rem; font-size: 1.25rem; }
 .text li { margin-bottom: .75rem; }
@@ -468,5 +468,64 @@ body:has(#large-map[open]) { overflow: hidden; }
   #tools { padding-inline: 0; }
   #open-map, #peek, #strip { display: none; }
   #map-space { position: static; flex: 1 1 18rem; min-height: 17rem; }
+}
+/* Large text: the screen is narrow for its letters, whether they or the whole page were
+   made larger. The usual size is 20rem or more on every phone. */
+@media (max-width: 19.9rem) {
+  #times { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  #arrive { text-align: left; }
+  #totals { display: flex; flex-wrap: wrap; gap: 0 .75rem; order: 1; }
+  #totals span:last-child { margin: 0; padding: 0; border: 0; }
+  /* The week scrolls in its own box. Its days stay, and no time stops below them. */
+  #leave-scroll { overflow-x: auto; margin-inline: -.375rem; padding: .25rem .375rem; }
+  #leave-table { width: 20rem; }
+  #leave-table td:nth-child(2) { padding-left: .25rem; }
+  #leave-table [scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--page); box-shadow: -.375rem 0 var(--page); }
+}
+@media (max-width: 17rem) {
+  header { padding: 1.25rem .75rem 0; }
+  h1 { font-size: 15vw; }
+  #trip, #samples, #saved, .has-trip #trip, .has-trip #saved { padding-inline: .75rem; }
+  #status, .has-trip #status { padding-inline: .75rem; }
+  #go-back { width: calc(100% - 1.5rem); margin-inline: .75rem; }
+  #trip, #arrival { grid-template-columns: minmax(0, 1fr); }
+  #link-row, #saved-list li { flex-wrap: wrap; }
+  #saved-list .open { flex-basis: 100%; }
+  #scene, #example-title { --lane: 1.5rem; }
+  .way text + text { display: none; }
+  #panel > * { margin-inline: .5rem; }
+  #sign { margin-inline: .375rem; padding-inline: .875rem; }
+  #places { font-size: 1.25rem; -webkit-hyphens: auto; hyphens: auto; }
+  #skip { right: .375rem; margin: 0; }
+  #skip:focus { background: var(--page); }
+  #strip .sky span:nth-child(even) { display: none; }
+  #slider p { flex-wrap: wrap; }
+  #slider label { flex: 1 0 100%; order: -1; }
+  /* The sign and the arrow stand above the words, which need the whole width. */
+  #verdict, #about { grid-column: 1 / -1; }
+  #verdict { grid-row: 2; overflow-wrap: break-word; }
+  #show-worst { grid-column: 3; }
+  #alert-first { width: calc(100% - 1rem); }
+  /* On two lines the tools would cover too much of the road. */
+  #bar { position: static; margin-inline: 0; }
+  #tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #tools > * { grid-column: auto; min-width: 0; }
+  #stop-kinds { padding-inline: .5rem; }
+  #stop-kinds label { gap: .5rem; }
+  #stop-kinds label > .icon { display: none; }
+  /* The time stands above the weather instead of beside it. */
+  .road > li { grid-template-columns: 2rem minmax(0, 1fr); column-gap: .625rem; padding-inline: .5rem; }
+  .when, .what { grid-column: 2; overflow-wrap: break-word; }
+  .road > li > .when { padding-bottom: 0; }
+  .road > li > .what { padding-top: .125rem; }
+  .road > .sunset > .when { padding-bottom: 0; }
+  .road > .sunrise > .what { padding-top: .125rem; }
+  .lane { grid-area: 1 / 1 / 3; }
+  .temperature { font-size: 1.375rem; white-space: normal; }
+  .what label { flex-wrap: wrap; }
+  .what label > span { flex-basis: 100%; }
+  .stay select { max-width: 100%; }
+  #stop-plan, #notes { padding-inline: .5rem; }
+  #departure, #arrive-by { padding-inline: .375rem; font-size: .8125rem; }
 }
 @media (prefers-reduced-motion: reduce) { #result { transition: none; } #scene .sun { animation: none; } }
