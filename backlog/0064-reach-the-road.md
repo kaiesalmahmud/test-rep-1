@@ -1,6 +1,6 @@
 ---
 title: Reach the drive without a pointer
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,9 +13,9 @@ Priority: Medium. Covers F11 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] One link leads from the top of the trip past the controls to the drive
-- [ ] The headline’s arrow says where it goes
-- [ ] The picture stays a picture for screen readers, since the road below says the same
+- [x] One link leads from the top of the trip past the controls to the drive
+- [x] The headline’s arrow says where it goes
+- [x] The picture stays a picture for screen readers, since the road below says the same
 
 ## How to check
 

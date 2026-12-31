@@ -131,6 +131,8 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(showAge, 60000);
 $('show-worst').addEventListener('click', showWorst);
+// Without an address of its own, since the page's holds the trip.
+$('skip').addEventListener('click', () => goTo($('road-title')));
 $('alert-first').addEventListener('click', () => goToAlert(alertsFor(viewOf(trip), trip.drive.forecasts)[0]));
 for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
 $('strip').addEventListener('click', goAlong);
@@ -1149,6 +1151,7 @@ function showVerdict(shown, units) {
   $('verdict-sign').dataset.level = level;
   // The alert has a button of its own.
   $('show-worst').hidden = level === 0 || Boolean(alert);
+  $('show-worst').setAttribute('aria-label', `Go to it on the road: ${$('verdict').textContent}`);
 }
 
 // When the driver passes a point, by the clock there.
