@@ -2215,6 +2215,22 @@ test('takes nothing of another stop for what the last one changed', async ({ pag
   await expect(impact).toHaveCount(0);
 });
 
+for (const isLonger of [false, true]) test(`takes a detour that is known late for ${isLonger ? 'no part of a longer stay' : 'a part of a new stop'}`, async ({ page, context }) => {
+  let answer;
+  await context.route((url) => url.pathname === '/sources_to_targets', (route) => new Promise((done) => { answer = () => done(route.fulfill({ json: { sources_to_targets: [[{ time: 600 }, { time: 900 }], [{ time: 0 }, { time: 600 }]] } })); }));
+  await showTrip(page);
+  await showWaffles(page);
+  await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
+  const impact = page.locator('.impact');
+  await expect(impact.locator('p').first()).toHaveText('30 min longer, so you arrive at 12:30 PM.');
+  if (isLonger) await page.getByLabel('Time here').selectOption('60');
+  await expect.poll(() => Boolean(answer)).toBe(true);
+  answer();
+  await expect(page.locator('#arrive')).toContainText(isLonger ? '1:05 PM' : '12:35 PM');
+  if (isLonger) await expect(impact).toHaveCount(0);
+  else await expect(impact.locator('p').first()).toHaveText('35 min longer, so you arrive at 12:35 PM.');
+});
+
 test('says nothing more of a stop once another time was chosen', async ({ page }) => {
   await showTrip(page);
   await showWaffles(page);
