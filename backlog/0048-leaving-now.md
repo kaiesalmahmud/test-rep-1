@@ -1,6 +1,6 @@
 ---
 title: Leave now means the moment the button is pressed
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,9 +13,9 @@ Priority: High. Covers F02 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] While the page says “Leaving now”, showing the weather uses the current minute, also with the paste button
-- [ ] A time chosen by hand, a saved trip and a shared trip keep their time
-- [ ] The latest time that can be chosen moves along when an old page is used again
+- [x] While the page says “Leaving now”, showing the weather uses the current minute, also with the paste button
+- [x] A time chosen by hand, a saved trip and a shared trip keep their time
+- [x] The latest time that can be chosen moves along when an old page is used again
 
 ## How to check
 

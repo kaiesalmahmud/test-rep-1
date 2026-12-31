@@ -15,7 +15,7 @@ Kaies turns `proposed` into `ready`.
 | --- | --- | --- | --- | --- |
 | [0046](../backlog/0046-alerts-in-advice.md) Count official alerts before suggesting another time to leave | Critical | F01, E01 | - | Done |
 | [0047](../backlog/0047-forecast-age.md) Keep the time at which the forecast was really fetched | High | F03 | - | Done |
-| [0048](../backlog/0048-leaving-now.md) Leave now means the moment the button is pressed | High | F02 | - | Ready |
+| [0048](../backlog/0048-leaving-now.md) Leave now means the moment the button is pressed | High | F02 | - | Done |
 | [0049](../backlog/0049-missing-numbers.md) Never show a missing number as weather | High | F05, N3 | - | Ready |
 | [0050](../backlog/0050-refresh-old-forecast.md) Say how old the forecast is, and update it | High | N1, phone concept item 5 | 0047 | Ready |
 | [0051](../backlog/0051-far-ahead.md) Say when a time is too far ahead to be sure | Medium | N2 | 0046 | Ready |
@@ -84,7 +84,7 @@ Kaies turns `proposed` into `ready`.
 | Review | About | Task | Status |
 | --- | --- | --- | --- |
 | F01 | A suggested time can raise the risk | [0046](../backlog/0046-alerts-in-advice.md) | Done |
-| F02 | “Leaving now” can be old | [0048](../backlog/0048-leaving-now.md) | Ready |
+| F02 | “Leaving now” can be old | [0048](../backlog/0048-leaving-now.md) | Done |
 | F03 | Old weather gets a new time | [0047](../backlog/0047-forecast-age.md) | Done |
 | F04 | Another route drops the arrival | [0052](../backlog/0052-keep-arrival.md) | Ready |
 | F05 | Missing temperatures show as 32°F | [0049](../backlog/0049-missing-numbers.md) | Ready |
