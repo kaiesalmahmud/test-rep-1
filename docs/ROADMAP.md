@@ -39,7 +39,7 @@ Kaies turns `proposed` into `ready`.
 | [0059](../backlog/0059-detailed-routes.md) Place forecasts evenly, and test detailed routes | Medium | E05 | - | Done |
 | [0060](../backlog/0060-less-work.md) Draw and store only what changed | Low | E02 | 0047 | Done |
 | [0061](../backlog/0061-plan-and-view.md) Separate the plan, the answers and the page | Medium | E03 | 0047, 0052, 0053, 0054, 0056, 0058 | Done |
-| [0062](../backlog/0062-browser-checks-first.md) Publish only after the browser tests pass | High | E07 | 0055 | Ready |
+| [0062](../backlog/0062-browser-checks-first.md) Publish only after the browser tests pass | High | E07 | 0055 | Done |
 
 ### 4. Accessibility and usability
 
@@ -104,7 +104,7 @@ Kaies turns `proposed` into `ready`.
 | E04 | Slow connections | [0058](../backlog/0058-slow-services.md), [0053](../backlog/0053-keep-working-trip.md) | Done |
 | E05 | Sparse and detailed routes | [0059](../backlog/0059-detailed-routes.md) | Done |
 | E06 | Reload test that fails by chance | [0055](../backlog/0055-reload-while-opening.md) | Done |
-| E07 | Browser tests before publishing | [0062](../backlog/0062-browser-checks-first.md) | Ready |
+| E07 | Browser tests before publishing | [0062](../backlog/0062-browser-checks-first.md) | Done |
 | First visit | Honest line, one paste action, example marked | [0073](../backlog/0073-first-visit.md), [0067](../backlog/0067-link-help.md) | Ready |
 | Mobile results | Decision first, two scales, shorter way to detail | [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md) | Ready |
 | Mobile results | Controls that say what they do | [0074](../backlog/0074-clear-controls.md) | Ready |

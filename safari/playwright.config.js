@@ -10,8 +10,10 @@ export default defineConfig({
   timeout: 15000,
   forbidOnly: Boolean(process.env.CI),
   // One more try, so that a slow computer does not look like a problem in the app.
-  // A test that needed it is listed as flaky.
+  // A test that needed it is listed as flaky, and fails the check of a branch, so that
+  // somebody looks at it before the merge. It does not hold back what is merged.
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: Boolean(process.env.CI) && process.env.GITHUB_REF !== 'refs/heads/main',
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}/`,
