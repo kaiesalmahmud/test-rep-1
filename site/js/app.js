@@ -923,16 +923,15 @@ function keepSlider(change) {
   scroll();
   const rest = top() - before;
   if (!isWide.matches || rest < 1) return;
-  // The panel is too short to scroll that far. The room below its last part counts too.
-  const last = [...$('panel').children].findLast((part) => part.offsetHeight);
-  $('panel').style.paddingBottom = `${Math.max($('panel').getBoundingClientRect().bottom - last.getBoundingClientRect().bottom, 0) + rest}px`;
+  // The panel is too short to scroll that far. The tools keep their place at its end.
+  $('bar').style.marginTop = `${parseFloat(getComputedStyle($('bar')).marginTop) + rest}px`;
   scroll();
 }
 
 function dropRoom() {
   for (const id of ['sign', 'answer', 'slide-title', 'way']) $(id).style.minHeight = '';
   $('way').style.flex = '';
-  $('panel').style.paddingBottom = '';
+  $('bar').style.marginTop = '';
 }
 
 function endSlide() {
@@ -2289,7 +2288,7 @@ function routeButton(option, chosen, units) {
   button.append(' ');
   add(button, 'span', '', option.name ? option.name.replaceAll('Parkway', 'Pkwy') : 'Other route');
   // The page tells it of the one on show, so it only helps beside that of another one.
-  const looked = trip.plan.routes.filter((other) => weatherOn(other)).length > 1 && weatherOn(option);
+  const looked = trip.plan.routes.some((other) => other !== trip.plan.route && weatherOn(other)) && weatherOn(option);
   if (looked) {
     const { level, worst, alert, leaving, gaps, isUnknown, age } = looked;
     button.append(' ');

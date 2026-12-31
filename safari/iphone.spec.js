@@ -1854,7 +1854,7 @@ test('does not show a drive as fine whose wind and visibility are not known', as
   release();
   await expect(page.locator('#slide')).toHaveAttribute('aria-valuetext', /, Wind or visibility not known$/);
   for (const line of ['#slider', '#strip']) await expect(page.locator(`${line} .levels span`)).toHaveCSS('background-color', 'rgb(86, 99, 109)');
-  await expect(page.locator('#map-key')).toHaveText('Wind or visibility not known');
+  await expect(page.locator('#map-key')).toHaveText('Wind or visibility not knownOther routes');
   await page.locator('#open-times').tap();
   const times = page.locator('#leave-table button');
   await expect(times.first()).toHaveText('?');
@@ -2425,12 +2425,12 @@ test('compares the routes for the time that each one would leave', async ({ page
   await takeRoute(page, 2);
   await expect(page.locator('#leave')).toContainText('9:30 AM');
   await expect(fast).toHaveText(/^3 h 200 mi .* No rough weather, leaving Mon\s10:00\sAM$/);
-  await expect(slow).toHaveText(/^3 h 30 min 200 mi.* No rough weather$/);
+  await expect(slow).toHaveText(/^3 h 30 min 213 mi .* No rough weather$/);
   await takeRoute(page, 1);
-  await expect(slow).toHaveText(/^3 h 30 min 200 mi.* No rough weather, leaving Mon\s9:30\sAM$/);
+  await expect(slow).toHaveText(/^3 h 30 min 213 mi .* No rough weather, leaving Mon\s9:30\sAM$/);
   // Once the drive has begun, another route is for the same start.
   await waitMinutes(page, 125);
-  await expect(slow).toHaveText(/^3 h 30 min 200 mi.* No rough weather, 2 h ago$/);
+  await expect(slow).toHaveText(/^3 h 30 min 213 mi .* No rough weather, 2 h ago$/);
   await slow.tap();
   await expect(page.locator('#leave')).toContainText('10:00 AM');
 });
@@ -2522,7 +2522,7 @@ test('can still change the time after another route has failed', async ({ page, 
   await page.locator('#route-list button').nth(1).tap();
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(page.locator('#leave')).toContainText('Leave Tue 3:00 PM');
-  await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
+  // The week stays open meanwhile.
   await expect(page.locator('#arrive-by')).toHaveValue('2027-01-12T18:00');
   await page.getByRole('button', { name: /^Leave Tue\s12:00\sPM/ }).tap();
   await expect(page.locator('#arrive')).toContainText('Tue 3:00 PM');
@@ -3907,7 +3907,7 @@ for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled te
       // On a computer, this gives back the room of the move before.
       if (width >= 960) await page.evaluate(() => { dispatchEvent(new Event('resize')); });
       if (start === 'the slider') await slider.evaluate((input) => input.scrollIntoView({ block: 'center', behavior: 'instant' }));
-      const { by, words, map } = await slider.evaluate(async (input) => {
+      const { by, words, map, bar } = await slider.evaluate(async (input) => {
         // A time that needs two lines, before one that needs less.
         document.querySelector('#slide-title strong').textContent = 'Wednesday, January 20, 12:30 PM '.repeat(2);
         const top = () => input.getBoundingClientRect().top;
@@ -3915,6 +3915,7 @@ for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled te
         const by = [];
         const words = [];
         const map = document.getElementById('map-space').offsetHeight;
+        const bar = document.getElementById('bar').getBoundingClientRect().bottom;
         for (const value of [input.max, 0, input.max / 2, input.max]) {
           input.value = value;
           input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -3924,10 +3925,11 @@ for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled te
           if (innerWidth < 960) dispatchEvent(new Event('resize'));
           by.push(top() - before);
         }
-        return { by, words, map: [map, document.getElementById('map-space').offsetHeight] };
+        return { by, words, map: [map, document.getElementById('map-space').offsetHeight], bar: document.getElementById('bar').getBoundingClientRect().bottom - bar };
       });
       expect(words[0].length).toBeGreaterThan(words[1].length);
       expect(map[1], 'the height of the map').toBe(map[0]);
+      if (width >= 960) expect(Math.abs(bar), 'the tools').toBeLessThanOrEqual(1);
       for (const moved of by) expect(Math.abs(moved), `from ${start}: ${by}`).toBeLessThanOrEqual(1);
     }
   });
