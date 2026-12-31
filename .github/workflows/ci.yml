@@ -22,8 +22,21 @@ jobs:
         shell: pwsh
         run: ./scripts/check.ps1
 
+  # The app in the engine of Safari, as the README explains.
+  safari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:safari
+
   deploy:
-    needs: check
+    needs: [check, safari]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
