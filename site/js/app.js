@@ -136,6 +136,8 @@ $('skip').addEventListener('click', () => goTo($('road-title')));
 $('alert-first').addEventListener('click', () => goToAlert(alertsFor(viewOf(trip), trip.drive.forecasts)[0]));
 for (const [button, choice] of CHOICES) $(button).addEventListener('click', () => showChoice($(choice).hidden ? choice : null));
 $('strip').addEventListener('click', goAlong);
+// For the keyboard only: a time that moves away under a finger would miss the tap.
+$('leave-table').addEventListener('focusin', ({ target }) => { if (target.matches(':focus-visible')) showTime(target); });
 $('save').addEventListener('click', toggleSaved);
 $('replace-saved').addEventListener('click', () => {
   $('save').focus({ preventScroll: true });
@@ -1176,8 +1178,20 @@ function showChoice(open) {
     $(button).setAttribute('aria-expanded', choice === open);
   }
   // With large text, the table is wider than its box. It opens at the time chosen now.
-  const chosen = open === 'times-to-leave' && $('leave-table').querySelector('[aria-pressed="true"]')?.closest('td');
-  if (chosen) $('leave-scroll').scrollLeft = chosen.offsetLeft + chosen.offsetWidth - $('leave-scroll').clientWidth;
+  const chosen = open === 'times-to-leave' && $('leave-table').querySelector('[aria-pressed="true"]');
+  if (chosen) showTime(chosen);
+}
+
+// Moves the week sideways until a time shows whole, with the ring around it.
+function showTime(button) {
+  const box = $('leave-scroll');
+  const room = parseFloat(getComputedStyle(box).paddingRight);
+  const time = button.getBoundingClientRect();
+  const past = time.right + room - box.getBoundingClientRect().right;
+  // The day stays at the left, on top of the times.
+  const under = button.closest('tr').querySelector('th').getBoundingClientRect().right + room - time.left;
+  if (past > 0) box.scrollLeft += past;
+  else if (under > 0) box.scrollLeft -= under;
 }
 
 // Goes to the weather closest to where the small picture of the drive was tapped.
