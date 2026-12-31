@@ -144,7 +144,9 @@ $('replace-saved').addEventListener('click', () => {
   $('save').focus({ preventScroll: true });
   save($('replace-saved').value);
 });
-for (const type of ['focus', 'click']) $('share-link').addEventListener(type, ({ target }) => target.select());
+$('share-link').addEventListener('focus', ({ target }) => target.select());
+// Safari puts the cursor where the field was tapped, only after the click.
+$('share-link').addEventListener('click', ({ target }) => setTimeout(() => target.select()));
 $('close-link').addEventListener('click', () => {
   clearShare();
   // Safari does not focus a button that is tapped.
