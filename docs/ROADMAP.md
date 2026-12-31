@@ -50,7 +50,7 @@ Kaies turns `proposed` into `ready`.
 | [0065](../backlog/0065-large-text.md) Fit large text | Medium | F12 | - | Done |
 | [0066](../backlog/0066-share-by-hand.md) Copy a link by hand without losing the page | Medium | F10 | - | Done |
 | [0067](../backlog/0067-link-help.md) Say how to get the right link | Medium | F15 | - | Done |
-| [0068](../backlog/0068-name-the-clock.md) Say which clock and which day | Medium | F09 | - | Ready |
+| [0068](../backlog/0068-name-the-clock.md) Say which clock and which day | Medium | F09 | - | Done |
 
 ### 5. Appearance and interaction
 
@@ -91,7 +91,7 @@ Kaies turns `proposed` into `ready`.
 | F06 | A failed route hides the trip | [0053](../backlog/0053-keep-working-trip.md) | Done |
 | F07 | Reloading undoes the route | [0054](../backlog/0054-route-after-reload.md) | Done |
 | F08 | The sender’s start is “Your location” | [0056](../backlog/0056-shared-start.md) | Done |
-| F09 | Clocks change without a name | [0068](../backlog/0068-name-the-clock.md) | Ready |
+| F09 | Clocks change without a name | [0068](../backlog/0068-name-the-clock.md) | Done |
 | F10 | The link to copy fills the phone | [0066](../backlog/0066-share-by-hand.md) | Done |
 | F11 | Focus leaves the map, and the strip needs a pointer | [0063](../backlog/0063-map-dialog.md), [0064](../backlog/0064-reach-the-road.md) | Done |
 | F12 | Large text breaks the page | [0065](../backlog/0065-large-text.md) | Done |

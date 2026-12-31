@@ -21,6 +21,7 @@ export function offsetAt(zone, seconds, usual) {
 
 // `style` is 'longGeneric' for “Central Time”, or 'short' for “CST”.
 export function nameZone({ zone, arrival }, style) {
+  if (!zone) return '';
   try {
     return new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: style }).formatToParts(arrival * 1000).find(({ type }) => type === 'timeZoneName').value;
   } catch {

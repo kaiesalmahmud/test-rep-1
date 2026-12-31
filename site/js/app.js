@@ -248,6 +248,8 @@ for (const [id, addPlaces, list] of [['show-waffles', addWaffles, 'waffles'], ['
 }
 
 // The departure field holds the viewer's own clock time.
+// How far that clock is from UTC at a moment, in seconds.
+const readerClock = (seconds) => -60 * new Date(seconds * 1000).getTimezoneOffset();
 const toInput = (date) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 function setUpDeparture() {
@@ -348,6 +350,7 @@ function startOver() {
   $('link').value = '';
   [isTyping, isTiming] = [false, false];
   setUpDeparture();
+  $('field-clock').textContent = '';
   $('show-waffles').checked = false;
   $('show-scenic').checked = false;
   nameStopsButton();
@@ -752,7 +755,7 @@ function recount() {
 
 // True whether the road or a stop on it takes too long.
 function nameLate(wanted, last) {
-  return `On this route you would not arrive by ${formatTime({ arrival: Date.parse(`${wanted}Z`) / 1000, offset: 0 })}, but at about ${formatTime(last)}.`;
+  return `On this route you would not arrive by ${formatTime({ arrival: Date.parse(`${wanted}Z`) / 1000 - last.offset, offset: last.offset })}, but at about ${formatTime(last)}.`;
 }
 
 function arriveBy() {
@@ -1788,11 +1791,15 @@ function showStopPlan({ stops, route, avoid, kinds, isOffline }) {
 // When the trip starts and ends, on the sign.
 function showTimes({ forecasts }) {
   const [start, end] = [forecasts[0], forecasts.at(-1)];
-  // Which clock, if there are two.
-  const zoneOf = (point) => (start.offset === end.offset ? '' : nameZone(point, 'short'));
+  // Which clock, if there are two, or if the reader has another.
+  const isOneClock = [start, end].every(({ arrival, offset }) => offset === start.offset && offset === readerClock(arrival));
+  const zoneOf = (point) => (isOneClock ? '' : nameZone(point, 'short'));
   const fillTime = (id, name, point) => $(id).replaceChildren(add(null, 'small', '', `${name} ${formatDay(point)}`), ' ', add(null, 'strong', '', formatClock(point)), ' ', add(null, 'small', 'zone', zoneOf(point)));
   fillTime('leave', 'Leave', start);
   fillTime('arrive', 'Arrive', end);
+  // The field keeps the reader's own clock, which the start may not have.
+  const { timeZone: zone } = new Intl.DateTimeFormat().resolvedOptions();
+  $('field-clock').textContent = start.offset === readerClock(start.arrival) ? '' : `, by your clock (${nameZone({ zone, arrival: start.arrival }, 'short')})`;
 }
 
 function show(kept) {
@@ -2098,9 +2105,15 @@ function updateMarkers() {
 
 // Keeps AM or PM on the line of its hour.
 const join = (time) => time.replace(/\s(?=[AP]M)/, '\u00a0');
-const formatTime = ({ arrival, offset }) => join(new Date((arrival + offset) * 1000).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
+// A weekday alone could be of the next week, or of the last.
+function dayParts({ arrival, offset }) {
+  const [day, today] = [arrival, Date.now() / 1000].map((seconds) => Math.floor((seconds + offset) / 86400));
+  return { weekday: 'short', ...(Math.abs(day - today) > 6 && { month: 'short', day: 'numeric' }) };
+}
+const formatTime = ({ arrival, offset }) => join(new Date((arrival + offset) * 1000).toLocaleString(undefined, { ...dayParts({ arrival, offset }), hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
 
-const formatDay = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
+// Breaks only after the weekday.
+const formatDay = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toLocaleDateString(undefined, { ...dayParts({ arrival, offset }), timeZone: 'UTC' }).replace(/\s(?=\S+$)/, '\u00a0');
 const formatClock = ({ arrival, offset }) => join(new Date((arrival + offset) * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }));
 
 const formatHour = ({ arrival, offset }) => new Date((arrival + offset) * 1000).toLocaleTimeString(undefined, { hour: 'numeric', timeZone: 'UTC' });

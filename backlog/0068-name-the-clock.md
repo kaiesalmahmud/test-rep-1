@@ -1,6 +1,6 @@
 ---
 title: Say which clock and which day
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,9 +13,9 @@ Priority: Medium. Covers F09 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] The field names its clock when the trip starts in another time zone
-- [ ] The sign names the zone when it differs from the reader’s, and leaves it out otherwise
-- [ ] Beyond six days, times have a date
+- [x] The field names its clock when the trip starts in another time zone
+- [x] The sign names the zone when it differs from the reader’s, and leaves it out otherwise
+- [x] Beyond six days, times have a date
 
 ## How to check
 
