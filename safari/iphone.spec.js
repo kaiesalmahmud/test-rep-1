@@ -819,11 +819,47 @@ test('says when another route is too slow for the time to arrive, and goes back 
   await takeRoute(page, 2);
   await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
   await expect(page.locator('#arrive')).toContainText('12:30 PM');
-  await expect(page.locator('#route-status')).toHaveText(/^This route is too slow to arrive by Mon\s12:20\sPM\. Leaving now gets you there at about Mon\s12:30\sPM\.$/);
+  await expect(page.locator('#route-status')).toHaveText(/^This route is too slow to arrive by Mon\s12:20\sPM\. You would get there at about Mon\s12:30\sPM\.$/);
+  await expect(page.locator('#arrive-by')).toHaveValue('2027-01-11T12:20');
   await expect(page.locator('#route-status')).toBeInViewport();
   await takeRoute(page, 1);
   await expect(page.locator('#leave')).toContainText('Leave Mon 9:20 AM');
   await expect(page.locator('#route-status')).toBeEmpty();
+});
+
+test('still says that a route is too slow after a stop came and went', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  await showTrip(page);
+  await arriveBy(page, '2027-01-11T12:20');
+  await takeRoute(page, 2);
+  await showWaffles(page);
+  const stop = page.getByRole('checkbox', { name: /Waffle House, Midway/ });
+  for (const time of ['1:05', '12:30']) {
+    await stop.tap();
+    await expect(page.locator('#arrive')).toContainText(`${time} PM`);
+    await expect(page.locator('#route-status')).toHaveText(new RegExp(`^This route is too slow to arrive by Mon\\s12:20\\sPM\\. You would get there at about Mon\\s${time}\\sPM\\.$`));
+    await expect(page.locator('#share-status')).toBeEmpty();
+    await expect(page.locator('#arrive-by')).toHaveValue('2027-01-11T12:20');
+  }
+});
+
+for (const isUpdated of [true, false]) test(`keeps a drive that has started on another route${isUpdated ? ', after an update' : ''}`, async ({ page, context }) => {
+  await offerSlowRoute(context);
+  // As shared, so that the address knows the time to leave as well.
+  await page.goto(`./#${new URLSearchParams({ link: FULL_LINK, leave: NOW / 1000 + 1200, units: 'imperial' })}`);
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:20 AM');
+  await arriveBy(page, '2027-01-11T12:20');
+  await waitMinutes(page, 120);
+  if (isUpdated) {
+    await comeBack(page);
+    await expect(page.locator('#advice')).toHaveText('This trip has already started.');
+  }
+  await takeRoute(page, 2);
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:20 AM');
+  await expect(page.locator('#arrive')).toContainText('12:50 PM');
+  await expect(page.locator('#advice')).toHaveText('This trip has already started.');
+  await expect(page.locator('#route-status')).toBeEmpty();
+  await expect(page.locator('#arrive-by')).toHaveValue('2027-01-11T12:50');
 });
 
 test('forgets the time to arrive once a time to leave is chosen', async ({ page, context }) => {
