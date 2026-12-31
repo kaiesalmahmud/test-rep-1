@@ -516,10 +516,33 @@ test.describe('read in New York', () => {
     await page.getByRole('button', { name: 'Change' }).tap();
     await expect(page.getByLabel('Leaving, by your clock (EST)', { exact: true })).toHaveValue('2027-01-12T12:00');
     await expectNoSidewaysScroll(page);
+    // Neither a link that does not work nor a new trip has a clock.
+    await typeLink(page, 'hello there');
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expect(page.locator('#status')).toContainText('This is not a Google Maps directions link.');
+    await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
+    await typeLink(page, FULL_LINK);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expect(page.locator('#leave')).toContainText('CST');
     await page.getByRole('button', { name: 'New trip' }).tap();
     await page.getByRole('button', { name: 'Leaving now' }).tap();
     await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
   });
+});
+
+test('counts the days by the clock of the day, when it changes in between', async ({ page, context }) => {
+  // Saturday, 11:30 PM. In Kansas the clock goes forward that night.
+  const now = Date.parse('2027-03-14T05:30:00Z');
+  const later = Math.floor((now - NOW) / 86400000) * 86400;
+  await context.route(isForecast, (route) => route.fulfill({ json: forecast(new URL(route.request().url()).searchParams)
+    .map((place) => ({ ...place, hourly: { ...place.hourly, time: place.hourly.time.map((time) => time + later) } })) }));
+  await page.clock.setFixedTime(now);
+  await page.reload();
+  await page.getByRole('button', { name: 'Leaving now' }).tap();
+  await page.getByLabel('Leaving', { exact: true }).fill('2027-03-20T10:00');
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#leave')).toHaveText(/^Leave Sat, Mar\s20 10:00\sAM $/);
 });
 
 test('gives a time beyond six days its date', async ({ page }) => {

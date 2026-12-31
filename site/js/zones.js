@@ -19,6 +19,13 @@ export function offsetAt(zone, seconds, usual) {
   }
 }
 
+// Whether a weekday alone could be of another week, by the clock on the spot.
+export function isFarDay({ arrival, offset, zone }, now) {
+  const dayOf = (seconds, by) => Math.floor((seconds + by) / 86400);
+  // The clock can have been, or still be, another today.
+  return Math.abs(dayOf(arrival, offset) - dayOf(now, offsetAt(zone, now, offset))) > 6;
+}
+
 // `style` is 'longGeneric' for “Central Time”, or 'short' for “CST”.
 export function nameZone({ zone, arrival }, style) {
   if (!zone) return '';
