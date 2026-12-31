@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise, nameBetter, nameDangers, nameUnknown, nameAge } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameWorst, nameDetails, nameFold, gravestOf, advise, nameBetter, nameDangers, nameUnknown, nameAge } from '../site/js/advice.js';
 import { skyAt } from '../site/js/road.js';
 
 const units = { speed: (k) => `${k} km/h` };
@@ -83,6 +83,11 @@ test('tells the rain and the wind only where they matter', () => {
   assert.equal(nameDetails({ rainChance: null, wind: 20, gusts: null }, units), '');
   assert.equal(nameDetails({ rainChance: null, wind: null, gusts: 45 }, units), 'gusts 45 km/h');
   assert.equal(nameDetails({ rainChance: 20, wind: 25, gusts: 40 }, units), '20% chance of rain or snow, wind 25 km/h, gusts 40 km/h');
+  // A fold is called for what it holds.
+  assert.equal(nameFold({ rainChance: 10, wind: 20, gusts: 39 }), '');
+  assert.equal(nameFold({ rainChance: null, wind: null, gusts: 45 }), 'Wind');
+  assert.equal(nameFold({ rainChance: 20, wind: 25, gusts: null }), 'Rain or snow chance');
+  assert.equal(nameFold({ rainChance: 20, wind: 25, gusts: 40 }), 'Rain or snow chance, wind');
 });
 
 test('looks at leaving earlier for a trip planned by its arrival', () => {

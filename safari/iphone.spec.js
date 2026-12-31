@@ -96,6 +96,48 @@ test('tells the same weather once, and unfolds to each forecast', async ({ page 
   await expectNoSidewaysScroll(page);
 });
 
+test('has the time and the place first in each row of the road', async ({ page }) => {
+  await showTrip(page);
+  const rows = page.locator('#road > .weather');
+  await expect(rows.first().locator('.place')).toHaveText(/Great Bend$/);
+  // A single place holds only its chance of rain, and does not last.
+  await expect(rows.first().locator('summary')).toHaveText('Rain or snow chance');
+  await expect(rows.nth(1).locator('summary')).toHaveText(/^Until\s10:00\sAM$/);
+  for (const row of await rows.all()) {
+    const [time, place, weather, label] = await Promise.all(['.when .time', '.place', '.weather-line', '.weather-line .label'].map((part) => row.locator(part).boundingBox()));
+    // The day stands above the first time.
+    if (!await row.locator('.day').count()) expect(Math.abs(time.y - place.y), 'time and place on one line').toBeLessThan(4);
+    expect(place.y + place.height).toBeLessThanOrEqual(weather.y + 1);
+    const weight = (part) => row.locator(part).evaluate((element) => Number(getComputedStyle(element).fontWeight));
+    expect(await weight('.when .time')).toBeGreaterThan(await weight('.weather-line .label'));
+    expect(await weight('.place')).toBeGreaterThan(await weight('.weather-line .label'));
+    expect(label.y).toBeGreaterThan(place.y);
+    expect(await weight('.place')).toBeGreaterThan(await weight('.temperature'));
+  }
+  // The sign of danger is level with them, and on the road where that begins.
+  await rows.first().evaluate((row) => row.querySelector('.lane').append(row.parentElement.querySelector('.mark.level').cloneNode(true)));
+  for (const row of [rows.first(), rows.nth(2)]) {
+    const [mark, place, lane] = await Promise.all(['.mark.level', '.place', '.lane'].map((part) => row.locator(part).boundingBox()));
+    const middle = mark.y + mark.height / 2;
+    expect(Math.abs(middle - place.y - place.height / 2)).toBeLessThan(4);
+    // A sign on its corner reaches 18.4 pixels up from its middle.
+    const top = await row.locator('.lane').evaluate((part) => parseFloat(getComputedStyle(part, '::before').top) || 0);
+    expect(middle - 18.4 - lane.y).toBeGreaterThanOrEqual(top);
+  }
+  await expectNoSidewaysScroll(page);
+});
+
+test('says until when it lasts, though the clock goes back on the way', async ({ page, context }) => {
+  // The rain ends an hour to the west, when it is 10:30 AM again.
+  await context.route(isForecast, (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const place of places.slice(-2)) Object.assign(place, { timezone: 'America/Denver', utc_offset_seconds: -7 * 3600 });
+    return route.fulfill({ json: places });
+  });
+  await showTrip(page);
+  await expect(page.locator('#road > .weather').nth(2).locator('summary')).toHaveText(/^Until 10:30\sAM MST$/);
+});
+
 test('starts with one button, and unfolds the fields that are asked for', async ({ page }) => {
   // Some test browsers have no clipboard to paste from.
   await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => '' } }); });
@@ -166,7 +208,8 @@ test('shows a danger without a tap, and folds the rest', async ({ page, context 
   await expect(last.locator('.hazards')).toHaveText('Gusts to 59 mph');
   await expect(last.locator('.hazards')).toBeVisible();
   await expect(last.locator('.detail')).toBeHidden();
-  await last.locator('summary', { hasText: 'Rain and wind' }).tap();
+  await expect(last.locator('summary')).toHaveText('Rain or snow chance, wind');
+  await last.locator('summary').tap();
   await expect(last.locator('.detail')).toBeVisible();
   // The two kinds of signs differ in more than color.
   const mark = (level) => page.evaluate((value) => {

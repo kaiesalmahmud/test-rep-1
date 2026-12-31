@@ -4,7 +4,7 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, FORECAST_DAYS } from './weather.js';
 import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks } from './leave.js';
 import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
-import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
+import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, shift, withPauses } from './stops.js';
 import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, leaveAt, leavingFor, timeDrive } from './plan.js';
@@ -1768,9 +1768,9 @@ function fillRow(what, row, forecasts, units, shown) {
   const last = forecasts.at(-1);
   if (row.kind === 'weather') {
     const { points } = row;
-    addWeather(what, row.forecast, units, points);
     const line = add(what, 'p', 'place');
     fillPlace(line, points);
+    addWeather(what, row.forecast, units, points);
     for (const point of points) placeLines.set(point, { points, line });
     const forecast = worstValues(points);
     const tell = (parent, name, className) => {
@@ -1784,7 +1784,12 @@ function fillRow(what, row, forecasts, units, shown) {
     const isLong = points.length > 1;
     if (!isLong && !nameDetails(forecast, units)) return;
     const more = add(what, 'details', 'more');
-    add(more, 'summary', '', isLong ? `Until ${formatClock(localTime(points.at(-1), forecasts))}` : 'Rain and wind').dataset.key = `weather ${Math.round(row.distance)}`;
+    const [start, end] = [points[0], points.at(-1)].map((point) => localTime(point, forecasts));
+    let name = nameFold(forecast);
+    // The clock can show the same time again: in another zone, or a day later.
+    if (isLong && formatClock(start) === formatClock(end)) name = `Until ${start.offset === end.offset ? formatTime(end) : `${formatClock(end)} ${nameZone(end, 'short')}`}`;
+    else if (isLong) name = `Until ${formatClock(end)}`;
+    add(more, 'summary', '', name).dataset.key = `weather ${Math.round(row.distance)}`;
     tell(more, nameDetails, 'detail');
     if (isLong) {
       const list = add(more, 'ul');
