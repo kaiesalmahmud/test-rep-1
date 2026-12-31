@@ -56,6 +56,14 @@ export function nameUnknown({ level, unknown = [] }) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+// How long ago something was, in a few words.
+export function nameAge(seconds) {
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  const hours = Math.floor(seconds / 3600);
+  return hours < 48 ? `${hours} h ago` : `${Math.floor(hours / 24)} days ago`;
+}
+
 // Whether to wait, or to leave earlier if `isEarlier`, for a trip planned by its
 // arrival, when no other departure is better. `hasAlerts` says if official alerts
 // cover the drive. Nothing is said where there is no reason to change the time.

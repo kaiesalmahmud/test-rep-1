@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise, nameBetter, nameDangers, nameUnknown } from '../site/js/advice.js';
+import { worstOf, nameRisk, nameWorst, nameDetails, gravestOf, advise, nameBetter, nameDangers, nameUnknown, nameAge } from '../site/js/advice.js';
 import { skyAt } from '../site/js/road.js';
 
 const units = { speed: (k) => `${k} km/h` };
@@ -152,4 +152,9 @@ test('says what is not known only where the weather would look fine', () => {
   assert.equal(nameUnknown({ level: 1, unknown: ['gusts'] }), '');
   // Saved by an earlier version.
   assert.equal(nameUnknown({ level: 0 }), '');
+});
+
+test('says how long ago the weather was checked', () => {
+  const names = [[-5, 'just now'], [59, 'just now'], [60, '1 min ago'], [3599, '59 min ago'], [3600, '1 h ago'], [47.9 * 3600, '47 h ago'], [48 * 3600, '2 days ago']];
+  for (const [seconds, name] of names) assert.equal(nameAge(seconds), name);
 });

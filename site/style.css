@@ -209,6 +209,8 @@ body:has(#result:not([hidden])) #example { display: none; }
 #answer { display: grid; grid-template-columns: auto 1fr auto; column-gap: .625rem; align-items: center; }
 #verdict { font-size: 1.375rem; font-weight: 600; line-height: 1.2; }
 #about { grid-column: 2 / -1; color: var(--quiet); font-size: .9375rem; }
+/* As tall as a finger, without making the line taller. */
+#update { width: auto; min-height: 0; margin: -.75rem -.375rem; padding: .75rem .375rem; font-weight: 600; color: var(--text); text-decoration: underline; background: none; }
 #leave-later { grid-column: 1 / -1; margin-top: 1rem; min-height: 3.25rem; padding-inline: 1rem; text-align: left; font-size: 1.0625rem; font-weight: 600; line-height: 1.3; color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
 #leave-later span { display: block; font-size: .9375rem; font-weight: 400; }
 /* The gravest official alert. A tap goes to its place on the road. */

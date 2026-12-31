@@ -473,6 +473,122 @@ async function changeForecast(context, change) {
   });
 }
 
+// The clock moves on while the page stays open.
+const waitMinutes = (page, minutes) => page.clock.setFixedTime(NOW.getTime() + minutes * 60000);
+
+// The page comes back into view, as after some time in another app.
+const comeBack = (page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+// Counts what is asked of the weather services from now on. Each answer waits for `gate`.
+async function countRequests(context, midway, gate) {
+  const asked = { weather: 0, alerts: 0 };
+  await context.route('https://api.open-meteo.com/**', async (route) => {
+    asked.weather += 1;
+    await gate;
+    return midway === null ? route.abort() : route.fulfill({ json: forecast(new URL(route.request().url()).searchParams, midway) });
+  });
+  await context.route('https://api.weather.gov/**', (route) => {
+    asked.alerts += 1;
+    return route.fulfill({ json: { features: [] } });
+  });
+  return asked;
+}
+
+test('updates a forecast of more than an hour ago once when the page comes back', async ({ page, context }) => {
+  await showTrip(page);
+  await showWaffles(page);
+  await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
+  await expect(page.locator('#arrive')).toContainText('12:35 PM');
+  await expect(page.locator('#checked')).toContainText('Weather checked just now');
+  await expect(page.locator('#update')).toBeHidden();
+  const asked = await countRequests(context, 75);
+  await waitMinutes(page, 59);
+  await comeBack(page);
+  await expect(page.locator('#checked')).toContainText('Weather checked 59 min ago');
+  expect(asked.weather).toBe(0);
+  await waitMinutes(page, 61);
+  // The row that is read, at the top of the screen.
+  const row = page.locator('#road > .weather').nth(1);
+  await row.evaluate((item) => item.scrollIntoView({ behavior: 'instant' }));
+  const { y } = await row.boundingBox();
+  await comeBack(page);
+  await comeBack(page);
+  await expect(page.locator('#verdict')).toHaveText(/^Heavy snow/);
+  await expect(page.locator('#checked')).toContainText('Weather checked just now');
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+  await expect(page.locator('#arrive')).toContainText('12:35 PM');
+  await expect(page.getByRole('checkbox', { name: /Waffle House, Midway/ })).toBeChecked();
+  expect(Math.abs((await row.boundingBox()).y - y), 'pixels moved').toBeLessThanOrEqual(2);
+  await comeBack(page);
+  expect(asked).toEqual({ weather: 1, alerts: expect.any(Number) });
+  expect(asked.alerts).toBeGreaterThan(0);
+});
+
+test('updates with the button, and keeps a time to leave that is chosen meanwhile', async ({ page, context }) => {
+  await showTrip(page);
+  let open;
+  const asked = await countRequests(context, 75, new Promise((resolve) => { open = resolve; }));
+  await waitMinutes(page, 200);
+  // The page was in view all the time.
+  await page.locator('#slide').press('End');
+  await expect(page.locator('#leave')).toContainText('Leave Tue 9:00 AM');
+  await expect(page.locator('#checked')).toContainText('Weather checked 3 h ago');
+  await page.getByRole('button', { name: 'Update' }).tap();
+  await expect(page.locator('#update-status')).toHaveText('Updating…');
+  await page.locator('#slide').press('ArrowLeft');
+  await expect(page.locator('#leave')).toContainText('Leave Tue 8:30 AM');
+  open();
+  await expect(page.locator('#verdict')).toHaveText(/^Heavy snow/);
+  await expect(page.locator('#leave')).toContainText('Leave Tue 8:30 AM');
+  await expect(page.locator('#update')).toBeHidden();
+  expect(asked.weather).toBe(1);
+});
+
+test('keeps the old forecast with its time when an update fails', async ({ page, context }) => {
+  await showTrip(page);
+  const asked = await countRequests(context, null);
+  await waitMinutes(page, 90);
+  await comeBack(page);
+  await expect(page.locator('#update-status')).toHaveText('Could not update.');
+  await expect(page.locator('#checked')).toContainText('Weather checked 1 h ago');
+  await expect(page.locator('#verdict')).toHaveText(/^Rain/);
+  await expect(page.locator('#road > .weather')).toHaveCount(4);
+  // Not over and over by itself, but again when asked.
+  expect(asked.weather).toBe(1);
+  await countRequests(context, 75);
+  await page.getByRole('button', { name: 'Update' }).tap();
+  await expect(page.locator('#verdict')).toHaveText(/^Heavy snow/);
+  await expect(page.locator('#update-status')).toBeEmpty();
+});
+
+test('keeps known alerts when they cannot be checked again', async ({ page, context }) => {
+  await standInStorm(context, [{ properties: { ...STORM.properties, onset: '2027-01-11T15:00:00Z' } }]);
+  await typeLink(page, FULL_LINK);
+  await showWeather(page);
+  await expect(page.locator('#alert-first')).toContainText('Winter Storm Warning');
+  await waitMinutes(page, 90);
+  await context.route('https://api.weather.gov/**', (route) => route.abort());
+  await comeBack(page);
+  await expect(page.locator('#update-status')).toHaveText('Could not update.');
+  await expect(page.locator('#alert-first')).toContainText('Winter Storm Warning');
+});
+
+test('updates a trip that opened without a signal once there is one', async ({ page, context }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  const fail = (route) => route.abort();
+  await context.route('https://api.open-meteo.com/**', fail);
+  await waitMinutes(page, 90);
+  await page.reload();
+  await expect(page.locator('#status')).toContainText('No new forecast could be loaded');
+  await expect(page.locator('#checked')).toContainText('Weather checked 1 h ago');
+  await context.unroute('https://api.open-meteo.com/**', fail);
+  await page.getByRole('button', { name: 'Update' }).tap();
+  await expect(page.locator('#checked')).toContainText('Weather checked just now');
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+  await expect(page.locator('#slider')).toBeVisible();
+});
+
 test('leaves out a temperature that is missing, instead of showing 32°F', async ({ page, context }) => {
   await context.route('**/data/scenic.json', (route) => route.fulfill({ json: [[38.5, -97.2, 'Made-up Overlook', 12, 0, 0, '']] }));
   await changeForecast(context, { temperature_2m: null });
@@ -515,8 +631,6 @@ test('says where the wind and the visibility are not known', async ({ page, cont
   await expect(rows.nth(1)).not.toContainText('not known');
 });
 
-// The clock moves on while the page stays open.
-const waitMinutes = (page, minutes) => page.clock.setFixedTime(NOW.getTime() + minutes * 60000);
 const showWeather = (page) => page.getByRole('button', { name: 'Show weather', exact: true }).tap();
 
 for (const [wait, time] of [[45, '9:45 AM'], [180, '12:00 PM']]) {
