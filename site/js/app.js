@@ -260,6 +260,7 @@ function fitForm() {
   $('type-link').hidden = hasLink;
   $('leaving-part').hidden = !hasTime;
   $('set-leaving').hidden = hasTime;
+  document.body.classList.add('has-started');
 }
 $('type-link').addEventListener('click', () => {
   isTyping = true;

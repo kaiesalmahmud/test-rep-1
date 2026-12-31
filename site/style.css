@@ -506,8 +506,8 @@ body:has(#large-map[open]) { overflow: hidden; }
 }
 @media (min-width: 60rem) {
   /* There is room for the field, also before the app starts, so that nothing moves then. */
-  #link-part[hidden] { display: block !important; }
-  #type-link { display: none; }
+  body:not(.has-started) #link-part { display: block !important; }
+  body:not(.has-started) #type-link { display: none; }
   body:not(.has-trip) #start { --land: 18.75rem; --glow: 24rem; min-height: min(92vh, 60rem); padding: 1rem 0 calc(var(--land) + 13rem); }
   h1 { font-size: 5.25rem; }
   header p { font-size: 1.5rem; }
