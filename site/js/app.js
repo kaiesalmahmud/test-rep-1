@@ -884,9 +884,10 @@ function slide() {
 function keepSlider(change) {
   const top = () => $('slide').getBoundingClientRect().top;
   const before = top();
-  for (const id of ['sign', 'answer', 'slide-title', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
-  // The map on a computer would give and take room instead of letting the panel scroll.
-  $('map-space').style.flex = isWide.matches ? 'none' : '';
+  // Only a map in the panel would give and take room, instead of letting the panel scroll.
+  const hasMap = $('panel').contains($('map-space'));
+  for (const id of ['sign', 'answer', 'slide-title', ...(hasMap ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
+  if (hasMap) $('map-space').style.flex = 'none';
   change();
   const scroll = () => (isWide.matches ? $('panel') : window).scrollBy({ top: top() - before, behavior: 'instant' });
   scroll();
@@ -2082,10 +2083,13 @@ function fitMap() {
   // the route is fitted between them, with room for its round signs.
   else {
     const around = $('map').getBoundingClientRect();
-    const top = Math.max(...[...$('map').querySelectorAll('.leaflet-top > *')].map((part) => part.getBoundingClientRect().bottom)) - around.top;
-    const bottom = around.bottom - $('map-key').getBoundingClientRect().top;
+    const boxes = (side) => [...$('map').querySelectorAll(`.leaflet-${side} > *`)].map((part) => part.getBoundingClientRect());
     const room = MARKER_SIZE / 2 + 8;
-    map.fitBounds(fitted.bounds, { paddingTopLeft: [room, top + room], paddingBottomRight: [room, bottom + room], ...now });
+    const top = Math.max(...boxes('top').map((box) => box.bottom)) - around.top + room;
+    const bottom = around.bottom - Math.min(...boxes('bottom').map((box) => box.top)) + room;
+    // A very low map would have nothing left between them.
+    const part = Math.min(1, (.8 * around.height) / (top + bottom));
+    map.fitBounds(fitted.bounds, { paddingTopLeft: [room, top * part], paddingBottomRight: [room, bottom * part], ...now });
   }
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
 }
@@ -2156,7 +2160,9 @@ function showKey(names, colors) {
 function placeMap() {
   const space = $('map-space');
   const used = document.activeElement;
-  if (isRoomy.matches) $('panel').after(space);
+  dropRoom();
+  // The keyboard goes from left to right.
+  if (isRoomy.matches) $('drive').after(space);
   else if (isWide.matches) mapPlace.after(space);
   else $('notes').prepend(space);
   lockMap();
