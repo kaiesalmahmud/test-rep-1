@@ -995,6 +995,7 @@ function isFormOpen() {
 }
 
 function hideResult() {
+  if (map) resizeMap(false);
   held = null;
   clearShare();
   $('update-status').textContent = '';
@@ -1860,7 +1861,8 @@ function refitMap(isWhole = isRouteFitted()) {
   if (isWhole || $('map').inert) fitMap();
 }
 
-// iPhones have no full screen for a part of a page, so the map covers the page.
+// iPhones have no full screen for a part of a page, so the map covers the page. It moves
+// into a dialog for that, which keeps the page behind it out of reach.
 function addSizeButton() {
   const control = L.control({ position: 'topright' });
   control.onAdd = () => {
@@ -1872,7 +1874,20 @@ function addSizeButton() {
     return button;
   };
   control.addTo(map);
-  document.addEventListener('keydown', ({ key }) => key === 'Escape' && resizeMap(false));
+  // Before the browser closes it, so that the page is never without its map.
+  $('large-map').addEventListener('cancel', () => resizeMap(false));
+  // It may also close without asking.
+  $('large-map').addEventListener('close', () => $('large-map').open || resizeMap(false));
+  // What the page behind it says cannot be heard, so the dialog says it too.
+  const said = new Map([...document.querySelectorAll('main [role="status"]')].map((status) => [status, status.textContent]));
+  const news = new MutationObserver(() => {
+    // Drawing the trip again writes the same words again, which is no news.
+    const fresh = [...said].filter(([status, text]) => status.textContent !== text).map(([status]) => status);
+    for (const status of fresh) said.set(status, status.textContent);
+    const texts = fresh.map((status) => status.textContent).filter(Boolean);
+    if ($('large-map').open && texts.length) $('map-news').replaceChildren(...texts.map((text) => add(null, 'p', '', text)));
+  });
+  for (const status of said.keys()) news.observe(status, { childList: true });
   resizeMap(false);
 }
 
@@ -1921,20 +1936,28 @@ function lockMap() {
 function openMap({ currentTarget }) {
   mapOpener = currentTarget;
   resizeMap(true);
-  $('map-size').focus();
 }
 
 function resizeMap(isFull) {
   $('map-size').textContent = isFull ? 'Close map' : 'Full screen';
   if ($('map').classList.contains('full') === isFull) return;
   const isWhole = isRouteFitted();
-  const isUsed = $('map').contains(document.activeElement);
   $('map').classList.toggle('full', isFull);
+  if (isFull) {
+    $('large-map').append($('map'));
+    $('large-map').showModal();
+  } else {
+    $('large-map').close();
+    $('map-news').textContent = '';
+    $('map-space').prepend($('map'));
+  }
   lockMap();
   refitMap(isWhole);
   // A zoom in progress ends only now, and would leave the small map with a part.
   if (!isFull) setTimeout(refitMap, 400);
-  if (!isFull && isUsed && !isWide.matches) (mapOpener ?? $('peek')).focus({ preventScroll: true });
+  // Moving it took the focus from its buttons.
+  if (isFull || isWide.matches) $('map-size').focus({ preventScroll: true });
+  else (mapOpener ?? $('peek')).focus({ preventScroll: true });
   if (!isFull) mapOpener = null;
   map.scrollWheelZoom[isFull ? 'enable' : 'disable']();
 }

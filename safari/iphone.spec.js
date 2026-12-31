@@ -1694,6 +1694,100 @@ test('opens the map over the whole screen, and copies an address from it', async
   await expect(page.getByRole('button', { name: 'Map', exact: true })).toBeFocused();
 });
 
+for (const [name, isWide] of [['Open map'], ['Map'], ['Full screen', true]]) {
+  test(`keeps the keyboard inside the large map, opened with “${name}”`, async ({ page }) => {
+    if (isWide) await page.setViewportSize({ width: 1100, height: 800 });
+    await showTrip(page);
+    const opener = page.getByRole('button', { name, exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Map of the drive' });
+    await expect(dialog).toHaveCount(0);
+    for (const close of ['Escape', 'Enter']) {
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      await expect(dialog).toBeVisible();
+      const button = dialog.getByRole('button', { name: 'Close map' });
+      await expect(button).toBeFocused();
+      // A modal one makes the browser keep all behind it from a finger, a key and a screen reader.
+      expect(await dialog.evaluate((element) => element.matches(':modal'))).toBe(true);
+      await page.locator('#change').evaluate((element) => element.focus());
+      await expect(button).toBeFocused();
+      const [forward, back] = [new Set(), new Set()];
+      for (const [key, reached] of [['Tab', forward], ['Shift+Tab', back]]) {
+        for (let i = 0; i < 20; i++) {
+          await page.keyboard.press(key);
+          const at = await page.evaluate(() => {
+            const used = document.activeElement;
+            // Between the last and the first, the keyboard is with the browser itself.
+            if (used === document.body) return 'the browser';
+            return used.closest('dialog') ? used.getAttribute('aria-label') ?? used.textContent : `behind: ${used.id}`;
+          });
+          reached.add(at);
+        }
+        expect([...reached].filter((at) => at.startsWith('behind'))).toEqual([]);
+        expect([...reached]).toEqual(expect.arrayContaining(['Zoom in', 'Zoom out', 'OpenStreetMap', 'Close map']));
+      }
+      // Closer, the ends of the road are farther apart.
+      const length = () => dialog.locator('.leaflet-overlay-pane path').first().evaluate((road) => Math.round(road.getBBox().width));
+      const before = await length();
+      await dialog.getByRole('button', { name: 'Zoom in' }).press('Enter');
+      await expect.poll(length).toBeGreaterThan(before);
+      await dialog.getByRole('button', { name: 'Zoom out' }).press('Enter');
+      await expect.poll(length).toBe(before);
+      const credit = dialog.getByRole('link', { name: 'OpenStreetMap' });
+      await expect(credit).toBeVisible();
+      await expect(credit).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+      if (close === 'Enter') await button.focus();
+      await page.keyboard.press(close);
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    }
+    // The page can be used again.
+    await page.getByRole('button', { name: 'Change', exact: true }).focus();
+    await expect(page.getByRole('button', { name: 'Change', exact: true })).toBeFocused();
+  });
+}
+
+test('shows the page with its map again when the browser closes the large one by itself', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Open map' }).tap();
+  await page.getByRole('dialog').evaluate((dialog) => dialog.close());
+  await expect(page.getByRole('button', { name: 'Open map' })).toBeFocused();
+  await expect(page.locator('#map-space #map')).not.toHaveClass(/full/);
+  await expectWholeRoute(page.locator('#map'));
+});
+
+test('says over the large map what the page behind it says', async ({ page, context }) => {
+  const release = await holdAlerts(context, [TORNADO]);
+  await showTrip(page);
+  await showWaffles(page);
+  await expect(page.locator('#waffle-note')).not.toBeEmpty();
+  await page.getByRole('button', { name: 'Open map' }).tap();
+  const news = page.getByRole('dialog').getByRole('status');
+  await expect(news).toBeEmpty();
+  release();
+  // Without the note on the stops, which was there before.
+  await expect(news).toHaveText('Official alert: Tornado Warning');
+  // It stays when another message goes, and makes room for the next.
+  const say = (id, text) => page.locator(id).evaluate((status, words) => { status.textContent = words; }, text);
+  await say('#waffle-note', '');
+  await expect(news).toHaveText('Official alert: Tornado Warning');
+  await say('#update-status', 'Could not update.');
+  await expect(news).toHaveText('Could not update.');
+  await page.getByRole('button', { name: 'Close map' }).tap();
+  await expect(page.locator('#map-news')).toBeEmpty();
+});
+
+test('closes the large map when the trip goes', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Open map' }).tap();
+  // As the back button of the browser does.
+  await page.evaluate(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+  await expect(page.locator('#map')).toBeHidden();
+  await page.getByRole('button', { name: 'Back to this trip' }).tap();
+  await expect(page.getByRole('button', { name: 'Open map' })).toBeVisible();
+  await expectWholeRoute(page.locator('#map'));
+});
+
 test('shares a link that opens the same trip', async ({ page }) => {
   await page.addInitScript(() => {
     // Safari opens its share menu only right after a tap.
