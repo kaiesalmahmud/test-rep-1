@@ -9,8 +9,7 @@ export class LinkError extends Error {}
 // Only the start is missing, so the viewer's own position can stand in for it.
 export class MissingStartError extends LinkError {}
 
-// `position` is where to start if the link starts from “Your location”. It says
-// `isShared` if that was the location of somebody else.
+// `position` is where to start if the link starts from “Your location”.
 export function parseDirectionsLink(text, position) {
   let url;
   try {
@@ -40,7 +39,7 @@ export function parseDirectionsLink(text, position) {
   const [start, ...others] = link.stops;
   if (others.length > 0 && !others.some(isMissing) && isOwnLocation(start)) {
     // A position in the link itself is where the trip was planned from.
-    const from = start.lat === undefined ? position : { lat: start.lat, lon: start.lon, ...(position?.isShared && { isShared: true }) };
+    const from = start.lat === undefined ? position : { lat: start.lat, lon: start.lon };
     if (!from) {
       throw new MissingStartError('This link starts from “Your location”, and Google does not say where that is. Use your current position, or type a start in Google Maps and copy the link again.');
     }

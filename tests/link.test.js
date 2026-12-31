@@ -114,13 +114,6 @@ test('starts from the given position only when the link has no start', () => {
   assert.deepEqual(parseDirectionsLink(planned, position).stops[0], own);
 });
 
-test('knows a start that someone else shared, whether or not the link has it too', () => {
-  const position = { lat: 33.95, lon: -83.37, isShared: true };
-  assert.deepEqual(parseDirectionsLink(fromHere, position).stops[0], { name: 'Your location', ...position });
-  const planned = 'https://www.google.com/maps/dir/My+Location/Dallas/@31,-97,8z/data=!4m13!4m12!1m5!1m1!1s0x1:0x2!2m2!1d-97.74!2d30.26!1m5!1m1!1s0x3:0x4!2m2!1d-96.79!2d32.77';
-  assert.deepEqual(parseDirectionsLink(planned, position).stops[0], { name: 'Your location', lat: 30.26, lon: -97.74, isShared: true });
-});
-
 // Positions as the iPhone app writes them: marked little-endian millionths of a
 // degree, then the place's id.
 function geocode(lat, lon) {

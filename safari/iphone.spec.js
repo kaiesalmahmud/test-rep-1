@@ -770,13 +770,83 @@ test('starts a shared trip from the reader’s own position when asked to', asyn
   await expect(page.locator('#places')).toHaveText('Your location to near Ottawa');
   // Whoever gets it is somewhere else.
   await page.getByRole('button', { name: 'Share', exact: true }).tap();
+  await expect(page.locator('#share-status')).toContainText('the exact place where the trip starts');
+  expect(await page.evaluate(() => window.title)).toBeUndefined();
   await page.getByRole('button', { name: 'Share it anyway' }).tap();
   await expect.poll(() => page.evaluate(() => window.title)).toBe('Weather on the drive to near Ottawa');
 });
 
-test('keeps the shared start for another time in the form', async ({ page }) => {
+test('keeps a shared trip when starting from the reader’s position does not work', async ({ page, context }) => {
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (found, refuse) => { Object.assign(window, { found, refuse }); }; });
+  await page.goto('about:blank');
   await page.goto(SHARED_START);
   await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  await page.getByRole('button', { name: 'Change' }).tap();
+  const start = page.getByRole('button', { name: 'Start from my position' });
+  await start.tap();
+  await page.evaluate(() => window.refuse());
+  await expect(page.locator('#status')).toHaveClass('error');
+  await expect(start).toBeFocused();
+  // Another try is no error yet.
+  await start.tap();
+  await expect(page.locator('#status')).toHaveText('Finding your position…');
+  await expect(page.locator('#status')).not.toHaveClass('error');
+  await context.route(isForecast, (route) => route.abort());
+  await page.evaluate(() => window.found({ coords: { latitude: 38.5, longitude: -98 } }));
+  await expect(page.locator('#status')).toContainText('Could not reach');
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  await expect(page.locator('#result')).not.toHaveAttribute('inert');
+  await expect(start).toBeFocused();
+  expect(new URL(page.url()).hash).toContain('from=');
+  await context.unroute(isForecast);
+  await start.tap();
+  await page.evaluate(() => window.found({ coords: { latitude: 38.5, longitude: -98 } }));
+  await expect(page.locator('#places')).toHaveText('Your location to near Ottawa');
+  expect(new URL(page.url()).hash).toBe('');
+  await expect(page.locator('#status')).toHaveText('');
+  await expect(page.locator('#progress')).toHaveText('');
+});
+
+// Google puts the position that the link was made at into some links.
+const PLANNED_AT = 'https://www.google.com/maps/dir/My+Location/Ottawa/@38.5,-97,8z/data=!4m13!4m12!1m5!1m1!1s0x1:0x2!2m2!1d-99!2d38.5!1m5!1m1!1s0x3:0x4!2m2!1d-95.4!2d38.5';
+
+test('knows the start in a shared Google link as that of somebody else', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 38.5, longitude: -98 });
+  await page.goto(`./#${new URLSearchParams({ link: PLANNED_AT, leave: NOW / 1000 })}`);
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to Ottawa');
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Start from my position' }).tap();
+  await expect(page.locator('#places')).toHaveText('Your location to Ottawa');
+  await page.reload();
+  await expect(page.locator('#places')).toHaveText('Your location to Ottawa');
+  expect(await page.evaluate(() => sessionStorage.last)).toContain('from=38.5%2C-98');
+});
+
+test('keeps “Your location” for a trip that was saved before', async ({ page }) => {
+  await page.goto(SHARED_START);
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  await page.getByRole('button', { name: 'Save', exact: true }).tap();
+  await page.evaluate(() => {
+    const [{ isShared, ...entry }] = JSON.parse(localStorage.getItem('trips'));
+    localStorage.setItem('trips', JSON.stringify([entry]));
+  });
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await page.locator('#saved-list .open').tap();
+  await expect(page.locator('#places')).toHaveText('Your location to near Ottawa');
+});
+
+test('keeps the shared start for the same time and for another in the form', async ({ page, context }) => {
+  await page.goto(SHARED_START);
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  let lookups = 0;
+  await context.route((url) => url.pathname === '/route', (route) => { lookups += 1; return route.fallback(); });
+  await page.getByRole('button', { name: 'Change' }).tap();
+  const again = page.waitForRequest((request) => isForecast(new URL(request.url())));
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await again;
+  await expect(page.locator('#places')).toHaveText('Near Great Bend to near Ottawa');
+  expect(lookups).toBe(0);
   for (const hour of ['10', '11']) {
     await page.getByRole('button', { name: 'Change' }).tap();
     await page.getByLabel('Leaving', { exact: true }).fill(`2027-01-11T${hour}:00`);

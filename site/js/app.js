@@ -268,9 +268,8 @@ function open(shared, saved) {
   $('show-waffles').checked = shared.waffles;
   $('show-scenic').checked = shared.scenic;
   // A trip that was kept here can still start where somebody else was.
-  const from = shared.from && (!saved || saved.isShared) ? { ...shared.from, isShared: true } : shared.from;
-  opened = { ...shared, from, departure: $('departure').value };
-  check(null, from, shared, saved);
+  opened = { ...shared, isShared: !saved || saved.isShared, departure: $('departure').value };
+  check(null, shared.from, shared, saved);
 }
 window.addEventListener('hashchange', openShared);
 
@@ -784,7 +783,7 @@ function showLeaveTable(shown) {
 // Checks the link in the form, or a route that was already found. `position` is
 // the viewer's own, for a link that starts from “Your location”. `shared` is
 // what a shared link says about the trip, and `saved` the copy on this device.
-async function check(found, position, shared, saved) {
+async function check(found, position, shared, saved, isUpdate = Boolean(found)) {
   const id = ++request;
   waffleRequest += 1;
   scenicRequest += 1;
@@ -799,7 +798,7 @@ async function check(found, position, shared, saved) {
   if (map) resizeMap(false);
   // The same trip stays in place, out of use, until its new forecast is in.
   const used = document.activeElement;
-  const isUpdate = Boolean(found) && !$('result').hidden;
+  isUpdate &&= !$('result').hidden;
   if (!isUpdate) hideResult();
   else held = trip ?? held;
   noteRoute('');
@@ -808,14 +807,16 @@ async function check(found, position, shared, saved) {
   trip = null;
   try {
     const typed = new Date($('departure').value) / 1000;
-    const isShared = opened?.link === $('link').value && opened.departure === $('departure').value;
+    // Not from the start that the viewer chose instead.
+    const isOpened = opened?.link === $('link').value && opened.from === position;
+    const isShared = isOpened && opened.departure === $('departure').value;
     // Another route is for the same drive, which may have started by now.
     const known = found?.forecasts?.[0].arrival ?? (isShared ? opened.leave : undefined);
     const chosen = chooseDeparture(typed, known, Date.now() / 1000);
     const { isUnderWay, isOld } = chosen;
     let { departure } = chosen;
     if (isOld && !isUpdate) setDeparture(departure);
-    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared);
+    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared, isOpened && opened.isShared);
     const timed = timeTrip({ stops, route });
     // On another route, the time to arrive that was asked for stays, if it still can.
     const wanted = isUnderWay || isOld ? null : found?.arriveBy;
@@ -826,7 +827,7 @@ async function check(found, position, shared, saved) {
     if (id === request) {
       // Until it is on show, the one that is stays the last.
       if (!isUpdate) lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
-      if (isUpdate) $('progress').textContent = 'Getting the forecast…';
+      if (isUpdate && found) $('progress').textContent = 'Getting the forecast…';
       else say('Getting the forecast…');
     }
     // Alerts keep to the driving times, since the stops can change.
@@ -838,6 +839,8 @@ async function check(found, position, shared, saved) {
     trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival, isUnderWay, official };
     held = null;
     if (isUpdate) forgetLink();
+    // It is no longer the trip that was shared.
+    if (isUpdate && !found) opened = undefined;
     if (found?.forecasts || isOld) setDeparture(departure);
     lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
     if (wanted) $('arrive-by').value = wanted;
@@ -859,10 +862,11 @@ async function check(found, position, shared, saved) {
     if (id !== request) return;
     const text = error instanceof TypeError ? 'Could not reach the map or weather service. Check your connection and try again.' : error.message;
     if (isUpdate) {
-      const isRoute = found.route !== held.route;
+      const isRoute = found && found.route !== held.route;
       say(isRoute ? '' : text, !isRoute);
       goBack(used);
       if (isRoute) noteRoute(text, found.route);
+      if (!found) $('use-position').focus({ preventScroll: true });
       if (used === $('try-again')) used.focus({ preventScroll: true });
       // Only as far as it takes, if at all.
       if (isRoute) $('try-again').scrollIntoView({ block: 'nearest', behavior: 'instant' });
@@ -958,10 +962,13 @@ function usePosition() {
   const id = ++request;
   $('use-position').hidden = true;
   $('status').textContent = 'Finding your position…';
+  $('status').classList.remove('error');
   const explain = () => {
     $('status').textContent = 'Your position is not available. In Google Maps, type a place instead of “Your location” as the start, then copy the link again.';
     $('status').classList.add('error');
-    if (trip) $('use-position').hidden = !trip.stops[0].isShared;
+    if (!trip) return;
+    $('use-position').hidden = !trip.stops[0].isShared;
+    $('use-position').focus({ preventScroll: true });
   };
   // Browsers leave this out on pages without a secure connection.
   if (!navigator.geolocation) {
@@ -971,21 +978,20 @@ function usePosition() {
   // A newer check wins over a slow or late answer.
   const unlessReplaced = (action) => (answer) => id === request && action(answer);
   navigator.geolocation.getCurrentPosition(
-    unlessReplaced(({ coords }) => {
-      // It is no longer the trip that was shared.
-      forgetLink();
-      opened = undefined;
-      check(null, { lat: coords.latitude, lon: coords.longitude });
-    }),
+    // A trip on show stays until there is one from here.
+    unlessReplaced(({ coords }) => check(null, { lat: coords.latitude, lon: coords.longitude }, undefined, undefined, true)),
     unlessReplaced(explain),
     { timeout: 15000, maximumAge: 300000 },
   );
 }
 
-async function findRoutes(say, position, shared) {
+async function findRoutes(say, position, shared, isStartShared) {
   say('Finding the route…');
   const link = $('link').value;
   const { stops: named, mode, avoid } = parseDirectionsLink(await expandShortLink(link), position);
+  // Google can put the place where a link was made into it, but one that was chosen since
+  // comes first.
+  if (named[0].name === 'Your location') Object.assign(named[0], position, isStartShared && { isShared: true });
   const stops = await locateStops(named);
   const routes = await getRoutes(stops, avoid);
   // The routes have no lasting name, but their lengths tell them apart.
