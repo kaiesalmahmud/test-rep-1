@@ -205,6 +205,7 @@ $('change').addEventListener('click', () => {
   // Its start may be another one since the route was filled in.
   showRoute(trip.plan.link, trip.plan.stops[0].isShared);
   document.body.classList.add('is-changing');
+  isTiming = true;
   fitForm();
   $('trip').focus();
   scrollTo(0, 0);
@@ -212,14 +213,15 @@ $('change').addEventListener('click', () => {
 
 // The first page says “Leaving now” until another time is asked for.
 function fitForm() {
-  const hasTime = isTiming || (document.body.classList.contains('is-changing') && Boolean($('departure').value));
-  $('leaving-part').hidden = !hasTime;
-  $('set-leaving').hidden = hasTime;
+  $('leaving-part').hidden = !isTiming;
+  $('set-leaving').hidden = isTiming;
 }
 $('departure').addEventListener('input', () => { isTiming = true; });
 // Without a time, it is now again.
 $('departure').addEventListener('blur', () => {
   if ($('departure').value) return;
+  // A date that is half emptied would hold back the form, unseen.
+  setUpDeparture();
   isTiming = false;
   fitForm();
 });
