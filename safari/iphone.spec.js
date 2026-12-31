@@ -295,6 +295,25 @@ test('shows the field for the link at once on a computer, and folds it on a phon
   await expectRain(page);
 });
 
+test('starts over with the field folded, though it was in use', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => '' } }); });
+  await page.reload();
+  await showTrip(page);
+  await page.locator('#change').tap();
+  const link = page.getByLabel('Google Maps directions link');
+  await link.focus();
+  // Safari leaves the focus there when a button is tapped.
+  await page.locator('#new-trip').evaluate((button) => button.click());
+  await expect(page.getByRole('button', { name: 'Paste link and show weather' })).toBeVisible();
+  await expect(link).toBeHidden();
+  await expect(page.locator('#trip')).toBeFocused();
+  // It stays for who clears a link there.
+  await page.getByRole('button', { name: 'Type a link' }).tap();
+  await link.fill(FULL_LINK);
+  await link.fill('');
+  await expect(link).toBeFocused();
+});
+
 test('says what the app does, and that the drive in the picture is an example', async ({ page }) => {
   await expect(page.locator('header')).toContainText('The weather along your drive, timed to when you get there.');
   const at = (part) => part.boundingBox();
