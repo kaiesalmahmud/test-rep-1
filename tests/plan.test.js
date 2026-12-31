@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenOn, timeDrive, driveOf, alertsFor, leavingFor, leaveAt, countStops, goodTimes, stopImpact } from '../site/js/plan.js';
+import { chosenOn, timeDrive, driveOf, alertsFor, leavingFor, leaveAt, leaveOn, countStops, goodTimes, stopImpact } from '../site/js/plan.js';
 
 const HOUR = 3600;
 const NOON = Date.parse('2027-01-11T18:00:00Z') / 1000; // 12 PM in Chicago.
@@ -201,4 +201,18 @@ test('tells what a stop changes', () => {
   for (const place of wet.places) place.hourly = { ...place.hourly, weather_code: place.hourly.time.map((time) => (time >= NOON + 3 * HOUR ? 63 : 1)) };
   const { worst } = stopImpact(tripFor(planFor(), wet), tripFor(planFor({ chosen: true }), wet), wet.official);
   assert.equal(worst.arrival, NOON + 3 * HOUR);
+});
+
+test('says when to leave on another route, with its stops', () => {
+  const plan = planFor();
+  const { forecasts } = driveOf(plan, answersFor());
+  const at = (wanted, now, route = plan) => leaveOn(route, wanted, forecasts, NOON, now);
+  assert.deepEqual([at(null, NOON).departure, at(null, NOON).isByArrival], [NOON, false]);
+  const wanted = '2027-01-11T15:00';
+  assert.deepEqual([at(wanted, NOON).departure, at(wanted, NOON).isByArrival], [NOON + HOUR, true]);
+  // An hour at a stop has to be left for, too.
+  assert.equal(at(wanted, NOON, planFor({ chosen: true })).departure, NOON);
+  // Too late to be there in time, it leaves now.
+  const late = at(wanted, NOON + 2 * HOUR);
+  assert.deepEqual([late.departure, late.isByArrival], [NOON + 2 * HOUR, false]);
 });

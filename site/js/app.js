@@ -141,7 +141,11 @@ document.addEventListener('visibilitychange', () => {
   showAge();
   if (!trip.isOffline && ageOf(trip.answers) >= OLD) update();
 });
-setInterval(showAge, 60000);
+setInterval(() => {
+  if (!trip) return;
+  showAge();
+  showRoutes({ isReminder: true });
+}, 60000);
 $('show-worst').addEventListener('click', showWorst);
 // The room for longer words was measured at another width.
 let width = innerWidth;
@@ -1158,9 +1162,18 @@ function weatherOn(route) {
   const answers = answersOn.get(route);
   if (!answers || answers.official.isPending) return null;
   const { plan, drive } = trip;
-  const { timed, departure } = leaveOn({ ...plan, route }, plan.arriveBy, drive.forecasts, plan.departure, thisMinute());
-  const forecasts = forecastsAt(timed.samples, answers.places, route === plan.route ? plan.departure : departure);
-  return forecasts && { ...gravestOf(forecasts, alertsFor({ official: answers.official, pauses: timed.pauses }, forecasts)), age: ageOf(answers) };
+  // As `check` would leave on it, which may be another time than now on show.
+  const { departure: start, isUnderWay, isOld } = chooseDeparture(plan.departure, plan.departure, Date.now() / 1000);
+  const { timed, ...then } = leaveOn({ ...plan, route }, isUnderWay || isOld ? null : plan.arriveBy, drive.forecasts, start, thisMinute());
+  const departure = route === plan.route ? plan.departure : then.departure;
+  const forecasts = forecastsAt(timed.samples, answers.places, departure);
+  const { official } = answers;
+  return forecasts && {
+    ...gravestOf(forecasts, alertsFor({ official, pauses: timed.pauses }, forecasts)),
+    leaving: departure === plan.departure ? null : forecasts[0],
+    isUnknown: official.missing > 0 && official.outside < forecasts.length,
+    age: ageOf(answers),
+  };
 }
 
 function takeRoute(route) {
@@ -1268,9 +1281,16 @@ async function addAlerts(shown, asked) {
   const official = await asked;
   // An update can have asked again, and been faster.
   if (!shown.answers.official.isPending) return;
+  const { route } = shown.plan;
+  const isKept = answersOn.get(route) === shown.answers;
   shown.answers = { ...shown.answers, official };
+  // Also when another route is on show by now.
+  if (isKept) answersOn.set(route, shown.answers);
   shown.drive = { ...shown.drive, ...betterFor(shown.plan, shown.answers, shown.drive, Date.now() / 1000) };
-  if (trip !== shown) return;
+  if (trip !== shown) {
+    if (trip && isKept) showRoutes({ isReminder: true });
+    return;
+  }
   endSlide();
   keepScroll(() => show(shown));
   const [first] = alertsFor(viewOf(shown), shown.drive.forecasts);
@@ -2137,9 +2157,7 @@ function show(kept) {
   $('open-routes').textContent = routes.length === 2 ? 'Another route' : `${routes.length - 1} other routes`;
   if (routes.length < 2 && !$('routes').hidden) showChoice(null);
   if (!isOffline) answersOn.set(route, answers);
-  const place = [...$('route-list').children].indexOf(document.activeElement);
-  $('route-list').replaceChildren(...routes.map((option) => routeButton(option, option === route, units)));
-  if (place >= 0) $('route-list').children[place]?.focus({ preventScroll: true });
+  showRoutes();
   const worst = worstOf(forecasts);
   showVerdict(shown, units);
   const alerts = alertsFor(shown, forecasts);
@@ -2170,6 +2188,17 @@ function show(kept) {
   keepSaved(kept);
 }
 
+// A reminder leaves the buttons alone that still say the same, since one may be in use.
+function showRoutes({ isReminder = false } = {}) {
+  const { routes, route } = trip.plan;
+  const list = $('route-list');
+  const place = [...list.children].indexOf(document.activeElement);
+  const buttons = routes.map((option) => routeButton(option, option === route, chosenUnits()));
+  if (isReminder && buttons.every(({ textContent }, i) => textContent === list.children[i]?.textContent)) return;
+  list.replaceChildren(...buttons);
+  if (place >= 0) list.children[place]?.focus({ preventScroll: true });
+}
+
 function routeButton(option, chosen, units) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -2179,14 +2208,19 @@ function routeButton(option, chosen, units) {
   button.append(name, ` ${units.distance(option.distance)}, ${formatDuration(option.duration)}${option.tolls ? ', tolls' : ''}`);
   const looked = weatherOn(option);
   if (looked) {
-    const { level, worst, alert, age } = looked;
+    const { level, worst, alert, leaving, isUnknown, age } = looked;
     button.append(' ');
     const line = add(button, 'span', 'looked');
     const mark = add(line, 'span', 'mark level');
     mark.dataset.level = level;
     mark.setAttribute('aria-hidden', true);
     const weather = nameWorst(worst, units);
-    add(line, 'span', '', `${level === 0 ? 'No rough weather' : `${RISK[level]}: ${alert ? alert.event : weather.charAt(0).toUpperCase() + weather.slice(1)}`}${age >= OLD ? `, ${nameAge(age)}` : ''}`);
+    add(line, 'span', '', [
+      level === 0 ? 'No rough weather' : `${RISK[level]}: ${alert ? alert.event : weather.charAt(0).toUpperCase() + weather.slice(1)}`,
+      leaving && `leaving ${formatTime(leaving)}`,
+      isUnknown && 'alerts not checked',
+      age >= OLD && nameAge(age),
+    ].filter(Boolean).join(', '));
   }
   button.addEventListener('click', () => chosen || takeRoute(option));
   return button;
