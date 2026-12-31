@@ -1761,10 +1761,11 @@ test.describe('a saved trip whose weather got worse', () => {
     await page.locator('#saved-list .open').tap();
     await expect(page.locator('#verdict')).toHaveText(/^Heavy snow/);
     const [first] = [alerts.splice(0)];
-    // Its questions fail while it is away, or just after.
+    // Its questions fail just before it is left, while it is away, or just after.
     const turn = (name) => page.evaluate((type) => { dispatchEvent(new PageTransitionEvent(type, { persisted: true })); }, name);
+    await first[1].abort();
     await turn('pagehide');
-    for (const route of first.slice(1)) await route.abort();
+    for (const route of first.slice(2)) await route.abort();
     await turn('pageshow');
     await first[0].abort();
     await expect.poll(() => alerts.length).toBe(first.length);
@@ -3417,6 +3418,7 @@ for (const isAlert of [true, false]) {
     await typeLink(page, FULL_LINK);
     await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
     await expect(page.locator('#verdict')).toHaveText(isAlert ? 'Tornado Warning' : /^Rain near/);
+    await expect(page.locator('#alerts-status')).not.toContainText('Checking');
     const tops = await page.evaluate(() => ['sign', 'answer', 'strip', 'slider', 'bar', 'road', 'map-space'].map((id) => document.getElementById(id).getBoundingClientRect().top + scrollY));
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
     // It was at 975 with an alert and at 856 without.

@@ -1305,7 +1305,10 @@ addEventListener('pageshow', () => comeBack?.());
 async function askAlerts(route, errand) {
   const before = leavings;
   const official = await getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand));
-  if (!official.missing || leavings === before) return official;
+  if (!official.missing) return official;
+  // Safari lets them fail a moment before the page knows that it is left.
+  await new Promise((resolve) => { setTimeout(resolve, 300); });
+  if (leavings === before) return official;
   await isBack;
   return askAlerts(route, errand);
 }
