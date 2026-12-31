@@ -66,6 +66,9 @@ let shareRequest = 0;
 let isPasting = false;
 // The times on the slider, and the timer that ends a move of it.
 let slides = [];
+// The time to leave from before the times were compared, with the one to arrive if that was asked for.
+let compared;
+let newsTimer;
 let slideTimer;
 // What was unfolded on the first page.
 let isTyping = false;
@@ -150,6 +153,15 @@ $('strip').addEventListener('click', goAlong);
 // For the keyboard only: a time that moves away under a finger would miss the tap.
 $('leave-table').addEventListener('focusin', ({ target }) => { if (target.matches(':focus-visible')) showTime(target); });
 $('save').addEventListener('click', toggleSaved);
+$('undo-time').addEventListener('click', () => {
+  const { departure, wanted, isUnderWay } = compared;
+  pick(departure, wanted, isUnderWay);
+  newsOfChoice();
+  // The button is gone now. The week may not have the time it went back to.
+  const button = focusTime(departure);
+  if (button) showTime(button);
+  else $('leave-table').focus({ preventScroll: true });
+});
 $('replace-saved').addEventListener('click', () => {
   $('save').focus({ preventScroll: true });
   save($('replace-saved').value);
@@ -675,10 +687,10 @@ async function copy(text) {
 }
 
 // `wanted` is the time to arrive that was asked for, as in the field, if there is one.
-function pick(departure, wanted = null) {
+function pick(departure, wanted = null, isUnderWay = false) {
   // The page now shows more than the shared link it was opened with.
   forgetLink();
-  return showPlan(leaveAt(trip.plan, departure, { arriveBy: wanted, isByArrival: Boolean(wanted) }));
+  return showPlan(leaveAt(trip.plan, departure, { arriveBy: wanted, isByArrival: Boolean(wanted), isUnderWay }));
 }
 
 // The forecast for another departure of the trip, with the towns that are known.
@@ -927,15 +939,26 @@ function showLeaveTable(shown) {
       button.setAttribute('aria-label', `Leave ${formatTime(local(departure))}: ${riskOf(level, shown)}${isEarly ? ', less certain' : ''}`);
       button.setAttribute('aria-pressed', departure === chosen);
       button.addEventListener('click', () => {
+        const before = button.getBoundingClientRect().top;
         $('arrival-status').textContent = '';
         pick(departure);
+        newsOfChoice();
+        // The table stays under the finger, though the words above it changed.
+        const now = $('leave-table').querySelector(`[data-leave="${departure}"]`);
+        if (now) (isWide.matches ? $('panel') : window).scrollBy({ top: now.getBoundingClientRect().top - before, behavior: 'instant' });
       });
     }
     return row;
   });
   $('leave-table').replaceChildren(head, ...rows);
   $('leave-far').hidden = !$('leave-table').querySelector('.far');
-  if (used) $('leave-table').querySelector(`[data-leave="${used}"]`)?.focus({ preventScroll: true });
+  if (used) focusTime(used);
+}
+
+function focusTime(departure) {
+  const button = $('leave-table').querySelector(`[data-leave="${departure}"]`);
+  button?.focus({ preventScroll: true });
+  return button;
 }
 
 // Checks the link in the form, or a route that was already found. `position` is
@@ -1019,6 +1042,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     $('result').inert = false;
     const [wasFormOpen, isRoute] = [isFormOpen(), $('routes').contains(used)];
     showTripPage();
+    if (!isUpdate || wasFormOpen) compared = null;
     clearShare();
     show(trip);
     keepFocus(used, { isUpdate, isRoute, wasFormOpen });
@@ -1112,6 +1136,8 @@ function hideResult() {
   clearShare();
   $('update-status').textContent = '';
   $('alerts-news').textContent = '';
+  $('chosen-news').textContent = '';
+  compared = null;
   $('field-clock').textContent = '';
   $('result').hidden = true;
   $('result').inert = false;
@@ -1218,7 +1244,9 @@ function addTowns(kept, isShown) {
     if (slideTimer) return;
     const units = chosenUnits();
     namePoint(point, units);
-    if (point === worst) showVerdict(viewOf(kept), units);
+    if (point !== worst) return;
+    showVerdict(viewOf(kept), units);
+    if (compared) showChosen(viewOf(kept));
   }, isShown)]);
 }
 
@@ -1295,9 +1323,36 @@ function showChoice(open) {
     $(choice).hidden = choice !== open;
     $(button).setAttribute('aria-expanded', choice === open);
   }
+  // Each time the week is opened, it compares with the time on show then.
+  if (open === 'times-to-leave' && trip) {
+    compared = null;
+    showChosen(viewOf(trip));
+  }
   // With large text, the table is wider than its box. It opens at the time chosen now.
   const chosen = open === 'times-to-leave' && $('leave-table').querySelector('[aria-pressed="true"]');
   if (chosen) showTime(chosen);
+}
+
+// Says beside the week what the drive is like that is chosen there.
+function showChosen({ forecasts, isByArrival, arriveBy, isUnderWay }) {
+  const [start, end] = [forecasts[0], forecasts.at(-1)];
+  compared ??= { departure: start.arrival, wanted: isByArrival ? arriveBy : null, isUnderWay, name: formatTime(start) };
+  $('chosen').querySelector('.mark').dataset.level = $('answer').dataset.level;
+  const [time, weather] = $('chosen').querySelectorAll('p > *');
+  // The day once, unless it is another one there.
+  time.textContent = `Leave ${formatTime(start)}, arrive ${formatDay(start) === formatDay(end) ? formatClock(end) : formatTime(end)}`;
+  weather.textContent = $('verdict').textContent;
+  $('undo-time').hidden = compared.departure === start.arrival;
+  $('undo-time').textContent = `Back to ${compared.name}`;
+  const clock = nameZone(start, 'short');
+  $('leave-clock').textContent = `, by the clock at the start${clock && ` (${clock})`}`;
+}
+
+// Read out once, for the last of several choices in a row.
+function newsOfChoice() {
+  clearTimeout(newsTimer);
+  $('chosen-news').textContent = '';
+  newsTimer = setTimeout(() => { $('chosen-news').textContent = $('chosen').textContent.replace(/\s+/g, ' ').trim(); }, 600);
 }
 
 // Moves the week sideways until a time shows whole, with the ring around it.
@@ -1927,6 +1982,7 @@ function show(kept) {
   $('slider').hidden = isOffline;
   if (!isOffline) {
     showSlider(kept);
+    showChosen(shown);
     showLeaveTable(shown);
   }
   const light = lightAlong(road, forecasts);

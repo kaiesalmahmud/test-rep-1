@@ -1117,6 +1117,60 @@ test('leaves out a temperature that is missing, instead of showing 32°F', async
   await expect(page.locator('#result')).not.toContainText('32°F');
 });
 
+test('keeps the trip in sight while the week is compared, and goes back to the time from before', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Other times' }).tap();
+  await expect(page.locator('#leave-note')).toContainText('by the clock at the start (CST)');
+  const chosen = page.locator('#chosen');
+  await expect(chosen).toHaveText(/^\s*Leave Mon\s9:00\sAM, arrive 12:00\sPM Rain near Hillsboro\s*$/);
+  const back = page.getByRole('button', { name: /^Back to Mon\s9:00\sAM$/ });
+  await expect(back).toBeHidden();
+  const late = page.getByRole('button', { name: /^Leave Mon\s9:00\sPM/ });
+  await page.locator('#leave-table').evaluate((table) => table.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const before = await late.boundingBox();
+  await late.tap();
+  await expect(chosen).toContainText(/Leave Mon\s9:00\sPM, arrive Tue\s12:00\sAM/);
+  // All of it is in sight at once, and the table stayed under the finger.
+  for (const part of [chosen, page.locator('#leave-table'), back]) await expect(part).toBeInViewport({ ratio: 1 });
+  expect(Math.abs((await late.boundingBox()).y - before.y)).toBeLessThanOrEqual(1);
+  await expect(late).toHaveAttribute('aria-pressed', 'true');
+  // Read out once it has settled, and only the last of two.
+  const news = page.locator('#chosen-news');
+  const said = await news.evaluate(async (status) => {
+    const texts = [];
+    new MutationObserver(() => status.textContent && texts.push(status.textContent)).observe(status, { childList: true });
+    const press = (name) => [...document.querySelectorAll('#leave-table button')].find((button) => name.test(button.getAttribute('aria-label'))).click();
+    press(/^Leave Tue\s3:00\sAM/);
+    press(/^Leave Tue\s6:00\sAM/);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    return texts;
+  });
+  expect(said).toHaveLength(1);
+  expect(said[0]).toMatch(/^Leave Tue\s6:00\sAM, arrive 9:00\sAM Rain/);
+  await expectNoSidewaysScroll(page);
+  await back.tap();
+  await expect(page.locator('#leave')).toContainText('9:00 AM');
+  await expect(back).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Leave Mon\s9:00\sAM/ })).toBeFocused();
+});
+
+test('goes back to a trip that was planned by its arrival', async ({ page }) => {
+  await showTrip(page);
+  await arriveBy(page, '2027-01-11T18:20');
+  await expect(page.locator('#leave')).toContainText('3:20 PM');
+  // Opened again, it compares with this one.
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.locator('#leave-table button[aria-pressed="false"]').last().tap();
+  await expect(page.locator('#leave')).not.toContainText('3:20 PM');
+  await page.getByRole('button', { name: /^Back to Mon\s3:20\sPM$/ }).tap();
+  await expect(page.locator('#leave')).toContainText('3:20 PM');
+  // Later stops still count toward the arrival.
+  await showWaffles(page);
+  await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
+  await expect(page.locator('#leave')).toContainText('2:45 PM');
+});
+
 test('says where it is too far ahead to be sure', async ({ page }) => {
   await showTrip(page);
   await expect(page.locator('#alerts-status')).toHaveText('No official alerts for now.');

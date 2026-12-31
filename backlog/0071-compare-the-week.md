@@ -1,6 +1,6 @@
 ---
 title: Keep the trip in sight while comparing the week
-status: ready
+status: done
 owner: claude
 depends: 0069
 ---
@@ -13,9 +13,9 @@ Priority: Medium. Covers F13 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] The chosen departure, arrival and worst weather stand beside the table
-- [ ] One button goes back to the time from before
-- [ ] The choice is read out once it has settled, and the hours of the table say whose clock they are
+- [x] The chosen departure, arrival and worst weather stand beside the table
+- [x] One button goes back to the time from before
+- [x] The choice is read out once it has settled, and the hours of the table say whose clock they are
 
 ## How to check
 
