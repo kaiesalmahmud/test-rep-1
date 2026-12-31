@@ -1938,6 +1938,114 @@ test('has a small map of the drive, which opens the large one', async ({ page })
   await expect(peek).toBeFocused();
 });
 
+// How many parts of the map lie over the box around all pins, since a route can run
+// anywhere in it.
+const countCovers = (map) => map.evaluate((element) => {
+  const boxes = (what) => [...element.querySelectorAll(what)].map((part) => part.getBoundingClientRect()).filter((box) => box.width);
+  const pins = boxes('.leaflet-marker-icon');
+  const [left, right, top, bottom] = [Math.min(...pins.map((pin) => pin.left)), Math.max(...pins.map((pin) => pin.right)), Math.min(...pins.map((pin) => pin.top)), Math.max(...pins.map((pin) => pin.bottom))];
+  return boxes('.leaflet-control').filter((box) => box.left < right && box.right > left && box.top < bottom && box.bottom > top).length;
+});
+
+// To the north, from the dark into the rain, so that the key takes two lines.
+async function driveNorth(context, miles) {
+  const line = [0, 1, 2].map((i) => ({ lat: 34 + (i * miles) / 138, lon: -97.2 }));
+  const north = drive();
+  north.trip.legs[0].shape = encodeLine(line);
+  await context.route((url) => url.hostname === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('/route'), (route) => route.fulfill({ json: north }));
+  const wet = Date.parse('2027-01-12T14:00:00Z') / 1000;
+  await context.route(isForecast, (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const { hourly } of places) hourly.weather_code = hourly.time.map((time) => (time < wet ? 1 : 63));
+    return route.fulfill({ json: places });
+  });
+}
+
+for (const miles of [200, 330, 520]) {
+  test(`fits a route of ${miles} miles to the north between the buttons and the key of the map`, async ({ page, context }) => {
+    await driveNorth(context, miles);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole('button', { name: 'Leaving now' }).tap();
+    await page.getByLabel('Leaving', { exact: true }).fill('2027-01-12T06:00');
+    await typeLink(page, FULL_LINK);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    const map = page.locator('#map');
+    await expect(page.locator('#map-key li')).toHaveText(['Fine', 'Take care', 'Dark']);
+    // The last ones are windows that are wide, but low or very low.
+    for (const [width, height] of [[1280, 800], [1024, 768], [1366, 650], [1920, 1080], [1400, 420], [1280, 200]]) {
+      await page.setViewportSize({ width, height });
+      await expectWholeRoute(map);
+      await expect.poll(() => countCovers(map), `parts of the map over the route at ${width} by ${height}`).toBe(0);
+    }
+    // With doubled text, the credit of the map takes two lines.
+    await page.setViewportSize({ width: 196, height: 500 });
+    await page.getByRole('button', { name: 'Open map' }).tap();
+    await expectWholeRoute(map);
+    await expect.poll(() => countCovers(map), 'parts of the large map over the route').toBe(0);
+  });
+}
+
+test('keeps the focus and the large map while the window changes between its columns', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await showTrip(page);
+  const follows = (first, second) => page.evaluate(([a, b]) => Boolean(document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & Node.DOCUMENT_POSITION_FOLLOWING), [first, second]);
+  // The keyboard goes from left to right.
+  await expect.poll(() => follows('#road-title', '#map-size')).toBe(true);
+  await page.locator('#map-size').focus();
+  await page.setViewportSize({ width: 1100, height: 768 });
+  // The page learns of its new size a moment later in Safari.
+  await expect.poll(() => follows('#map-size', '#road-title')).toBe(true);
+  await expect(page.locator('#map-size')).toBeFocused();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect.poll(() => follows('#road-title', '#map-size')).toBe(true);
+  await expect(page.locator('#map-size')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#map')).toHaveClass(/full/);
+  await page.setViewportSize({ width: 1100, height: 768 });
+  await expect(page.locator('#map')).toHaveClass(/full/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#panel #map')).toBeVisible();
+  await expectWholeRoute(page.locator('#map'));
+  // Nothing is left of the room that the slider kept beside the road.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page.locator('#panel #map')).toHaveCount(0);
+  await page.getByRole('slider', { name: 'When to leave' }).press('ArrowRight');
+  expect(await page.locator('#map-space').getAttribute('style') ?? '').toBe('');
+});
+
+for (const [width, height] of [[1024, 768], [1280, 720], [1366, 768], [1920, 1080]]) {
+  test(`keeps the route clear of the buttons and the key of the map on a window of ${width} by ${height}`, async ({ page }) => {
+    await showTrip(page);
+    const map = page.locator('#map');
+    // Between two sizes that lay the page out in other ways.
+    for (const size of [{ width, height }, { width: 1000, height: 700 }, { width: 1500, height: 900 }, { width, height }]) {
+      await page.setViewportSize(size);
+      await expectWholeRoute(map);
+      await expect.poll(() => countCovers(map), `parts of the map over the route at ${size.width}`).toBe(0);
+    }
+    if (width < 1280) return;
+    // Everything that answers “is it safe to go” is in sight at once.
+    const at = (id) => page.locator(id).boundingBox();
+    for (const id of ['#sign', '#answer', '#slider', '#map', '#map-key']) {
+      const { y, height: tall } = await at(id);
+      expect(y, id).toBeGreaterThanOrEqual(0);
+      expect(y + tall, id).toBeLessThanOrEqual(height);
+    }
+    const [panel, drive, space] = [await at('#panel'), await at('#drive'), await at('#map-space')];
+    expect(drive.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
+    expect(space.x).toBeGreaterThanOrEqual(drive.x + drive.width - 1);
+    expect(space.width).toBeGreaterThan(250);
+    expect((await at('#road > li:first-child > :last-child')).width, 'the words of the road').toBeGreaterThan(290);
+    // The map stays beside the road, however far that goes.
+    await page.evaluate(() => {
+      document.getElementById('road').style.paddingBottom = '3000px';
+      scrollTo(0, 2500);
+    });
+    await expect(map).toBeInViewport({ ratio: 1 });
+    await expectNoSidewaysScroll(page);
+  });
+}
+
 test('has the map below the tools on a wide screen, and the small one again on a narrow one', async ({ page }) => {
   const { width, height } = page.viewportSize();
   await showTrip(page);

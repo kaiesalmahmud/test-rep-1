@@ -35,6 +35,8 @@ const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: 
 
 // Where the map lies on a computer. On a phone, a small one stands below the road.
 const isWide = matchMedia('(min-width: 60rem)');
+// Room for the map beside the road.
+const isRoomy = matchMedia('(min-width: 80rem)');
 const mapPlace = $('map-space').previousElementSibling;
 let mapOpener;
 let map;
@@ -882,9 +884,10 @@ function slide() {
 function keepSlider(change) {
   const top = () => $('slide').getBoundingClientRect().top;
   const before = top();
-  for (const id of ['sign', 'answer', 'slide-title', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
-  // The map on a computer would give and take room instead of letting the panel scroll.
-  $('map-space').style.flex = isWide.matches ? 'none' : '';
+  // Only a map in the panel would give and take room, instead of letting the panel scroll.
+  const hasMap = $('panel').contains($('map-space'));
+  for (const id of ['sign', 'answer', 'slide-title', ...(hasMap ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
+  if (hasMap) $('map-space').style.flex = 'none';
   change();
   const scroll = () => (isWide.matches ? $('panel') : window).scrollBy({ top: top() - before, behavior: 'instant' });
   scroll();
@@ -2034,7 +2037,7 @@ function draw(points, forecasts, light, route, pieces) {
   if (!window.L) return;
   if (!map) {
     placeMap();
-    isWide.addEventListener('change', placeMap);
+    for (const size of [isWide, isRoomy]) size.addEventListener('change', placeMap);
     map = L.map('map', { scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -2077,8 +2080,17 @@ function fitMap() {
   // The small map has only its button at the top.
   if ($('map').inert) map.fitBounds(fitted.bounds, { paddingTopLeft: [28, 64], paddingBottomRight: [28, 36], ...now });
   // The buttons of the large one lie along the top and the key along the bottom, so
-  // the route is fitted between them.
-  else map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], ...now });
+  // the route is fitted between them, with room for its round signs.
+  else {
+    const around = $('map').getBoundingClientRect();
+    const boxes = (side) => [...$('map').querySelectorAll(`.leaflet-${side} > *`)].map((part) => part.getBoundingClientRect());
+    const room = MARKER_SIZE / 2 + 8;
+    const top = Math.max(...boxes('top').map((box) => box.bottom)) - around.top + room;
+    const bottom = around.bottom - Math.min(...boxes('bottom').map((box) => box.top)) + room;
+    // A very low map would have nothing left between them.
+    const part = Math.min(1, (.8 * around.height) / (top + bottom));
+    map.fitBounds(fitted.bounds, { paddingTopLeft: [room, top * part], paddingBottomRight: [room, bottom * part], ...now });
+  }
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
 }
 
@@ -2148,7 +2160,10 @@ function showKey(names, colors) {
 function placeMap() {
   const space = $('map-space');
   const used = document.activeElement;
-  if (isWide.matches) mapPlace.after(space);
+  dropRoom();
+  // The keyboard goes from left to right.
+  if (isRoomy.matches) $('drive').after(space);
+  else if (isWide.matches) mapPlace.after(space);
   else $('notes').prepend(space);
   lockMap();
   // Moving an element takes the focus from what is in it.

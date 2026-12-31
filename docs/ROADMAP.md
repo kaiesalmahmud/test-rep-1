@@ -59,7 +59,7 @@ Kaies turns `proposed` into `ready`.
 | [0069](../backlog/0069-answer-first.md) Lead with the answer | High | Mobile results: decision, route to detail; concept items 1 to 3 | 0046, 0058 | Done |
 | [0070](../backlog/0070-two-scales.md) Tell the road from the clock | High | Mobile results: two horizontal scales; concept item 4 | 0069 | Done |
 | [0071](../backlog/0071-compare-the-week.md) Keep the trip in sight while comparing the week | Medium | F13 | 0069 | Done |
-| [0072](../backlog/0072-desktop-layout.md) Use the width of a computer | Medium | Desktop results, N5 | 0069 | Ready |
+| [0072](../backlog/0072-desktop-layout.md) Use the width of a computer | Medium | Desktop results, N5 | 0069 | Done |
 | [0073](../backlog/0073-first-visit.md) Say what the app does, and how to start | Medium | First visit | 0067 | Ready |
 | [0074](../backlog/0074-clear-controls.md) Name the controls for what they do | Medium | Mobile results: discoverable controls | 0069, 0071 | Ready |
 | [0075](../backlog/0075-road-events.md) Make each stop on the road easier to scan | Low | Mobile results: road events, N4 | 0059 | Ready |
@@ -109,7 +109,7 @@ Kaies turns `proposed` into `ready`.
 | Mobile results | Decision first, two scales, shorter way to detail | [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md) | Done |
 | Mobile results | Controls that say what they do | [0074](../backlog/0074-clear-controls.md) | Ready |
 | Mobile results | Stronger road events | [0075](../backlog/0075-road-events.md) | Ready |
-| Desktop results | Map in sight, reading column | [0072](../backlog/0072-desktop-layout.md) | Ready |
+| Desktop results | Map in sight, reading column | [0072](../backlog/0072-desktop-layout.md) | Done |
 | Phone concept | Day and clock, answer, choices, distances, time checked | [0068](../backlog/0068-name-the-clock.md), [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md), [0050](../backlog/0050-refresh-old-forecast.md) | Done |
 | Opportunity | Departure windows | [0076](../backlog/0076-good-windows.md) | Ready |
 | Opportunity | Impact of a stop | [0077](../backlog/0077-stop-impact.md) | Ready |
@@ -119,7 +119,7 @@ Kaies turns `proposed` into `ready`.
 | N2 | The week table is as sure about next Sunday as about tonight | [0051](../backlog/0051-far-ahead.md) | Done |
 | N3 | Missing wind or visibility counts as “Fine” | [0049](../backlog/0049-missing-numbers.md) | Done |
 | N4 | Dry stretches have a fold named “Rain and wind”, and single points can say “Until” their own time | [0075](../backlog/0075-road-events.md) | Ready |
-| N5 | The “Full screen” button covers part of the map on a computer | [0072](../backlog/0072-desktop-layout.md) | Ready |
+| N5 | The “Full screen” button covers part of the map on a computer | [0072](../backlog/0072-desktop-layout.md) | Done |
 | N6 | A saved trip does not say what changed since | [0079](../backlog/0079-what-changed.md) | Ready |
 
 ## Done differently from the review
