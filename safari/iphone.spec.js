@@ -2585,6 +2585,8 @@ for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled te
       if (width >= 960) await page.evaluate(() => { dispatchEvent(new Event('resize')); });
       if (start === 'the slider') await slider.evaluate((input) => input.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const { by, words, map } = await slider.evaluate(async (input) => {
+        // A time that needs two lines, before one that needs less.
+        document.querySelector('#slide-title strong').textContent = 'Wednesday, January 20, 12:30 PM '.repeat(2);
         const top = () => input.getBoundingClientRect().top;
         const before = top();
         const by = [];

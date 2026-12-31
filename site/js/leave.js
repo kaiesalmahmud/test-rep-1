@@ -5,7 +5,7 @@ const DAY = 24 * HOUR;
 const EVERY = 3 * HOUR;
 const MOST_DAYS = 7;
 const SLIDE_EVERY = HOUR / 2;
-const SIGN_GAP = 13; // Percent of the slider that one sign takes.
+const SIGN_GAP = 14; // Percent of the slider that one sign takes.
 
 // Days of times to leave, by the clock at the start. `offsetAt(seconds)` is how
 // far that clock is from UTC, which can change on the way. `rate(departure)` gives

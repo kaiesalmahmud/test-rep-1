@@ -100,6 +100,9 @@ test('puts a sign on the worst stretches of the slider only', () => {
   assert.deepEqual(slideSigns(parts([1, 40], [2, 60], [1, 100])), [{ level: 2, at: 50 }]);
   // Two that are close share the sign of the longer one.
   assert.deepEqual(slideSigns(parts([0, 40], [2, 42], [0, 44], [2, 54], [0, 100])), [{ level: 2, at: 49 }]);
+  // Even the narrowest slider has room for both: a sign is 14% of it with large text.
+  assert.equal(slideSigns(parts([1, 20], [0, 22], [1, 27])).length, 2);
+  assert.equal(slideSigns(parts([1, 20], [0, 22], [1, 25])).length, 1);
 });
 
 test('has a tick at each three hours of the clock', () => {

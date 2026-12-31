@@ -508,6 +508,7 @@ body:has(#large-map[open]) { overflow: hidden; }
   /* The week scrolls in its own box. Its days stay, and no time stops below them. */
   #leave-scroll { overflow-x: auto; margin-inline: -.375rem; padding: .25rem .375rem; }
   #leave-table { width: 20rem; }
+  #slide-line .signs span { scale: .5; }
   #leave-table td:nth-child(2) { padding-left: .25rem; }
   #leave-table [scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--page); box-shadow: -.375rem 0 var(--page); }
 }
@@ -528,7 +529,6 @@ body:has(#large-map[open]) { overflow: hidden; }
   #skip { right: .375rem; margin: 0; }
   #skip:focus { background: var(--page); }
   #strip .sky span:nth-child(even) { display: none; }
-  #slide-line .signs span { scale: .5; }
   /* The sign and the arrow stand above the words, which need the whole width. */
   #verdict, #worst-at { grid-column: 1 / -1; }
   #verdict:has(+ #worst-at:empty) { grid-row: 2; }
