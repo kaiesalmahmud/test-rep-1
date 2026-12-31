@@ -23,6 +23,8 @@ the label on the picture of the road is needed.
 - [x] The picture of the road says “Example drive” in small, plain letters without a dark
   background, since its weather is made up. A small arrow points down, and a tap goes to the
   example
+- [x] The logo on the first page and in the link preview picture is “weathermile”, in lowercase.
+  The name stays “Weathermile” everywhere else
 
 ## How to check
 

@@ -644,6 +644,9 @@ test('starts over with an empty form, though it was in use', async ({ page }) =>
 
 test('says what the app does, and that the drive in the picture is an example', async ({ page }) => {
   await expect(page.locator('header')).toContainText('The weather at each mile, as you reach it.');
+  // Lowercase is only the look of the logo.
+  await expect(page.locator('header h1')).toHaveText(/^Weathermile/);
+  expect(await page.locator('header h1').evaluate((element) => element.innerText)).toMatch(/^weathermile\s+The weather/);
   const at = (part) => part.boundingBox();
   // Real large text makes the letters larger, but not the picture.
   for (const letters of ['', '24px']) {

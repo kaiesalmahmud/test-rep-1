@@ -64,7 +64,9 @@ header { padding: 2.25rem 1.5rem 0; }
 #status { max-width: 36rem; padding-inline: 1rem; }
 footer > * { padding-inline: 1rem; }
 h1 { margin: 0; font-size: clamp(2.5rem, 14vw, 3.75rem); font-weight: 700; line-height: 1; letter-spacing: -.045em; }
-h1 span { display: block; margin-top: .5rem; font-size: 1.0625rem; font-weight: 300; line-height: 1.3; letter-spacing: 0; }
+/* The logo. The name keeps its capital letter for who hears it, and everywhere else. */
+header h1 { text-transform: lowercase; }
+h1 span { display: block; text-transform: none; margin-top: .5rem; font-size: 1.0625rem; font-weight: 300; line-height: 1.3; letter-spacing: 0; }
 form { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: .75rem .5rem; align-items: end; }
 #trip { max-width: 32rem; padding: 1.5rem 1.5rem .5rem; }
 #status { margin: 0; padding-block: .5rem; }
