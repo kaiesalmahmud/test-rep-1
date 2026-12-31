@@ -285,6 +285,36 @@ test('keeps the time in sight after a link that does not work', async ({ page })
   await expect(page.getByRole('button', { name: 'Leaving now' })).toBeHidden();
 });
 
+test('leads back to the field when the link does not work, and says how to get one that does', async ({ page }) => {
+  await page.getByRole('button', { name: 'Leaving now' }).tap();
+  await page.getByLabel('Leaving', { exact: true }).fill('2027-01-12T08:00');
+  await typeLink(page, 'https://www.google.com/search?q=Austin');
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  const field = page.getByLabel('Google Maps directions link');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(field).toHaveAccessibleDescription(/^In Google Maps, open Directions, then tap Share, then Copy link\. .*maps\.app\.goo\.gl works\./);
+  await expect(page.locator('#status')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByLabel('Leaving', { exact: true })).toHaveValue('2027-01-12T08:00');
+  await expectNoSidewaysScroll(page);
+  // Typing goes over the wrong link, which no longer counts.
+  expect(await field.evaluate((input) => input.selectionEnd - input.selectionStart)).toBeGreaterThan(10);
+  await page.keyboard.type(SHORT_LINK);
+  await expect(field).toHaveValue(SHORT_LINK);
+  await expect(field).not.toHaveAttribute('aria-invalid');
+  await expect(field).toHaveAccessibleDescription('In Google Maps, tap Share, then Copy.');
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#leave')).toContainText('Leave Tue 8:00 AM');
+});
+
+test('says that a service failed without blaming the link', async ({ page, context }) => {
+  await context.route(isForecast, (route) => route.abort());
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#status')).toHaveText(/^Could not reach/);
+  await expect(page.getByLabel('Google Maps directions link')).not.toHaveAttribute('aria-invalid');
+});
+
 test('groups the kinds of stops, and shows that one is on when folded', async ({ page }) => {
   await showTrip(page);
   const button = page.getByRole('button', { name: /^Stops/ });

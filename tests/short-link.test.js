@@ -36,6 +36,6 @@ test('explains what to do when the helper fails', async () => {
     async () => ({ ok: true, text: async () => { throw new TypeError('cut off'); } }),
   ];
   for (const fetchFn of failures) {
-    await assert.rejects(expandShortLink('https://maps.app.goo.gl/abc', helper, fetchFn), (error) => error instanceof LinkError && /copy the full address/.test(error.message));
+    await assert.rejects(expandShortLink('https://maps.app.goo.gl/abc', helper, fetchFn), (error) => error instanceof LinkError && /^Try the short link again.*copy the full address/.test(error.message));
   }
 });

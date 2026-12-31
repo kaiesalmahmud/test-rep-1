@@ -78,6 +78,9 @@ test('explains links it cannot use', () => {
     ['https://www.google.com/maps/dir//Waco//@32,-96,8z', /no fixed start or destination/],
     ['https://www.google.com/maps/dir/?api=1&origin=Austin&destination=', /no fixed start or destination/],
     ['hello there', /not a link/],
+    // What to do comes first, and the link that the app of Google Maps gives is fine.
+    ...['hello there', 'https://goo.gl/maps/abc', 'https://www.google.com/search?q=Austin'].map((link) => [link, /^In Google Maps, open Directions, then tap Share, then Copy link\. .*maps\.app\.goo\.gl/]),
+    ['https://www.google.com/maps/dir/Austin/Your+Location/', /^In Google Maps, open Directions and type a start and a destination.*then Copy link\./],
   ];
   for (const [link, message] of cases) {
     assert.throws(() => parseDirectionsLink(link), (error) => error instanceof LinkError && !(error instanceof MissingStartError) && message.test(error.message), link);

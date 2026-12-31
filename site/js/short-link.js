@@ -5,7 +5,7 @@ import { LinkError } from './link.js';
 // Where `worker/` is published. If empty, short links get instructions instead.
 export const HELPER = 'https://route-weather-links.kaies-rmedu03.workers.dev/';
 
-const HOW_TO_COPY = 'Open it in a browser, wait for the map, then copy the full address from the address bar.';
+const FAILED = 'Try the short link again. If that does not help, open it in a browser, wait for the map, then copy the full address from the address bar. It could not be looked up just now.';
 
 // Text without a short link comes back unchanged and is sent nowhere.
 export async function expandShortLink(text, helper = HELPER, fetchFn = fetch) {
@@ -20,7 +20,7 @@ export async function expandShortLink(text, helper = HELPER, fetchFn = fetch) {
   } catch {
     // Explained below, like any other failure.
   }
-  throw new LinkError(`The short link could not be looked up. ${HOW_TO_COPY}`);
+  throw new LinkError(FAILED);
 }
 
 function findShortLink(text) {

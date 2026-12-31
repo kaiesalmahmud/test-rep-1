@@ -6,6 +6,8 @@ const MOST_PLACES = 20; // Each can take a question to the place search.
 
 export class LinkError extends Error {}
 
+const HOW_TO_GET = 'In Google Maps, open Directions, then tap Share, then Copy link. The short link that starts with maps.app.goo.gl works.';
+
 // Only the start is missing, so the viewer's own position can stand in for it.
 export class MissingStartError extends LinkError {}
 
@@ -16,10 +18,10 @@ export function parseDirectionsLink(text, position) {
     // Shared text often has words around the link.
     url = new URL(text.match(/https?:\/\/\S+/)?.[0] ?? `https://${text.trim()}`);
   } catch {
-    throw new LinkError('That is not a link. Copy the address of a Google Maps directions page.');
+    throw new LinkError(`${HOW_TO_GET} This text is not a link.`);
   }
   if (/(^|\.)goo\.gl$/.test(url.hostname)) {
-    throw new LinkError('Short links cannot be read here. Open it in a browser, wait for the map, then copy the full address from the address bar.');
+    throw new LinkError(`${HOW_TO_GET} Short links of another kind do not.`);
   }
   const isGoogle = /(^|\.)google(\.[a-z]{2,3}){1,2}$/.test(url.hostname);
   const place = isGoogle ? findPlace(url) : null;
@@ -29,12 +31,12 @@ export function parseDirectionsLink(text, position) {
   }
   const older = url.searchParams.has('daddr') && (/^\/maps\/?$/.test(url.pathname) || (url.hostname.startsWith('maps.') && url.pathname === '/'));
   if (!isGoogle || !(older || url.pathname.startsWith('/maps/dir'))) {
-    throw new LinkError('That is not a Google Maps directions link. It should start with https://www.google.com/maps/dir/');
+    throw new LinkError(`${HOW_TO_GET} This is not a Google Maps directions link.`);
   }
   const link = older ? fromOlderQuery(url.searchParams)
     : url.searchParams.has('destination') ? fromQuery(url.searchParams) : fromPath(url.pathname);
   if (link.stops.length > MOST_PLACES) {
-    throw new LinkError(`This link has ${link.stops.length} places, and the app takes at most ${MOST_PLACES}. Plan the trip in shorter parts.`);
+    throw new LinkError(`Plan the trip in shorter parts. This link has ${link.stops.length} places, and the app takes at most ${MOST_PLACES}.`);
   }
   const [start, ...others] = link.stops;
   if (others.length > 0 && !others.some(isMissing) && isOwnLocation(start)) {
@@ -46,7 +48,7 @@ export function parseDirectionsLink(text, position) {
     return { ...link, stops: [{ name: 'Your location', ...from }, ...others] };
   }
   if (link.stops.length < 2 || link.stops.some(isMissing)) {
-    throw new LinkError('The link has no fixed start or destination. In Google Maps, type a place instead of “Your location”, then copy the link again.');
+    throw new LinkError('In Google Maps, open Directions and type a start and a destination instead of “Your location”, then tap Share, then Copy link. This link has no fixed start or destination.');
   }
   return link;
 }

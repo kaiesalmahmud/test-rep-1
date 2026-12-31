@@ -1,4 +1,4 @@
-import { parseDirectionsLink, MissingStartError } from './link.js';
+import { parseDirectionsLink, LinkError, MissingStartError } from './link.js';
 import { expandShortLink } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, FORECAST_DAYS } from './weather.js';
@@ -194,11 +194,19 @@ async function pasteLink() {
 
 // Fits the form to the link in it, or to none.
 function showLink() {
+  markLink(false);
   $('paste-status').textContent = '';
   const { pastes, label } = mainAction($('link').value, canPaste);
   $('check').textContent = label;
   $('paste').hidden = !canPaste || pastes;
   fitForm();
+}
+
+// Ties what is wrong with the link to its field.
+function markLink(isWrong) {
+  if (isWrong) $('link').setAttribute('aria-invalid', 'true');
+  else $('link').removeAttribute('aria-invalid');
+  $('link').setAttribute('aria-describedby', isWrong ? 'status' : 'link-help');
 }
 
 // The first page keeps the link and the time to leave folded until they are needed.
@@ -884,6 +892,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     $('status').classList.toggle('error', isError);
   };
   dropSlide();
+  markLink(false);
   // While it can still be measured.
   if (map) resizeMap(false);
   // The same trip stays in place, out of use, until its new forecast is in.
@@ -982,6 +991,10 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
       return;
     }
     say(text, true);
+    if (!(error instanceof LinkError)) return;
+    markLink(true);
+    $('link').focus();
+    $('link').select();
   }
 }
 
