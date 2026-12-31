@@ -19,6 +19,8 @@ const test = base.extend({
 // The first page keeps the field folded where it can paste.
 async function typeLink(page, link) {
   const unfold = page.getByRole('button', { name: 'Type a link' });
+  // A computer has the field from the start, a moment after the window gets its size.
+  if (page.viewportSize().width >= 960) await expect(unfold).toBeHidden();
   if (await unfold.isVisible()) await unfold.tap();
   await page.getByLabel('Google Maps directions link').fill(link);
 }
@@ -116,9 +118,14 @@ test('starts with one button, and unfolds the fields that are asked for', async 
 test('leads the road of the first page into the example drive', async ({ page }) => {
   for (const [width, picture] of [[320, '.narrow'], [390, '.narrow'], [700, '.narrow'], [1280, '.broad']]) {
     await page.setViewportSize({ width, height: 800 });
-    const [scene, lane] = [await page.locator(`#scene ${picture} path`).first().boundingBox(), await page.locator('#example-road .lane').first().boundingBox()];
-    // The road leaves the picture at its bottom left, where the lane begins.
-    expect(Math.abs(scene.y + scene.height - lane.y), `gap at ${width}`).toBeLessThan(1.5);
+    // The road leaves the picture at its bottom left, where the lane begins. The form above
+    // may still be fitting itself to the window.
+    const [road, start] = [page.locator(`#scene ${picture} path`).first(), page.locator('#example-road .lane').first()];
+    await expect.poll(async () => {
+      const scene = await road.boundingBox();
+      return Math.abs(scene.y + scene.height - (await start.boundingBox()).y);
+    }, `gap at ${width}`).toBeLessThan(1.5);
+    const lane = await start.boundingBox();
     const end = await page.locator(`#scene ${picture} path`).first().evaluate((path) => {
       const { bottom } = path.getBoundingClientRect();
       const { x, width: size } = path.getBBox();
@@ -247,6 +254,92 @@ test('asks before a saved trip is pushed out', async ({ page }) => {
   expect(await ids()).toHaveLength(10);
   expect(await ids()).not.toContain('other-0');
   expect(await ids()).toContain('other-9');
+});
+
+test('shows the field for the link at once on a computer, and folds it on a phone', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => '' } }); });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.reload();
+  const link = page.getByLabel('Google Maps directions link');
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Type a link' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Paste link and show weather' })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await expect(link).toBeHidden();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  // A link that is there stays in sight.
+  await expect(link).toBeVisible();
+  const setLink = (value) => link.evaluate((input, text) => { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); }, value);
+  await setLink(FULL_LINK);
+  const unfold = page.getByRole('button', { name: 'Type a link' });
+  // Two frames after the page has learned of its new size.
+  const narrow = async () => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.waitForFunction(() => !matchMedia('(min-width: 60rem)').matches);
+    await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+  };
+  await narrow();
+  await expect(link).toBeVisible();
+  await expect(link).toHaveValue(FULL_LINK);
+  await setLink('');
+  await expect(link).toBeHidden();
+  // Nor does the field go from under who is about to paste, as when a tablet is turned.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(link).toBeVisible();
+  await link.focus();
+  await narrow();
+  await expect(link).toBeFocused();
+  await expect(unfold).toBeHidden();
+  await link.fill(FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expectRain(page);
+});
+
+test('starts over with the field folded, though it was in use', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => '' } }); });
+  await page.reload();
+  await showTrip(page);
+  await page.locator('#change').tap();
+  const link = page.getByLabel('Google Maps directions link');
+  await link.focus();
+  // Safari leaves the focus there when a button is tapped.
+  await page.locator('#new-trip').evaluate((button) => button.click());
+  await expect(page.getByRole('button', { name: 'Paste link and show weather' })).toBeVisible();
+  await expect(link).toBeHidden();
+  await expect(page.locator('#trip')).toBeFocused();
+  // It stays for who clears a link there.
+  await page.getByRole('button', { name: 'Type a link' }).tap();
+  await link.fill(FULL_LINK);
+  await link.fill('');
+  await expect(link).toBeFocused();
+});
+
+test('says what the app does, and that the drive in the picture is an example', async ({ page }) => {
+  await expect(page.locator('header')).toContainText('The weather along your drive, timed to when you get there.');
+  const at = (part) => part.boundingBox();
+  // Real large text makes the letters larger, but not the picture.
+  for (const letters of ['', '24px']) {
+    await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, letters);
+    for (const [width, height] of [[196, 500], [274, 500], [320, 568], [393, 852], [820, 1180], [1366, 768], [1920, 1080], [2560, 1440]]) {
+      // The narrow layouts for large text go by the setting itself, which a test cannot change.
+      if (letters && width < 800) continue;
+      await page.setViewportSize({ width, height });
+      const name = `at ${width}${letters && ' with large text'}`;
+      const title = await at(page.getByRole('heading', { name: 'An example drive' }));
+      const isOver = (box) => box.x < title.x + title.width && box.x + box.width > title.x && box.y < title.y + title.height && box.y + box.height > title.y;
+      const far = page.locator('#scene .pin-far:visible');
+      const pin = await at(far.locator('g'));
+      // Close to the pin that is farthest up the road, and over nothing else.
+      expect(Math.min(Math.abs(pin.x - title.x - title.width), Math.abs(pin.y - title.y - title.height)), `close to the pin ${name}`).toBeLessThan(30);
+      for (const part of [far.locator('g'), ...await far.locator('text:visible').all(), page.locator('#scene .pin-near:visible').first(), page.locator('#samples')]) expect(isOver(await at(part)), `over something ${name}`).toBe(false);
+      expect(title.x, `the start of the title ${name}`).toBeGreaterThanOrEqual(0);
+      if (width > 272) expect(isOver(await at(page.locator('#scene .sun'))), `over the sun ${name}`).toBe(false);
+      const hills = await page.locator('#scene .hills path').evaluateAll((paths) => paths.map((path) => path.getBoundingClientRect()).map(({ left, right }) => [left, right]));
+      expect(Math.max(...hills.map(([left]) => left)), `the hills from the left ${name}`).toBeLessThanOrEqual(0);
+      expect(Math.min(...hills.map(([, right]) => right)), `the hills to the right ${name}`).toBeGreaterThanOrEqual(width);
+      await expectNoSidewaysScroll(page);
+    }
+  }
 });
 
 test('goes on to the folded link when the last saved trip is removed', async ({ page }) => {
@@ -2443,8 +2536,6 @@ test('plans a whole trip with the keyboard alone on a computer', async ({ page }
     expect(await target.evaluate((element) => [element, element.parentElement].some((shown) => getComputedStyle(shown).outlineStyle !== 'none'))).toBe(true);
   };
   const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
-  await goTo(button('Type a link'));
-  await page.keyboard.press('Enter');
   await goTo(page.getByLabel('Google Maps directions link'));
   await page.keyboard.type(FULL_LINK);
   await page.keyboard.press('Enter');

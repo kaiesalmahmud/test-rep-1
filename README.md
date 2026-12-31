@@ -11,7 +11,7 @@ It is free, and has no accounts, ads or visitor tracking.
 
 1. In Google Maps, get directions, then tap Share and Copy.
 2. Open [weathermile.com](https://weathermile.com/) and press **Paste link and show
-   weather**, or tap **Type a link**. Some browsers show the field for the link at once.
+   weather**, or paste it into the field yourself, which **Type a link** opens on a phone.
 3. Slide **When to leave** to see how the drive changes over the next 24 hours.
 
 On a phone, you can add it to the Home Screen from the browser's menu.
