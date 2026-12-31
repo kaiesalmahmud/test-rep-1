@@ -1990,12 +1990,14 @@ test('keeps the focus and the large map while the window changes between its col
   await showTrip(page);
   const follows = (first, second) => page.evaluate(([a, b]) => Boolean(document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & Node.DOCUMENT_POSITION_FOLLOWING), [first, second]);
   // The keyboard goes from left to right.
-  expect(await follows('#road-title', '#map-size')).toBe(true);
+  await expect.poll(() => follows('#road-title', '#map-size')).toBe(true);
   await page.locator('#map-size').focus();
   await page.setViewportSize({ width: 1100, height: 768 });
+  // The page learns of its new size a moment later in Safari.
+  await expect.poll(() => follows('#map-size', '#road-title')).toBe(true);
   await expect(page.locator('#map-size')).toBeFocused();
-  expect(await follows('#map-size', '#road-title')).toBe(true);
   await page.setViewportSize({ width: 1366, height: 768 });
+  await expect.poll(() => follows('#road-title', '#map-size')).toBe(true);
   await expect(page.locator('#map-size')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#map')).toHaveClass(/full/);
@@ -2006,6 +2008,7 @@ test('keeps the focus and the large map while the window changes between its col
   await expectWholeRoute(page.locator('#map'));
   // Nothing is left of the room that the slider kept beside the road.
   await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page.locator('#panel #map')).toHaveCount(0);
   await page.getByRole('slider', { name: 'When to leave' }).press('ArrowRight');
   expect(await page.locator('#map-space').getAttribute('style') ?? '').toBe('');
 });
