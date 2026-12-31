@@ -71,6 +71,17 @@ export function slideSigns(parts) {
   return signs.sort((a, b) => a.at - b.at);
 }
 
+// The good times in a row, from the first to the last one. A single time is no window.
+export function goodWindows(times) {
+  const windows = [];
+  times.forEach(({ departure, level }, i) => {
+    if (level !== 0) return;
+    if (times[i - 1]?.level === 0) windows.at(-1).to = departure;
+    else windows.push({ from: departure, to: departure });
+  });
+  return windows.filter(({ from, to }) => to > from);
+}
+
 // Where the slider has a tick, in percent of its length: at each three hours of the
 // clock, such as noon and 3 PM.
 export function slideTicks(times, offsetAt) {

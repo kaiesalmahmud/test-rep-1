@@ -6,10 +6,11 @@
 // - The answers: the weather of the places, the official alerts, and when they came.
 // - The drive: what follows from those two, for the page to draw.
 
-import { forecastsAt, compareTimes } from './weather.js';
+import { forecastsAt, compareTimes, bestOf } from './weather.js';
+import { gravestOf } from './advice.js';
 import { alertsAt } from './alerts.js';
 import { samplePoints } from './route.js';
-import { departureFor } from './leave.js';
+import { departureFor, goodWindows } from './leave.js';
 import { pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { offsetAt } from './zones.js';
 
@@ -40,6 +41,23 @@ export function betterFor({ departure, isByArrival, isUnderWay }, { places, offi
   if (official.isPending) return { better: null, hoursCompared: 0 };
   const found = compareTimes(samples, places, departure, { isEarlier: isByArrival, notBefore: now, alertsFor: (then) => alertsFor({ official, pauses }, then) });
   return isUnderWay ? { ...found, better: null } : found;
+}
+
+// What to offer instead of a rough drive, the better time first: at most two times to
+// leave, each with the `window` of good times around it if there is one. `times` are
+// those of the slider, with the level of each.
+export function goodTimes(plan, { places, official }, { better, forecasts, samples, pauses }, times) {
+  const alertsOf = (then) => alertsFor({ official, pauses }, then);
+  if (official.isPending || plan.isUnderWay || gravestOf(forecasts, alertsOf(forecasts)).level === 0) return [];
+  // Later would miss the arrival that was asked for.
+  const inTime = plan.isByArrival ? times.filter(({ departure }) => departure <= plan.departure) : times;
+  const windows = goodWindows(inTime);
+  const around = windows.find(({ from, to }) => better && better.departure >= from && better.departure <= to);
+  const others = windows.filter((window) => window !== around).map((window) => {
+    const within = inTime.map(({ departure }) => departure).filter((departure) => departure >= window.from && departure <= window.to);
+    return { ...bestOf(samples, places, plan.departure, within, alertsOf), window };
+  }).sort((a, b) => a.cost - b.cost);
+  return [...(better ? [{ ...better, window: around }] : []), ...others].slice(0, 2);
 }
 
 // The alerts met on the drive, for this or another departure.

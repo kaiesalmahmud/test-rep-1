@@ -68,7 +68,7 @@ Kaies turns `proposed` into `ready`.
 
 | Task | Priority | Covers | After | Status |
 | --- | --- | --- | --- | --- |
-| [0076](../backlog/0076-good-windows.md) Show the good times to leave as windows | Medium | Opportunity: departure windows | 0046, 0051, 0070 | Ready |
+| [0076](../backlog/0076-good-windows.md) Show the good times to leave as windows | Medium | Opportunity: departure windows | 0046, 0051, 0070 | Done |
 | [0077](../backlog/0077-stop-impact.md) Say at once what a stop changes | Medium | Opportunity: stop impact | 0052 | Ready |
 | [0078](../backlog/0078-compare-routes.md) Compare the routes | Medium | Opportunity: route comparison | 0053, 0054, 0059 | Ready |
 | [0079](../backlog/0079-what-changed.md) Say what changed on a saved trip | Medium | N6 | 0047, 0050 | Ready |
@@ -111,7 +111,7 @@ Kaies turns `proposed` into `ready`.
 | Mobile results | Stronger road events | [0075](../backlog/0075-road-events.md) | Done |
 | Desktop results | Map in sight, reading column | [0072](../backlog/0072-desktop-layout.md) | Done |
 | Phone concept | Day and clock, answer, choices, distances, time checked | [0068](../backlog/0068-name-the-clock.md), [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md), [0050](../backlog/0050-refresh-old-forecast.md) | Done |
-| Opportunity | Departure windows | [0076](../backlog/0076-good-windows.md) | Ready |
+| Opportunity | Departure windows | [0076](../backlog/0076-good-windows.md) | Done |
 | Opportunity | Impact of a stop | [0077](../backlog/0077-stop-impact.md) | Ready |
 | Opportunity | Route comparison | [0078](../backlog/0078-compare-routes.md) | Ready |
 | Usability session | Try it with people | [0080](../backlog/0080-final-audit.md) | Ready |

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenOn, timeDrive, driveOf, alertsFor, leavingFor, leaveAt, countStops } from '../site/js/plan.js';
+import { chosenOn, timeDrive, driveOf, alertsFor, leavingFor, leaveAt, countStops, goodTimes } from '../site/js/plan.js';
 
 const HOUR = 3600;
 const NOON = Date.parse('2027-01-11T18:00:00Z') / 1000; // 12 PM in Chicago.
@@ -55,6 +55,35 @@ test('counts a chosen stop only while its kind is switched on', () => {
   const without = { ...plan, kinds: { waffles: false, scenic: false } };
   assert.deepEqual(timeDrive(without).pauses, []);
   assert.deepEqual(hoursOf(driveOf(without, answersFor(), NOON)), [0, 0.5, 1, 1.5, 2]);
+});
+
+// The rough hours, counted from noon.
+function roughIn(...hours) {
+  const answers = answersFor();
+  const { hourly } = answers.places[0];
+  hourly.weather_code = hourly.time.map((time) => (hours.some(([from, to]) => time >= NOON + from * HOUR && time < NOON + to * HOUR) ? 63 : 1));
+  return answers;
+}
+
+test('gives at most two windows of good times, the best one first', () => {
+  const offers = (answers, more = {}) => {
+    const plan = frozen(planFor(more));
+    const times = Array.from({ length: 49 }, (_, i) => NOON + (i * HOUR) / 2)
+      .map((departure) => ({ departure, level: Math.max(...driveOf({ ...plan, departure }, answers, NOON).forecasts.map(({ level }) => level)) }));
+    return goodTimes(plan, answers, driveOf(plan, answers, NOON), times)
+      .map(({ departure, window }) => [departure, window?.from, window?.to].map((time) => time && (time - NOON) / HOUR));
+  };
+  // Rain at noon, in the evening and in the night.
+  const answers = roughIn([-6, 1], [6, 9], [14, 17]);
+  assert.deepEqual(offers(answers), [[1, 1, 3.5], [9, 9, 11.5]]);
+  assert.deepEqual(offers(roughIn([-6, 48])), []);
+  // Nothing to offer for a drive that is fine.
+  assert.deepEqual(offers(answers, { departure: NOON + 2 * HOUR }), []);
+  assert.deepEqual(offers(answers, { isUnderWay: true }), []);
+  assert.deepEqual(offers({ ...answers, official: { ...answers.official, isPending: true } }), []);
+  // For a trip by its arrival, only what is not later. Else an earlier time counts too.
+  assert.deepEqual(offers(answers, { departure: NOON + 7 * HOUR, isByArrival: true }), [[3, 1, 3.5]]);
+  assert.deepEqual(offers(roughIn([5, 48]), { departure: NOON + 6 * HOUR }), [[2.5, 0, 2.5]]);
 });
 
 test('suggests no other time before the alerts are known, or once the drive has begun', () => {
