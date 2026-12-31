@@ -1123,7 +1123,7 @@ test('keeps the trip in sight while the week is compared, and goes back to the t
   await page.getByRole('button', { name: 'Other times' }).tap();
   await expect(page.locator('#leave-note')).toContainText('by the clock at the start (CST)');
   const chosen = page.locator('#chosen');
-  await expect(chosen).toHaveText(/^\s*Leave Mon\s9:00\sAM, arrive 12:00\sPM Rain near Hillsboro\s*$/);
+  await expect(chosen).toHaveText(/^\s*Leave Mon\s9:00\sAM, arrive 12:00\sPM\. Take care: Rain near Hillsboro\s*$/);
   const back = page.getByRole('button', { name: /^Back to Mon\s9:00\sAM$/ });
   await expect(back).toBeHidden();
   const late = page.getByRole('button', { name: /^Leave Mon\s9:00\sPM/ });
@@ -1147,12 +1147,84 @@ test('keeps the trip in sight while the week is compared, and goes back to the t
     return texts;
   });
   expect(said).toHaveLength(1);
-  expect(said[0]).toMatch(/^Leave Tue\s6:00\sAM, arrive 9:00\sAM Rain/);
+  expect(said[0]).toMatch(/^Leave Tue\s6:00\sAM, arrive 9:00\sAM\. Take care: Rain/);
   await expectNoSidewaysScroll(page);
   await back.tap();
   await expect(page.locator('#leave')).toContainText('9:00 AM');
   await expect(back).toBeHidden();
   await expect(page.getByRole('button', { name: /^Leave Mon\s9:00\sAM/ })).toBeFocused();
+});
+
+test('keeps the week in place when a suggestion above it comes and goes', async ({ page, context }) => {
+  // Rain until the evening.
+  const dry = Date.parse('2027-01-12T00:00:00Z') / 1000;
+  await context.route(isForecast, (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const { hourly } of places) {
+      for (const key of ['precipitation_probability', 'weather_code']) hourly[key] = hourly[key].map((now, i) => (hourly.time[i] >= dry ? 0 : now));
+    }
+    return route.fulfill({ json: places });
+  });
+  await showTrip(page);
+  const better = page.locator('#leave-later');
+  await expect(better).toBeVisible();
+  await page.getByRole('button', { name: 'Other times' }).tap();
+  const table = page.locator('#leave-table');
+  await table.evaluate((week) => week.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const { y } = await table.boundingBox();
+  await page.getByRole('button', { name: /^Leave Mon\s9:00\sPM/ }).tap();
+  await expect(better).toBeHidden();
+  expect(Math.abs((await table.boundingBox()).y - y)).toBeLessThanOrEqual(1);
+  // As in Safari, which does not keep the place by itself.
+  await page.addStyleTag({ content: '* { overflow-anchor: none; }' });
+  await page.getByRole('button', { name: /^Back to Mon/ }).tap();
+  await expect(better).toBeVisible();
+  expect(Math.abs((await table.boundingBox()).y - y)).toBeLessThanOrEqual(1);
+});
+
+test('goes back to a drive that has started since the week was opened', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: /^Leave Mon\s9:00\sPM/ }).tap();
+  await waitMinutes(page, 120);
+  await page.getByRole('button', { name: /^Back to Mon\s9:00\sAM$/ }).tap();
+  await expect(page.locator('#leave')).toContainText('9:00 AM');
+  await expect(page.locator('#advice')).toHaveText('This trip has already started.');
+});
+
+test('says so when the forecast no longer has the time to go back to', async ({ page, context }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Other times' }).tap();
+  await page.getByRole('button', { name: /^Leave Fri\s9:00\sAM/ }).tap();
+  await waitMinutes(page, 3 * 24 * 60);
+  // It starts a day before the day it is asked on.
+  await context.route(isForecast, (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const { hourly } of places) for (const key in hourly) hourly[key] = hourly[key].slice(3 * 24);
+    return route.fulfill({ json: places });
+  });
+  const asked = page.waitForResponse((response) => isForecast(new URL(response.url())));
+  await comeBack(page);
+  await asked;
+  await expect(page.locator('#checked')).toContainText('checked just now');
+  const back = page.getByRole('button', { name: /^Back to Mon/ });
+  await back.tap();
+  await expect(page.locator('#arrival-status')).toHaveText(/^There is no forecast for Mon.*9:00\sAM any more\.$/);
+  await expect(back).toBeHidden();
+  await expect(page.locator('#leave')).toContainText('Leave Fri');
+});
+
+test('does not read out a time of a trip that was left', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Other times' }).tap();
+  const said = await page.evaluate(async () => {
+    const news = document.getElementById('chosen-news');
+    document.querySelector('#leave-table button[aria-pressed="false"]').click();
+    document.getElementById('new-trip').click();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    return news.textContent;
+  });
+  expect(said).toBe('');
 });
 
 test('goes back to a trip that was planned by its arrival', async ({ page }) => {
@@ -1163,8 +1235,11 @@ test('goes back to a trip that was planned by its arrival', async ({ page }) => 
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Other times' }).tap();
   await page.locator('#leave-table button[aria-pressed="false"]').last().tap();
   await expect(page.locator('#leave')).not.toContainText('3:20 PM');
-  await page.getByRole('button', { name: /^Back to Mon\s3:20\sPM$/ }).tap();
+  // With the keyboard. The week has no 3:20 PM to go to.
+  await page.getByRole('button', { name: /^Back to Mon\s3:20\sPM$/ }).focus();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#leave')).toContainText('3:20 PM');
+  await expect(page.locator('#leave-table')).toBeFocused();
   // Later stops still count toward the arrival.
   await showWaffles(page);
   await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
@@ -1812,6 +1887,8 @@ test('keeps the time to arrive with a stop and in another time zone', async ({ p
   await expect(page.locator('#arrive')).toContainText('1:35 PM');
   await arriveBy(page, '2027-01-12T18:00');
   await expect(page.locator('#leave')).toContainText('Leave Tue 1:25 PM');
+  // Else it would look like an hour more on the road.
+  await expect(page.locator('#chosen')).toContainText(/Leave Tue\s1:25\sPM CST, arrive 6:00\sPM EST/);
   await takeRoute(page, 2);
   await expect(page.locator('#leave')).toContainText('Leave Tue 12:55 PM');
   await expect(page.locator('#arrive')).toContainText('6:00 PM');

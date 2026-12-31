@@ -154,9 +154,13 @@ $('strip').addEventListener('click', goAlong);
 $('leave-table').addEventListener('focusin', ({ target }) => { if (target.matches(':focus-visible')) showTime(target); });
 $('save').addEventListener('click', toggleSaved);
 $('undo-time').addEventListener('click', () => {
-  const { departure, wanted, isUnderWay } = compared;
-  pick(departure, wanted, isUnderWay);
-  newsOfChoice();
+  const { departure, wanted, isUnderWay, name } = compared;
+  $('arrival-status').textContent = '';
+  if (keepWeek(() => pick(departure, wanted, isUnderWay || hasStarted(departure)))) newsOfChoice();
+  else {
+    $('arrival-status').textContent = `There is no forecast for ${name} any more.`;
+    $('undo-time').hidden = true;
+  }
   // The button is gone now. The week may not have the time it went back to.
   const button = focusTime(departure);
   if (button) showTime(button);
@@ -939,13 +943,9 @@ function showLeaveTable(shown) {
       button.setAttribute('aria-label', `Leave ${formatTime(local(departure))}: ${riskOf(level, shown)}${isEarly ? ', less certain' : ''}`);
       button.setAttribute('aria-pressed', departure === chosen);
       button.addEventListener('click', () => {
-        const before = button.getBoundingClientRect().top;
         $('arrival-status').textContent = '';
-        pick(departure);
+        keepWeek(() => pick(departure));
         newsOfChoice();
-        // The table stays under the finger, though the words above it changed.
-        const now = $('leave-table').querySelector(`[data-leave="${departure}"]`);
-        if (now) (isWide.matches ? $('panel') : window).scrollBy({ top: now.getBoundingClientRect().top - before, behavior: 'instant' });
       });
     }
     return row;
@@ -953,6 +953,16 @@ function showLeaveTable(shown) {
   $('leave-table').replaceChildren(head, ...rows);
   $('leave-far').hidden = !$('leave-table').querySelector('.far');
   if (used) focusTime(used);
+}
+
+// The week stays under the finger when the words above it take more or less room.
+// Gives what `change` gives.
+function keepWeek(change) {
+  const top = () => $('leave-table').getBoundingClientRect().top;
+  const before = top();
+  const result = change();
+  (isWide.matches ? $('panel') : window).scrollBy({ top: top() - before, behavior: 'instant' });
+  return result;
 }
 
 function focusTime(departure) {
@@ -1319,6 +1329,7 @@ function goToAlert({ event }) {
 
 // Unfolds one of the choices above the road and folds the other, or folds both.
 function showChoice(open) {
+  clearTimeout(newsTimer);
   for (const [button, choice] of CHOICES) {
     $(choice).hidden = choice !== open;
     $(button).setAttribute('aria-expanded', choice === open);
@@ -1337,10 +1348,15 @@ function showChoice(open) {
 function showChosen({ forecasts, isByArrival, arriveBy, isUnderWay }) {
   const [start, end] = [forecasts[0], forecasts.at(-1)];
   compared ??= { departure: start.arrival, wanted: isByArrival ? arriveBy : null, isUnderWay, name: formatTime(start) };
-  $('chosen').querySelector('.mark').dataset.level = $('answer').dataset.level;
-  const [time, weather] = $('chosen').querySelectorAll('p > *');
+  const level = Number($('answer').dataset.level);
+  $('chosen').querySelector('.mark').dataset.level = level;
+  const [time, risk, weather] = $('chosen').querySelectorAll('p > *');
+  // Which clock, if the drive ends by another.
+  const zoneOf = (point) => (start.offset === end.offset ? '' : ` ${nameZone(point, 'short')}`.trimEnd());
   // The day once, unless it is another one there.
-  time.textContent = `Leave ${formatTime(start)}, arrive ${formatDay(start) === formatDay(end) ? formatClock(end) : formatTime(end)}`;
+  time.textContent = `Leave ${formatTime(start)}${zoneOf(start)}, arrive ${formatDay(start) === formatDay(end) ? formatClock(end) : formatTime(end)}${zoneOf(end)}`;
+  // The sign beside it is only a picture.
+  risk.textContent = level === 0 ? '. ' : `. ${RISK[level]}: `;
   weather.textContent = $('verdict').textContent;
   $('undo-time').hidden = compared.departure === start.arrival;
   $('undo-time').textContent = `Back to ${compared.name}`;
@@ -1357,6 +1373,8 @@ function newsOfChoice() {
 
 // Moves the week sideways until a time shows whole, with the ring around it.
 function showTime(button) {
+  // The table itself takes the focus when it has no such time.
+  if (!button.dataset.leave) return;
   const box = $('leave-scroll');
   const room = parseFloat(getComputedStyle(box).paddingRight);
   const time = button.getBoundingClientRect();
