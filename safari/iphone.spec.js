@@ -943,6 +943,7 @@ for (const isFailure of [false, true]) test(`does not let a late ${isFailure ? '
 async function offerSlowRoute(context, hasStop) {
   const slow = drive(hasStop).trip;
   slow.summary.time += 1800;
+  slow.summary.length += 20;
   slow.legs[0].maneuvers[0].time += 1800;
   await context.route((url) => url.hostname === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('/route'), (route) => route.fulfill({ json: { ...drive(hasStop), alternates: [{ trip: slow }] } }));
 }
@@ -958,6 +959,49 @@ async function takeRoute(page, number) {
   const route = page.locator('#route-list button').nth(number - 1);
   await route.tap();
   await expect(route).toHaveAttribute('aria-pressed', 'true');
+}
+
+const SHARED = `./#${new URLSearchParams({ link: FULL_LINK, leave: NOW / 1000, length: 322000, units: 'imperial' })}`;
+
+test('keeps the route that was chosen when the page loads again', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  await page.goto(SHARED);
+  await takeRoute(page, 2);
+  await expect(page.locator('#arrive')).toContainText('12:30 PM');
+  expect(new URL(page.url()).hash).toBe('');
+  await page.reload();
+  await expect(page.locator('#arrive')).toContainText('12:30 PM');
+  await expect(page.locator('#route-list button').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  // A link that is opened after that still comes first.
+  await page.goto(SHARED);
+  await expect(page.locator('#arrive')).toContainText('12:00 PM');
+  await page.reload();
+  await expect(page.locator('#arrive')).toContainText('12:00 PM');
+});
+
+test('keeps the address of a shared trip while another route fails', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  await page.goto(SHARED);
+  await expect(page.locator('#arrive')).toContainText('12:00 PM');
+  await context.route(isForecast, (route) => route.abort());
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  await page.locator('#route-list button').nth(1).tap();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  expect(new URL(page.url()).hash).toContain('link=');
+});
+
+for (const [kind, id] of [['Waffle Houses', '#show-waffles'], ['Scenic stops', '#show-scenic']]) {
+  test(`keeps ${kind} switched on when the page loads again`, async ({ page }) => {
+    await page.goto(SHARED);
+    await expect(page.locator('#arrive')).toContainText('12:00 PM');
+    await page.getByRole('button', { name: 'Stops' }).tap();
+    await page.getByRole('switch', { name: new RegExp(kind) }).tap();
+    await expect(page.locator(id)).toBeChecked();
+    await expect.poll(() => page.evaluate((name) => sessionStorage.last?.includes(name), id === '#show-waffles' ? 'waffles=' : 'scenic=')).toBe(true);
+    await page.reload();
+    await expect(page.locator('#arrive')).toContainText('12:00 PM');
+    await expect(page.locator(id)).toBeChecked();
+  });
 }
 
 test('keeps the time to arrive on another route', async ({ page, context }) => {

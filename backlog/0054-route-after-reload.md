@@ -1,6 +1,6 @@
 ---
 title: Keep the chosen route after the page loads again
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,9 +13,9 @@ Priority: High. Covers F07 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] Choosing a route takes the old link out of the address, as choosing a time does
-- [ ] The same goes for switching a kind of stop
-- [ ] A new shared link still wins over the trip in the tab
+- [x] Choosing a route takes the old link out of the address, as choosing a time does
+- [x] The same goes for switching a kind of stop
+- [x] A new shared link still wins over the trip in the tab
 
 ## How to check
 
