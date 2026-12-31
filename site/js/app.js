@@ -1175,6 +1175,9 @@ function showChoice(open) {
     $(choice).hidden = choice !== open;
     $(button).setAttribute('aria-expanded', choice === open);
   }
+  // With large text, the table is wider than its box. It opens at the time chosen now.
+  const chosen = open === 'times-to-leave' && $('leave-table').querySelector('[aria-pressed="true"]')?.closest('td');
+  if (chosen) $('leave-scroll').scrollLeft = chosen.offsetLeft + chosen.offsetWidth - $('leave-scroll').clientWidth;
 }
 
 // Goes to the weather closest to where the small picture of the drive was tapped.
