@@ -656,6 +656,7 @@ test('shows the forecast while the alerts are still being checked', async ({ pag
   await expectNoSidewaysScroll(page);
   // Another time is no reason to know them either.
   await page.locator('#leave-table button[aria-pressed="false"]').first().tap();
+  await expect(page.locator('#chosen-news')).toContainText('PM. Alerts not checked yet: No rough weather in the forecast');
   await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
   release();
   await expect(page.locator('#alerts-status')).not.toContainText('Checking');
@@ -1171,12 +1172,12 @@ test('keeps the week in place when a suggestion above it comes and goes', async 
   await page.getByRole('button', { name: 'Other times' }).tap();
   const table = page.locator('#leave-table');
   await table.evaluate((week) => week.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  // As in Safari, which does not keep the place by itself.
+  await page.addStyleTag({ content: '* { overflow-anchor: none; }' });
   const { y } = await table.boundingBox();
   await page.getByRole('button', { name: /^Leave Mon\s9:00\sPM/ }).tap();
   await expect(better).toBeHidden();
   expect(Math.abs((await table.boundingBox()).y - y)).toBeLessThanOrEqual(1);
-  // As in Safari, which does not keep the place by itself.
-  await page.addStyleTag({ content: '* { overflow-anchor: none; }' });
   await page.getByRole('button', { name: /^Back to Mon/ }).tap();
   await expect(better).toBeVisible();
   expect(Math.abs((await table.boundingBox()).y - y)).toBeLessThanOrEqual(1);
@@ -1212,6 +1213,10 @@ test('says so when the forecast no longer has the time to go back to', async ({ 
   await expect(page.locator('#arrival-status')).toHaveText(/^There is no forecast for Mon.*9:00\sAM any more\.$/);
   await expect(back).toBeHidden();
   await expect(page.locator('#leave')).toContainText('Leave Fri');
+  // From now on it compares with the time on show.
+  await page.getByRole('button', { name: /^Leave Fri\s12:00\sPM/ }).tap();
+  await expect(page.getByRole('button', { name: /^Back to Fri.*9:00\sAM$/ })).toBeVisible();
+  await expect(back).toBeHidden();
 });
 
 test('does not read out a time of a trip that was left', async ({ page }) => {

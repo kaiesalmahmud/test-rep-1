@@ -155,12 +155,14 @@ $('leave-table').addEventListener('focusin', ({ target }) => { if (target.matche
 $('save').addEventListener('click', toggleSaved);
 $('undo-time').addEventListener('click', () => {
   const { departure, wanted, isUnderWay, name } = compared;
-  $('arrival-status').textContent = '';
-  if (keepWeek(() => pick(departure, wanted, isUnderWay || hasStarted(departure)))) newsOfChoice();
-  else {
-    $('arrival-status').textContent = `There is no forecast for ${name} any more.`;
-    $('undo-time').hidden = true;
-  }
+  keepWeek(() => {
+    const isShown = pick(departure, wanted, isUnderWay || hasStarted(departure));
+    $('arrival-status').textContent = isShown ? '' : `There is no forecast for ${name} any more.`;
+    if (isShown) return;
+    compared = null;
+    showChosen(viewOf(trip));
+  });
+  newsOfChoice();
   // The button is gone now. The week may not have the time it went back to.
   const button = focusTime(departure);
   if (button) showTime(button);
@@ -943,8 +945,10 @@ function showLeaveTable(shown) {
       button.setAttribute('aria-label', `Leave ${formatTime(local(departure))}: ${riskOf(level, shown)}${isEarly ? ', less certain' : ''}`);
       button.setAttribute('aria-pressed', departure === chosen);
       button.addEventListener('click', () => {
-        $('arrival-status').textContent = '';
-        keepWeek(() => pick(departure));
+        keepWeek(() => {
+          $('arrival-status').textContent = '';
+          pick(departure);
+        });
         newsOfChoice();
       });
     }
@@ -956,13 +960,11 @@ function showLeaveTable(shown) {
 }
 
 // The week stays under the finger when the words above it take more or less room.
-// Gives what `change` gives.
 function keepWeek(change) {
   const top = () => $('leave-table').getBoundingClientRect().top;
   const before = top();
-  const result = change();
+  change();
   (isWide.matches ? $('panel') : window).scrollBy({ top: top() - before, behavior: 'instant' });
-  return result;
 }
 
 function focusTime(departure) {
@@ -1345,7 +1347,7 @@ function showChoice(open) {
 }
 
 // Says beside the week what the drive is like that is chosen there.
-function showChosen({ forecasts, isByArrival, arriveBy, isUnderWay }) {
+function showChosen({ forecasts, isByArrival, arriveBy, isUnderWay, official }) {
   const [start, end] = [forecasts[0], forecasts.at(-1)];
   compared ??= { departure: start.arrival, wanted: isByArrival ? arriveBy : null, isUnderWay, name: formatTime(start) };
   const level = Number($('answer').dataset.level);
@@ -1356,7 +1358,7 @@ function showChosen({ forecasts, isByArrival, arriveBy, isUnderWay }) {
   // The day once, unless it is another one there.
   time.textContent = `Leave ${formatTime(start)}${zoneOf(start)}, arrive ${formatDay(start) === formatDay(end) ? formatClock(end) : formatTime(end)}${zoneOf(end)}`;
   // The sign beside it is only a picture.
-  risk.textContent = level === 0 ? '. ' : `. ${RISK[level]}: `;
+  risk.textContent = level === 0 && !official.isPending ? '. ' : `. ${riskOf(level, { official })}: `;
   weather.textContent = $('verdict').textContent;
   $('undo-time').hidden = compared.departure === start.arrival;
   $('undo-time').textContent = `Back to ${compared.name}`;
