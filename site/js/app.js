@@ -135,7 +135,8 @@ $('show-worst').addEventListener('click', showWorst);
 // The room for longer words was measured at another width.
 let width = innerWidth;
 addEventListener('resize', () => {
-  if (innerWidth !== width) dropRoom();
+  // On a phone the height alone changes each time the address bar hides.
+  if (innerWidth !== width || isWide.matches) dropRoom();
   width = innerWidth;
 });
 // Without an address of its own, since the page's holds the trip.
@@ -834,11 +835,11 @@ function slide() {
   keepSlider(() => {
     showTimes(shown);
     showVerdict(shown, units);
+    showAlerts(shown, units);
+    // These are about the time before.
+    $('advice').textContent = '';
+    $('leave-later').hidden = true;
   });
-  showAlerts(shown, units);
-  // These are about the time before.
-  $('advice').textContent = '';
-  $('leave-later').hidden = true;
   const { waffles, scenic } = placesOn(shown);
   drawRoad(shown, waffles, scenic, units);
   saySlide(shown);
@@ -853,12 +854,18 @@ function keepSlider(change) {
   // The map on a computer would give up its room instead of letting the panel scroll.
   for (const id of ['sign', 'answer', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
   change();
-  const more = top() - before;
-  if (more) (isWide.matches ? $('panel') : window).scrollBy({ top: more, behavior: 'instant' });
+  const scroll = () => (isWide.matches ? $('panel') : window).scrollBy({ top: top() - before, behavior: 'instant' });
+  scroll();
+  // The panel can be too short to scroll that far. The first room may only fill it.
+  for (let i = 0; i < 2 && isWide.matches && top() - before >= 1; i++) {
+    $('panel').style.paddingBottom = `${parseFloat(getComputedStyle($('panel')).paddingBottom) + top() - before}px`;
+    scroll();
+  }
 }
 
 function dropRoom() {
   for (const id of ['sign', 'answer', 'map-space']) $(id).style.minHeight = '';
+  $('panel').style.paddingBottom = '';
 }
 
 function endSlide() {

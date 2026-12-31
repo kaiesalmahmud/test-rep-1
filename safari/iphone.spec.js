@@ -2485,7 +2485,7 @@ for (const isAlert of [true, false]) {
   });
 }
 
-for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled text', 196, 500], ['on a computer', 1280, 900]]) {
+for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled text', 196, 500], ['on a computer', 1280, 900], ['on a tall computer screen', 1920, 1080]]) {
   test(`keeps the slider in place when the words above it need more or less room, ${name}`, async ({ page, context }) => {
     // Fog in a gale later, which takes more words than rain.
     const late = Date.parse('2027-01-19T22:00:00Z') / 1000;
@@ -2519,7 +2519,7 @@ for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled te
           by.push(top() - before);
           words.push(document.getElementById('verdict').textContent);
           // As when a phone hides its address bar.
-          dispatchEvent(new Event('resize'));
+          if (innerWidth < 960) dispatchEvent(new Event('resize'));
           by.push(top() - before);
         }
         return { by, words };
