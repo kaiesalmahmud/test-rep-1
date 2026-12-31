@@ -805,6 +805,75 @@ test('keeps the trip when the forecast for another route fails, and tries again'
   await expect(slow).toBeFocused();
   await expect(page.locator('#route-status')).toBeEmpty();
   await expect(again).toBeHidden();
+  await fast.tap();
+  await expect(page.locator('#arrive')).toContainText('12:00 PM');
+  await expect(fast).toBeFocused();
+});
+
+// Holds the next forecast back until it is let go.
+async function holdForecast(context) {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  await context.route(isForecast, async (route) => {
+    await gate;
+    await route.abort();
+  }, { times: 1 });
+  return release;
+}
+
+test('takes other units while another route is looked up', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  await page.getByRole('button', { name: 'Change' }).tap();
+  const release = await holdForecast(context);
+  await page.locator('#route-list button').nth(1).tap();
+  await expect(page.locator('#progress')).toHaveText('Getting the forecast…');
+  await page.locator('#units').selectOption('metric');
+  release();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(page.locator('#totals')).toContainText('km');
+});
+
+test('keeps the trip on show when the form is sent while another route is looked up', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await holdForecast(context);
+  await page.locator('#route-list button').nth(1).tap();
+  await expect(page.locator('#progress')).toHaveText('Getting the forecast…');
+  await context.route(isForecast, (route) => route.abort());
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#status')).toHaveText(/^Could not reach/);
+  await expect(page.locator('#leave')).toBeVisible();
+});
+
+test('leaves the time in the form alone when an old shared trip cannot be updated', async ({ page, context }) => {
+  await page.goto(`./#${new URLSearchParams({ link: FULL_LINK, leave: NOW / 1000 - 23 * 3600, units: 'imperial' })}`);
+  await expect(page.locator('#leave')).toContainText('Leave Sun 10:00 AM');
+  await waitMinutes(page, 120);
+  await context.route(isForecast, (route) => route.abort());
+  await page.getByRole('button', { name: 'Change' }).tap();
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#status')).toHaveText(/^Could not reach/);
+  await expect(page.getByLabel('Leaving', { exact: true })).toHaveValue('2027-01-10T10:00');
+});
+
+test('can go back to the trip that was on show while another route was looked up', async ({ page, context }) => {
+  // So the page itself has to know it.
+  await page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('Not here'); } }));
+  await page.reload();
+  await offerSlowRoute(context);
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  await holdForecast(context);
+  await page.locator('#route-list button').nth(1).tap();
+  await expect(page.locator('#progress')).toHaveText('Getting the forecast…');
+  // As the back button of the browser does.
+  await page.evaluate(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+  await expect(page.getByRole('button', { name: 'Back to this trip' })).toBeVisible();
 });
 
 test('can still change the time after another route has failed', async ({ page, context }) => {

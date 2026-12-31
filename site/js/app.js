@@ -68,16 +68,18 @@ let isTiming = false;
 $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => {
   drawExample();
-  if (trip ?? held) show(trip ?? held);
+  // While another route or time is looked up, whatever comes of it shows them.
+  if (trip) show(trip);
 });
 $('trip').addEventListener('submit', (event) => {
   event.preventDefault();
   // The same link keeps its route for a new start time, while stops are chosen
   // on it, or while it is on show, unless it starts from where the viewer is.
   // Otherwise asking again looks everything up again.
+  const onShow = trip ?? held;
   const isPlanned = lastFound?.link === $('link').value
     && (lastFound.departure !== $('departure').value || [...lastFound.stops, ...lastFound.route.waffles ?? [], ...lastFound.route.scenic ?? []].some(({ chosen, stay }) => chosen || stay)
-      || (trip && trip.stops[0].name !== 'Your location'));
+      || (onShow && onShow.stops[0].name !== 'Your location'));
   // Only after that, since a later minute is no other start time.
   leaveNow();
   // The page now shows more than the shared link it was opened with.
@@ -270,7 +272,8 @@ $('go-back').addEventListener('click', () => openKept(left));
 // Shows the first page as it was, with a way back to the trip. A sample needs none.
 function startOver() {
   // An older forecast keeps the time that it is from.
-  const shown = trip && !trip.isOffline ? entryOf(trip) : lastTrip(tabStorage);
+  const onShow = trip ?? held;
+  const shown = onShow && !onShow.isOffline ? entryOf(onShow) : lastTrip(tabStorage);
   request += 1;
   waffleRequest += 1;
   scenicRequest += 1;
@@ -771,7 +774,7 @@ async function check(found, position, shared, saved) {
     const chosen = chooseDeparture(typed, known, Date.now() / 1000);
     const { isUnderWay, isOld } = chosen;
     let { departure } = chosen;
-    if (isOld && !found?.forecasts) setDeparture(departure);
+    if (isOld && !isUpdate) setDeparture(departure);
     const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared);
     const timed = timeTrip({ stops, route });
     // On another route, the time to arrive that was asked for stays, if it still can.
@@ -794,7 +797,7 @@ async function check(found, position, shared, saved) {
     const { better, hoursCompared } = compareTimes(timed.samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000, alertsFor: (then) => alertsFor({ official, ...timed }, then) });
     trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival, isUnderWay, official };
     held = null;
-    if (found?.forecasts) setDeparture(departure);
+    if (found?.forecasts || isOld) setDeparture(departure);
     lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
     if (wanted) $('arrive-by').value = wanted;
     if (trip.isRouteLate) noteRoute(nameLate(wanted, forecasts.at(-1)));
@@ -802,10 +805,10 @@ async function check(found, position, shared, saved) {
     $('update-status').textContent = '';
     $('result').hidden = false;
     $('result').inert = false;
-    const wasFormOpen = isFormOpen();
+    const [wasFormOpen, isRoute] = [isFormOpen(), $('routes').contains(used)];
     showTripPage();
     show(trip);
-    keepFocus(used, isUpdate, wasFormOpen);
+    keepFocus(used, { isUpdate, isRoute, wasFormOpen });
     const shown = trip;
     addTowns(shown, () => id === request && shown.forecasts === forecasts).then(() => trip === shown && keepSaved(shown));
     addStates(trip);
@@ -868,10 +871,10 @@ function takeRoute(route) {
 
 // The control that was used may be gone: the form folds away on a phone, and
 // the route buttons are new.
-function keepFocus(used, isUpdate, wasFormOpen) {
+function keepFocus(used, { isUpdate, isRoute, wasFormOpen }) {
   const hasFolded = wasFormOpen && !isFormOpen();
   if (!isUpdate || hasFolded) $('places').focus();
-  else if ($('routes').contains(used)) $('route-list').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+  else if (isRoute) $('route-list').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
   else if (!$('trip').contains(used)) $('places').focus({ preventScroll: true });
 }
 
