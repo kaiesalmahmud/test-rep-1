@@ -28,7 +28,10 @@ const OLD = 3600; // Seconds after which a forecast is worth another look.
 const LOOKING = 'Looking for scenic stops…';
 const RISK = { 0: 'Fine', [UNSURE]: 'Wind or visibility not known', 1: 'Take care', 2: 'Hazardous' };
 // Calm weather alone does not make a drive fine.
-const riskOf = (level, { official }) => (level === 0 && official.isPending ? 'Alerts not checked yet' : RISK[level]);
+const riskOf = (level, { official }) => {
+  if (level >= 1 || !official.isPending) return RISK[level];
+  return level === UNSURE ? `${RISK[level]}, alerts not checked yet` : 'Alerts not checked yet';
+};
 const KEY = { fine: RISK[0], unsure: RISK[UNSURE], care: RISK[1], hazard: RISK[2], glare: 'Low sun ahead', night: 'Dark' };
 const metric = { temperature: (c) => `${Math.round(c)}°C`, speed: (k) => `${Math.round(k)} km/h`, distance: (m) => `${Math.round(m / 1000)} km`, view: (m) => (m < 1000 ? `${Math.round(m / 100) * 100 || 50} m` : `${(m / 1000).toFixed(1)} km`), snow: (cm) => `${Math.round(cm)} cm` };
 const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: (k) => `${Math.round(k / 1.609)} mph`, distance: (m) => `${Math.round(m / 1609)} mi`, view: (m) => `${Math.max(0.1, m / 1609).toFixed(1)} mi`, snow: (cm) => `${(cm / 2.54).toFixed(1)} in` };

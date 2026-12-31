@@ -1476,6 +1476,8 @@ const showWeather = (page) => page.getByRole('button', { name: 'Show weather', e
 
 test('does not show a drive as fine whose wind and visibility are not known', async ({ page, context }) => {
   await changeForecast(context, { weather_code: 1, visibility: null, wind_gusts_10m: null });
+  await context.route((url) => url.hostname === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('/route'), (route) => route.fulfill({ json: { ...drive(), alternates: [drive()] } }));
+  const release = await holdAlerts(context);
   await typeLink(page, FULL_LINK);
   await showWeather(page);
   await expect(page.locator('#verdict')).toHaveText('No rough weather in the forecast');
@@ -1483,6 +1485,8 @@ test('does not show a drive as fine whose wind and visibility are not known', as
   const signOf = (sign) => sign.evaluate((element) => getComputedStyle(element, '::before').content);
   expect(await signOf(page.locator('#verdict-sign'))).toBe('"?"');
   await expect(page.locator('#show-worst')).toBeHidden();
+  await expect(page.locator('#slide')).toHaveAttribute('aria-valuetext', /, Wind or visibility not known, alerts not checked yet$/);
+  release();
   await expect(page.locator('#slide')).toHaveAttribute('aria-valuetext', /, Wind or visibility not known$/);
   for (const line of ['#slider', '#strip']) await expect(page.locator(`${line} .levels span`)).toHaveCSS('background-color', 'rgb(86, 99, 109)');
   await expect(page.locator('#map-key')).toHaveText('Wind or visibility not known');
@@ -1493,6 +1497,10 @@ test('does not show a drive as fine whose wind and visibility are not known', as
   await expect(page.locator('#leave-table button', { hasText: '✓' })).toHaveCount(0);
   await expect(page.locator('#leave-unsure')).toBeVisible();
   await expect(page.locator('#chosen')).toContainText('Wind or visibility not known');
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  const looked = page.locator('#route-list .looked');
+  await expect(looked).toHaveText('No rough weather, wind gusts and visibility not known');
+  expect(await signOf(looked.locator('.mark'))).toBe('"?"');
 });
 
 test('keeps to fine where all is known', async ({ page, context }) => {

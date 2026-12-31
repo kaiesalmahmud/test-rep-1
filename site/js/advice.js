@@ -124,20 +124,22 @@ export function nameChange(before, after, units, { ago, isUnknown = false, wasUn
   const sameIn = (all, one) => all.find(({ event }) => event === one?.event);
   const added = after.alerts.find((one) => !sameIn(before.alerts, one));
   const gone = before.alerts.find((one) => !sameIn(after.alerts, one));
-  // Another number could have been as bad before, or still be.
+  // A number that is missing could have been as bad before, or still be. The official
+  // alerts do not hang on it.
   const [hadGaps, hasGaps] = [before, after].map(({ forecasts }) => forecasts.some(({ unknown }) => unknown?.length > 0));
-  if (is.level < was.level && hasGaps) return '';
-  if (is.level > was.level && hadGaps && !is.alert) return '';
+  const isWorse = is.level > was.level && (!hadGaps || is.alert);
+  const isBetter = is.level < was.level && !hasGaps;
   // One that cannot be checked now could hide nothing graver than there was.
   if ((gone && isUnknown && is.level <= was.level) || (added && wasUnknown)) return '';
   const [worse, better] = [`Worse than ${ago}: `, `Better than ${ago}: `];
   // The same alert can become graver or milder.
   const [graver, milder] = [`${worse}@ is more severe.`, `${better}@ is less severe.`].map((text) => ({ event }) => text.replace('@', event));
-  if (is.level > was.level) return sameIn(before.alerts, is.alert) ? graver(is.alert) : `${worse}${name(is)}${hadGaps && was.level === 0 ? ' is new' : `, was ${name(was)}`}.`;
-  if (is.level < was.level) return sameIn(after.alerts, was.alert) ? milder(was.alert) : `${better}${name(is)}, was ${name(was)}.`;
-  if (added) return gone ? `Changed since ${ago}: ${added.event}, was ${gone.event}.` : `${worse}${added.event} is new.`;
+  if (isWorse) return sameIn(before.alerts, is.alert) ? graver(is.alert) : `${worse}${name(is)}${hadGaps && was.level === 0 ? ' is new' : `, was ${name(was)}`}.`;
+  if (isBetter) return sameIn(after.alerts, was.alert) ? milder(was.alert) : `${better}${name(is)}, was ${name(was)}.`;
+  if (added) return gone ? `Changed since ${ago}: ${added.event}, was ${gone.event}.` : `${is.level < was.level ? `Changed since ${ago}: ` : worse}${added.event} is new.`;
   const raised = after.alerts.find((one) => one.level > sameIn(before.alerts, one).level);
   if (raised) return graver(raised);
+  if (hasGaps || is.level > was.level) return '';
   // It was the graver one, if another is over as well.
   const eased = after.alerts.find((one) => one.level < sameIn(before.alerts, one).level);
   if (eased) return milder(eased);

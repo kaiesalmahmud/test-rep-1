@@ -18,8 +18,10 @@ number was missing.
   question mark instead of the green sign in the headline, slider, week and routes
 - [x] The headline says what is not known, and whether that is for part of the way
 - [x] The small picture and the map have those parts in grey, and the keys explain it
-- [x] A time that is known to be fine is suggested first, and one with gaps says so
-- [x] A saved trip is called neither better nor worse because of a missing number
+- [x] A time that is known to be fine is suggested before one with gaps, unless that means
+  more than three hours of waiting, and a time with gaps says so
+- [x] A saved trip is called neither better nor worse because of a missing number,
+  and a new official alert is still told
 - [x] Rough weather, and drives with all numbers, look as before
 
 ## How to check

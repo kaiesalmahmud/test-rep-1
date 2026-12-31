@@ -338,4 +338,24 @@ test('offers a drive that is known to be fine before a closer one with gaps', ()
   assert.equal(compareTimes([{ time: 0 }], [one], 0).better.hours, 2);
   one.hourly.wind_gusts_10m = [9, null, null, null];
   assert.equal(compareTimes([{ time: 0 }], [one], 0).better.hours, 1);
+  // For more than three hours, waiting is not worth it.
+  const isFineAfter = (hours) => {
+    const other = place(Array(8).fill(0));
+    other.hourly.weather_code[0] = 61;
+    other.hourly.wind_gusts_10m = other.hourly.time.map((_, i) => (i > hours ? 9 : null));
+    return compareTimes([{ time: 0 }], [other], 0).better.hours;
+  };
+  assert.deepEqual([1, 2, 5].map(isFineAfter), [2, 3, 1]);
+});
+
+test('counts gaps on a whole drive for less than one place with rain', () => {
+  const drive = Array.from({ length: 4 }, () => ({ time: 0 }));
+  // One place with rain now, and gaps everywhere an hour later.
+  const places = [61, 0, 0, 0].map((code) => place([code, 0]));
+  for (const { hourly } of places) hourly.wind_gusts_10m = [9, null];
+  assert.equal(compareTimes(drive, places, 0).better?.hours, 1);
+  // Rain at one place with gaps now, and at two places an hour later.
+  const more = [[61, 61], [0, 61], [0, 0], [0, 0]].map((codes) => place(codes));
+  for (const { hourly } of more) hourly.wind_gusts_10m = [null, 9];
+  assert.equal(compareTimes(drive, more, 0).better, null);
 });

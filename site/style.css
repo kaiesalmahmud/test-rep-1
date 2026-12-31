@@ -199,6 +199,7 @@ body:has(#result:not([hidden])) #example { display: none; }
 .levels span[data-level="0.5"] { background: #56636d; }
 .levels span[data-level="1"] { height: .3125rem; background: #ffc21a; }
 .levels span[data-level="2"] { height: .5rem; background: #c4261d; }
+[data-start="night"] .levels span[data-level="0.5"] { background: #9aa7b0; }
 [data-start="night"] .levels span[data-level="2"] { background: #f0564a; }
 #strip .ends { display: flex; justify-content: space-between; gap: 1rem; padding-top: .125rem; font-size: .875rem; font-weight: 500; }
 #strip .ends span:last-child { text-align: right; }

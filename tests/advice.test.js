@@ -223,4 +223,12 @@ test('calls a trip neither better nor worse for what the forecast leaves out', (
   assert.equal(say(known, rain), 'Worse than 2 h ago: rain, was no rough weather.');
   // An official alert does not hang on the numbers.
   assert.equal(say(gap('gusts'), gap('gusts'), [[], [storm]]), 'Worse than 2 h ago: Winter Storm Warning is new.');
+  const snow = { ...point(2, 'Snow'), code: 73 };
+  const advisory = { event: 'Flood Advisory', level: 1 };
+  assert.equal(say(gap('gusts'), snow, [[], [storm]]), 'Worse than 2 h ago: Winter Storm Warning is new.');
+  assert.equal(say({ ...known, unknown: ['gusts'] }, rain, [[], [advisory]]), 'Worse than 2 h ago: Flood Advisory is new.');
+  assert.equal(say(snow, gap('gusts'), [[], [advisory]]), 'Changed since 2 h ago: Flood Advisory is new.');
+  // An alert that is over says little then.
+  assert.equal(say(gap('gusts'), snow, [[advisory], []]), '');
+  assert.equal(say(rain, { ...rain, unknown: ['gusts'] }, [[advisory], []]), '');
 });
