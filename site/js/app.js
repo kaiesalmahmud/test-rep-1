@@ -1784,9 +1784,11 @@ function fillRow(what, row, forecasts, units, shown) {
     const isLong = points.length > 1;
     if (!isLong && !nameDetails(forecast, units)) return;
     const more = add(what, 'details', 'more');
-    const [start, end] = [points[0], points.at(-1)].map((point) => formatClock(localTime(point, forecasts)));
+    const [start, end] = [points[0], points.at(-1)].map((point) => localTime(point, forecasts));
     let name = nameFold(forecast);
-    if (isLong) name = start === end ? `${points.length} forecasts` : `Until ${end}`;
+    // The clock can show the same time again: in another zone, or a day later.
+    if (isLong && formatClock(start) === formatClock(end)) name = `Until ${start.offset === end.offset ? formatTime(end) : `${formatClock(end)} ${nameZone(end, 'short')}`}`;
+    else if (isLong) name = `Until ${formatClock(end)}`;
     add(more, 'summary', '', name).dataset.key = `weather ${Math.round(row.distance)}`;
     tell(more, nameDetails, 'detail');
     if (isLong) {

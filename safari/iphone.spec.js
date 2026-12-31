@@ -112,8 +112,30 @@ test('has the time and the place first in each row of the road', async ({ page }
     expect(await weight('.when .time')).toBeGreaterThan(await weight('.weather-line .label'));
     expect(await weight('.place')).toBeGreaterThan(await weight('.weather-line .label'));
     expect(label.y).toBeGreaterThan(place.y);
+    expect(await weight('.place')).toBeGreaterThan(await weight('.temperature'));
+  }
+  // The sign of danger is level with them, and on the road where that begins.
+  await rows.first().evaluate((row) => row.querySelector('.lane').append(row.parentElement.querySelector('.mark.level').cloneNode(true)));
+  for (const row of [rows.first(), rows.nth(2)]) {
+    const [mark, place, lane] = await Promise.all(['.mark.level', '.place', '.lane'].map((part) => row.locator(part).boundingBox()));
+    const middle = mark.y + mark.height / 2;
+    expect(Math.abs(middle - place.y - place.height / 2)).toBeLessThan(4);
+    // A sign on its corner reaches 18.4 pixels up from its middle.
+    const top = await row.locator('.lane').evaluate((part) => parseFloat(getComputedStyle(part, '::before').top) || 0);
+    expect(middle - 18.4 - lane.y).toBeGreaterThanOrEqual(top);
   }
   await expectNoSidewaysScroll(page);
+});
+
+test('says until when it lasts, though the clock goes back on the way', async ({ page, context }) => {
+  // The rain ends an hour to the west, when it is 10:30 AM again.
+  await context.route(isForecast, (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const place of places.slice(-2)) Object.assign(place, { timezone: 'America/Denver', utc_offset_seconds: -7 * 3600 });
+    return route.fulfill({ json: places });
+  });
+  await showTrip(page);
+  await expect(page.locator('#road > .weather').nth(2).locator('summary')).toHaveText(/^Until 10:30\sAM MST$/);
 });
 
 test('starts with one button, and unfolds the fields that are asked for', async ({ page }) => {

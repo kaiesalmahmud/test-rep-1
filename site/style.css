@@ -438,7 +438,8 @@ body:has(#large-map[open]) { overflow: hidden; }
 /* The example has no places. Else the time and the sign are level with the place. */
 #example-road .weather .when { padding-top: 1.25rem; }
 #example-road .weather .lane { padding-top: 1.125rem; }
-#road .weather .lane { padding-top: .3125rem; }
+#road .weather .lane { padding-top: .6875rem; }
+#road > :first-child .lane::before { top: .375rem; }
 .when .distance { font-size: .8125rem; }
 /* What is told only on a tap. */
 .more summary { display: inline-block; font-size: .9375rem; list-style: none; }
@@ -446,7 +447,7 @@ body:has(#large-map[open]) { overflow: hidden; }
 .more :is(p, ul) { margin: 0; padding-bottom: .25rem; font-size: .9375rem; line-height: 1.4; }
 .more ul { padding-left: 1.125rem; }
 .hazards { font-weight: 500; font-size: .9375rem; }
-.place { min-height: 1.35em; margin-bottom: .125rem; font-size: 1rem; font-weight: 700; line-height: 1.35; }
+.place { min-height: 1.35em; font-size: 1rem; font-weight: 700; line-height: 1.35; }
 .detail { font-size: .9375rem; line-height: 1.4; }
 .dark .what, .alert .what, .scenic .what, .waffle .what { padding-block: .5rem; }
 .dark .what { padding-top: .875rem; }
