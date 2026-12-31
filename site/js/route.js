@@ -170,7 +170,11 @@ export function samplePoints(points, duration) {
 // A place on a straight piece of road, a `part` of the way along it.
 export function pointBetween(part, from, to) {
   const mix = (name) => from[name] + (to[name] - from[name]) * part;
-  return { lat: mix('lat'), lon: mix('lon'), time: mix('time'), distance: mix('distance'), ...(from.drive === undefined ? {} : { drive: mix('drive') }) };
+  const lon = mix('lon');
+  // Across the line where 180 degrees east is 180 west, the short way is the other one.
+  const turn = Math.abs(to.lon - from.lon) > 180 ? 360 * Math.sign(from.lon) : 0;
+  const across = lon + turn * part;
+  return { lat: mix('lat'), lon: Math.abs(across) > 180 ? across - turn : across, time: mix('time'), distance: mix('distance'), ...(from.drive === undefined ? {} : { drive: mix('drive') }) };
 }
 
 // The way the road goes around a time, over a few minutes, since one bend says

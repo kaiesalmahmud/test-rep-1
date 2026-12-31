@@ -152,3 +152,12 @@ test('knows which way the road runs, bends aside', () => {
   const points = [[0, 0], [0, 0.9], [0.01, 0.9], [0.01, 1.8]].map(([lat, lon], i) => ({ lat, lon, time: [0, 1790, 1810, 3600][i], distance: 0 }));
   for (const { heading } of samplePoints(points, 3600)) assert.ok(Math.abs(heading - 90) < 2, `${heading}`);
 });
+
+test('stays on the road where east meets west', () => {
+  for (const [from, to] of [[179, -179], [-179, 179]]) {
+    const points = [from, to].map((lon, i) => ({ lat: 0, lon, time: i * 7200, distance: i * 222000 }));
+    const found = samplePoints(points, 7200);
+    assert.deepEqual(found.map(({ lon }) => Math.abs(lon)), [179, 179.5, 180, 179.5, 179]);
+    assert.deepEqual([found[1].lon, found[3].lon].map(Math.sign), [Math.sign(from), Math.sign(to)]);
+  }
+});
