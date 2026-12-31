@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Weathermile</title>
-  <meta name="description" content="Paste a Google Maps directions link and see the weather along the drive.">
+  <title>Weather along your driving route - Weathermile</title>
+  <meta name="description" content="See rain, snow, ice and wind along your drive, at the time you would reach each part of it. Paste a Google Maps directions link. Free, with nothing to install.">
+  <!-- For links in messages and posts. No og:url or canonical address: some apps would share that instead of a trip. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Weathermile">
+  <meta property="og:title" content="Weather along your driving route">
+  <meta property="og:description" content="Paste a Google Maps link and see the weather at each part of the drive, timed to when you get there.">
+  <meta property="og:image" content="https://weathermile.com/icons/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A road that leads into a sunrise, with a rain shower beside it">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="apple-mobile-web-app-title" content="Weathermile">
+  <script type="application/ld+json">{ "@context": "https://schema.org", "@type": "WebSite", "name": "Weathermile", "url": "https://weathermile.com/" }</script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌦️</text></svg>">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -54,8 +66,7 @@
         </svg>
       </div>
       <header>
-        <h1>Weathermile</h1>
-        <p>The weather along your drive, timed to when you get there.</p>
+        <h1>Weathermile <span>The weather along your driving route, timed to when you get there.</span></h1>
       </header>
       <form id="trip" tabindex="-1">
         <div id="link-part" class="wide" hidden>
@@ -97,6 +108,31 @@
     <section id="example" aria-labelledby="example-title">
       <h2 id="example-title">An example drive</h2>
       <ol id="example-road" class="road"></ol>
+    </section>
+    <section id="how" aria-labelledby="how-title">
+      <h2 id="how-title">How to check the weather on your route</h2>
+      <ol>
+        <li>Get directions in Google Maps, tap Share, then Copy.</li>
+        <li>Come back here and paste the link.</li>
+        <li>See where and when you would meet rain, snow, ice or strong wind, and try other times to leave.</li>
+      </ol>
+      <h2>Common questions</h2>
+      <details>
+        <summary>Do I need to install an app?</summary>
+        <p>No. Weathermile opens in the browser of your phone or computer. It is free, and has no accounts or ads.</p>
+      </details>
+      <details>
+        <summary>How far ahead can I look?</summary>
+        <p>About two weeks. Forecasts more than three days ahead are less certain, so look again shortly before you leave.</p>
+      </details>
+      <details>
+        <summary>Does it know if the road is icy or closed?</summary>
+        <p>Not for sure. It warns where the forecast has snow or freezing rain, and where new snow may still lie. It does not know about closures, so check the road conditions before you leave.</p>
+      </details>
+      <details>
+        <summary>Does it work outside the United States?</summary>
+        <p>Yes, for the route and the forecast. Official weather alerts, state driving rules and scenic stops are for the United States only.</p>
+      </details>
     </section>
     <section id="result" aria-labelledby="places" hidden>
       <div id="panel">

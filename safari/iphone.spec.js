@@ -358,7 +358,7 @@ test('starts over with the field folded, though it was in use', async ({ page })
 });
 
 test('says what the app does, and that the drive in the picture is an example', async ({ page }) => {
-  await expect(page.locator('header')).toContainText('The weather along your drive, timed to when you get there.');
+  await expect(page.locator('header')).toContainText('The weather along your driving route, timed to when you get there.');
   const at = (part) => part.boundingBox();
   // Real large text makes the letters larger, but not the picture.
   for (const letters of ['', '24px']) {
@@ -3706,6 +3706,24 @@ test.describe('without a connection', () => {
     await expect(page.locator('#example-road > li').first()).toBeVisible();
     expect(await page.evaluate(() => Boolean(window.L)), 'the map library is kept too').toBe(true);
   });
+});
+
+test('explains itself below the example drive, but not on a trip', async ({ page }) => {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Weathermile The weather along your driving route, timed to when you get there.');
+  const how = page.locator('#how');
+  await expect(how.getByRole('listitem')).toHaveCount(3);
+  const answer = how.getByText('It is free, and has no accounts or ads.');
+  await expect(answer).toBeHidden();
+  await how.getByText('Do I need to install an app?').tap();
+  await expect(answer).toBeVisible();
+  const bottomOf = (selector) => page.locator(selector).evaluate((element) => element.getBoundingClientRect().bottom);
+  expect(await how.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(await bottomOf('#example'));
+  await expectNoSidewaysScroll(page);
+
+  await showTrip(page);
+  await expect(how).toBeHidden();
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await expect(how).toBeVisible();
 });
 
 test('does not move the first page while it starts', async ({ page, context }) => {
