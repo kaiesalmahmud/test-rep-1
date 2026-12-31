@@ -120,9 +120,14 @@
           <p class="ends"><span></span> <span></span></p>
         </div>
         <div id="slider">
-          <div class="levels" aria-hidden="true"></div>
-          <input id="slide" type="range" min="0" step="1">
-          <p><span></span> <label for="slide">When to leave</label> <span></span></p>
+          <p id="slide-title"><label for="slide">When to leave</label> <strong aria-hidden="true"></strong></p>
+          <div id="slide-line">
+            <div class="hours" aria-hidden="true"></div>
+            <div class="levels" aria-hidden="true"></div>
+            <div class="signs" aria-hidden="true"></div>
+            <input id="slide" type="range" min="0" step="1">
+          </div>
+          <p class="ends"><span></span> <span></span></p>
         </div>
         <button id="alert-first" type="button" hidden><span><strong></strong> <span></span> <span></span></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
         <button id="leave-later" type="button" hidden></button>

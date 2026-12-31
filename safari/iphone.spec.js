@@ -870,6 +870,12 @@ test('shows the drive for the time on the slider, which stays in place', async (
   await expect(slider).toHaveValue('0');
   await expect(slider).toHaveAttribute('aria-valuetext', /^Mon\s9:00\sAM, Take care$/);
   await expect(page.locator('#slider .levels span')).toHaveCount(2);
+  // The road is in miles, and the slider in time, with a sign on its worst part.
+  await expect(page.locator('#strip .ends')).toHaveText(/^0\smi, 46°F\s+200\smi, 46°F$/);
+  await expect(page.locator('#slide-title')).toHaveText(/^When to leave\sMon\s9:00\sAM$/);
+  await expect(page.locator('#slider .signs .mark')).toHaveCount(1);
+  await expect(page.locator('#slider .signs .mark')).toHaveAttribute('data-level', '1');
+  await expect(page.locator('#slider .hours span')).toHaveCount(9);
   // While the finger moves, 15 hours on.
   const moved = await slider.evaluate((input) => {
     const top = () => input.getBoundingClientRect().top;
@@ -881,6 +887,7 @@ test('shows the drive for the time on the slider, which stays in place', async (
   });
   expect(moved.by).toBe(0);
   expect(moved.leave).toMatch(/Leave Tue 12:00\sAM/);
+  await expect(page.locator('#slide-title')).toHaveText(/^When to leave\sTue\s12:00\sAM$/);
   expect(moved.verdict).toBe('No rough weather expected');
   expect(moved.road).toContain('12:00');
   expect(moved.isLaterHidden).toBe(true);
@@ -1100,7 +1107,7 @@ test('leaves out a temperature that is missing, instead of showing 32°F', async
   await context.route('**/data/scenic.json', (route) => route.fulfill({ json: [[38.5, -97.2, 'Made-up Overlook', 12, 0, 0, '']] }));
   await changeForecast(context, { temperature_2m: null });
   await showTrip(page);
-  await expect(page.locator('#strip .ends')).toHaveText(/^\s*$/);
+  await expect(page.locator('#strip .ends')).toHaveText(/^0\smi\s+200\smi$/);
   const pins = page.locator('#map .pin[class*="level-"]');
   await expect(pins.first()).toHaveAttribute('title', /^Mon\s9:00\sAM: Mostly clear$/);
   await page.getByRole('button', { name: /^Stops/ }).tap();
@@ -1136,10 +1143,10 @@ test('names the gusts alone where the wind is missing', async ({ page, context }
 test('shows a real 0°C in both units', async ({ page, context }) => {
   await changeForecast(context, { temperature_2m: 0 });
   await showTrip(page);
-  await expect(page.locator('#strip .ends')).toHaveText(/32°F\s*32°F/);
+  await expect(page.locator('#strip .ends')).toHaveText(/^0\smi, 32°F\s+200\smi, 32°F$/);
   await expect(page.locator('#road > .weather').first()).toContainText('32°F');
   await page.locator('#units').selectOption('metric', { force: true });
-  await expect(page.locator('#strip .ends')).toHaveText(/0°C\s*0°C/);
+  await expect(page.locator('#strip .ends')).toHaveText(/^0\skm, 0°C\s+322\skm, 0°C$/);
 });
 
 test('says where the wind and the visibility are not known', async ({ page, context }) => {
@@ -2578,6 +2585,8 @@ for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled te
       if (width >= 960) await page.evaluate(() => { dispatchEvent(new Event('resize')); });
       if (start === 'the slider') await slider.evaluate((input) => input.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const { by, words, map } = await slider.evaluate(async (input) => {
+        // A time that needs two lines, before one that needs less.
+        document.querySelector('#slide-title strong').textContent = 'Wednesday, January 20, 12:30 PM '.repeat(2);
         const top = () => input.getBoundingClientRect().top;
         const before = top();
         const by = [];

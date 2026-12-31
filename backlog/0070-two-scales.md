@@ -1,6 +1,6 @@
 ---
 title: Tell the road from the clock
-status: ready
+status: done
 owner: claude
 depends: 0069
 ---
@@ -13,9 +13,9 @@ Priority: High. Covers Mobile results: two horizontal scales; concept item 4 of 
 
 ## Acceptance criteria
 
-- [ ] The road shows miles, and the slider shows the time that is chosen
-- [ ] The levels on the slider can be told apart without color, and its worst stretches have their sign
-- [ ] The arrow keys and the text for screen readers still work
+- [x] The road shows miles, and the slider shows the time that is chosen
+- [x] The levels on the slider can be told apart without color, and its worst stretches have their sign
+- [x] The arrow keys and the text for screen readers still work
 
 ## How to check
 

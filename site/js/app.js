@@ -2,7 +2,7 @@ import { parseDirectionsLink, LinkError, MissingStartError } from './link.js';
 import { expandShortLink, LookupError } from './short-link.js';
 import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, FORECAST_DAYS } from './weather.js';
-import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels } from './leave.js';
+import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks } from './leave.js';
 import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
 import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
@@ -814,14 +814,27 @@ function showSlider(kept) {
   $('slide').max = times.length - 1;
   $('slide').value = closestSlide(times, departure);
   const nameEnd = ({ departure }) => (departure <= Date.now() / 1000 ? 'Now' : formatTime({ arrival: departure, offset: clockOf(start)(departure), zone: start.zone }));
-  const ends = $('slider').querySelectorAll('p span');
+  const ends = $('slider').querySelectorAll('.ends span');
   [times[0], times.at(-1)].forEach((time, i) => { ends[i].textContent = nameEnd(time); });
-  $('slider').querySelector('.levels').replaceChildren(...bands(slideLevels(times), 'level'));
+  const levels = slideLevels(times);
+  $('slider').querySelector('.levels').replaceChildren(...bands(levels, 'level'));
+  $('slider').querySelector('.signs').replaceChildren(...slideSigns(levels).map(({ level, at }) => {
+    const sign = add(null, 'span', 'mark level');
+    sign.dataset.level = level;
+    sign.style.left = `${at}%`;
+    return sign;
+  }));
+  $('slider').querySelector('.hours').replaceChildren(...slideTicks(times, clockOf(start)).map((at) => {
+    const tick = add(null, 'span');
+    tick.style.left = `${at}%`;
+    return tick;
+  }));
   saySlide(shown);
 }
 
 function saySlide(shown) {
   const { level } = gravestOf(shown.forecasts, alertsFor(shown, shown.forecasts));
+  $('slide-title').querySelector('strong').textContent = formatTime(shown.forecasts[0]);
   $('slide').setAttribute('aria-valuetext', `${formatTime(shown.forecasts[0])}, ${riskOf(level, shown)}`);
 }
 
@@ -839,19 +852,19 @@ function slide() {
     // These are about the time before.
     $('advice').textContent = '';
     $('leave-later').hidden = true;
+    saySlide(shown);
   });
   const { waffles, scenic } = placesOn(shown);
   drawRoad(shown, waffles, scenic, units);
-  saySlide(shown);
   clearTimeout(slideTimer);
   slideTimer = setTimeout(endSlide, 300);
 }
 
 // The slider stays under the finger when the words above it take more or less room.
 function keepSlider(change) {
-  const top = () => $('slider').getBoundingClientRect().top;
+  const top = () => $('slide').getBoundingClientRect().top;
   const before = top();
-  for (const id of ['sign', 'answer', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
+  for (const id of ['sign', 'answer', 'slide-title', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
   // The map on a computer would give and take room instead of letting the panel scroll.
   $('map-space').style.flex = isWide.matches ? 'none' : '';
   change();
@@ -866,7 +879,7 @@ function keepSlider(change) {
 }
 
 function dropRoom() {
-  for (const id of ['sign', 'answer', 'map-space']) $(id).style.minHeight = '';
+  for (const id of ['sign', 'answer', 'slide-title', 'map-space']) $(id).style.minHeight = '';
   $('map-space').style.flex = '';
   $('panel').style.paddingBottom = '';
 }
@@ -1589,7 +1602,7 @@ function drawStrip({ sky, road, levels, icons }, forecasts, units) {
   }));
   surfaceBand.replaceChildren(...bands(road, 'surface'));
   levelBand.replaceChildren(...bands(levels, 'level'));
-  [forecasts[0], forecasts.at(-1)].forEach((point, i) => { $('strip').querySelectorAll('.ends span')[i].textContent = nameTemperatures([point], units); });
+  [forecasts[0], forecasts.at(-1)].forEach((point, i) => { $('strip').querySelectorAll('.ends span')[i].textContent = [units.distance(point.distance), nameTemperatures([point], units)].filter(Boolean).join(', '); });
 }
 
 // Parts of a line, each from and to a percent of its length.
