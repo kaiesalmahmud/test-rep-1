@@ -1878,6 +1878,11 @@ function addSizeButton() {
   $('large-map').addEventListener('cancel', () => resizeMap(false));
   // It may also close without asking.
   $('large-map').addEventListener('close', () => $('large-map').open || resizeMap(false));
+  // What the page behind it says cannot be heard, so the dialog says it too.
+  const news = new MutationObserver((changes) => {
+    if ($('large-map').open) $('map-news').textContent = [...new Set(changes.map(({ target }) => target.textContent))].filter(Boolean).join(' ');
+  });
+  for (const status of document.querySelectorAll('main [role="status"]')) news.observe(status, { childList: true });
   resizeMap(false);
 }
 
@@ -1938,6 +1943,7 @@ function resizeMap(isFull) {
     $('large-map').showModal();
   } else {
     $('large-map').close();
+    $('map-news').textContent = '';
     $('map-space').prepend($('map'));
   }
   lockMap();
