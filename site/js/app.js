@@ -401,8 +401,8 @@ function save(agreed) {
   try {
     saveTrip(storage, entryOf(trip));
     noteShare('Saved on this device. It opens from the first page, also without a signal.');
-  } catch {
-    noteShare('This browser does not let the app save trips.');
+  } catch (error) {
+    noteShare(error.name === 'QuotaExceededError' ? 'This browser has no room left for this trip, so nothing was saved or removed.' : 'This browser does not let the app save trips.');
   }
   showSaveButton();
 }
@@ -505,6 +505,7 @@ function linkTo({ link, stops, route, forecasts }) {
 }
 
 async function share() {
+  clearShare();
   const url = linkTo(trip);
   const [start, end] = [trip.stops[0], nameStop(trip.stops.at(-1))];
   // “Your location” would be that of the reader.

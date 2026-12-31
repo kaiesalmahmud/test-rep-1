@@ -208,6 +208,26 @@ test('asks before a saved trip is pushed out', async ({ page }) => {
   await save.tap();
   await expect(page.locator('#share-status')).toContainText('Town 9 to Boston');
   await expectNoSidewaysScroll(page);
+  await expect(replace).toHaveAccessibleDescription(/Town 9 to Boston/);
+  // Sharing asks nothing about it, also when the link cannot be copied.
+  await page.evaluate(() => {
+    navigator.share = undefined;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error(); } } });
+  });
+  await page.getByRole('button', { name: 'Share', exact: true }).tap();
+  await expect(page.locator('#share-status')).toContainText('Copy this link');
+  await expect(replace).toBeHidden();
+  // Without room for it, nothing goes.
+  await page.evaluate(() => {
+    window.setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException('', 'QuotaExceededError'); };
+  });
+  await save.tap();
+  await replace.tap();
+  await expect(page.locator('#share-status')).toHaveText('This browser has no room left for this trip, so nothing was saved or removed.');
+  await page.evaluate(() => { Storage.prototype.setItem = window.setItem; });
+  expect(await ids()).toContain('other-9');
+  await save.tap();
   // Pressing the same button again is no answer, and neither is doing something else.
   await save.tap();
   await page.getByRole('button', { name: 'Share', exact: true }).tap();

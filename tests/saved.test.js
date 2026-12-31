@@ -27,7 +27,7 @@ test('names the trip that a new one would push out', async () => {
   assert.equal(tripToGo(storage, 0), null);
   assert.equal(tripToGo(null, 'new'), null);
   saveTrip(storage, { id: 0 });
-  assert.equal(ids(storage).length, 10);
+  assert.deepEqual(ids(storage), [0, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
   assert.match(await readFile(new URL('../site/privacy.html', import.meta.url), 'utf8'), /up to ten trips/);
 });
 
