@@ -511,9 +511,9 @@ function leaveAt(departure, { isByArrival = false, isUnderWay = false } = {}) {
   if (isUnderWay) Object.assign(trip, { better: null, isByArrival: false, arriveBy: null });
   setDeparture(departure);
   lastFound.departure = $('departure').value;
-  // Whatever comes later, the route was too slow when it was chosen.
-  if (isByArrival || !trip.arriveBy) trip.isTooSlow = false;
-  $('route-status').textContent = trip.isTooSlow ? nameTooSlow(trip.arriveBy, forecasts.at(-1)) : '';
+  // Late since the route was chosen, or only since a stop was.
+  if (isByArrival || !trip.arriveBy) trip.isRouteLate = false;
+  $('route-status').textContent = trip.isRouteLate ? nameLate(trip.arriveBy, forecasts.at(-1)) : '';
   show(trip);
   const shown = trip;
   addTowns(shown, () => trip === shown && shown.forecasts === forecasts);
@@ -582,7 +582,7 @@ function countStops() {
   }
   if (wanted) $('arrive-by').value = wanted;
   $('arrival-status').textContent = '';
-  if (isLate && !trip.isTooSlow) noteShare('With that stop, you would arrive later than you asked for.');
+  if (isLate && !trip.isRouteLate) noteShare('With your stops, you would arrive later than you asked for.');
   return true;
 }
 
@@ -608,8 +608,9 @@ function leavingFor(wanted, { forecasts }, duration) {
   return departureFor(wanted, clockOf(forecasts.at(-1)), duration);
 }
 
-function nameTooSlow(wanted, last) {
-  return `This route is too slow to arrive by ${formatTime({ arrival: Date.parse(`${wanted}Z`) / 1000, offset: 0 })}. You would get there at about ${formatTime(last)}.`;
+// True whether the road or a stop on it takes too long.
+function nameLate(wanted, last) {
+  return `On this route you would not arrive by ${formatTime({ arrival: Date.parse(`${wanted}Z`) / 1000, offset: 0 })}, but at about ${formatTime(last)}.`;
 }
 
 function arriveBy() {
@@ -784,9 +785,9 @@ async function check(found, position, shared, saved) {
     say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`].join(' ').trim());
     // Another time to leave can miss an alert or meet one, so it takes both answers.
     const { better, hoursCompared } = compareTimes(timed.samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000, alertsFor: (then) => alertsFor({ official, ...timed }, then) });
-    trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isByArrival, arriveBy: wanted, isTooSlow: Boolean(wanted) && !isByArrival, isUnderWay, official };
+    trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival, isUnderWay, official };
     if (wanted) $('arrive-by').value = wanted;
-    $('route-status').textContent = trip.isTooSlow ? nameTooSlow(wanted, forecasts.at(-1)) : '';
+    $('route-status').textContent = trip.isRouteLate ? nameLate(wanted, forecasts.at(-1)) : '';
     $('arrival-status').textContent = '';
     $('update-status').textContent = '';
     $('result').hidden = false;
