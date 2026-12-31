@@ -1,6 +1,6 @@
 ---
 title: Separate the plan, the answers and the page
-status: ready
+status: done
 owner: claude
 depends: 0047, 0052, 0053, 0054, 0056, 0058
 ---
@@ -13,10 +13,10 @@ Priority: Medium. Covers E03 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] What the driver asked for, the answers with their time, and what is drawn are three separate things
-- [ ] The plan can be tested without a page
-- [ ] Nothing on the page changes
-- [ ] The app still opens without a connection
+- [x] What the driver asked for, the answers with their time, and what is drawn are three separate things
+- [x] The plan can be tested without a page
+- [x] Nothing on the page changes
+- [x] The app still opens without a connection
 
 ## How to check
 
