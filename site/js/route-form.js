@@ -12,11 +12,12 @@ const PIN = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M
 const HERE = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>';
 const NAMES = { from: 'From', to: 'To' };
 const HELP = $('link-help').textContent;
+const SIDE = 'side';
 
 // The places picked for the two fields. A text alone is not a place yet.
 let chosen = { from: null, to: null };
 let towns = null;
-let byLink = false; // Which side of the box is open.
+let byLink = true; // Which side of the box is open.
 let isShared = false; // The link starts where somebody else was.
 let open = null; // The field that has suggestions.
 let shown = [];
@@ -49,7 +50,24 @@ export function showRoute(link, isSharedStart = false) {
   $('link').value = isTowns ? '' : link;
   isShared = isSharedStart;
   resetLink();
-  openSide(!isTowns);
+  openSide(link ? !isTowns : !prefersTowns());
+}
+
+// The side that somebody went to last opens again with the next empty box.
+function prefersTowns() {
+  try {
+    return localStorage.getItem(SIDE) === 'towns';
+  } catch {
+    return false; // Some private windows have no storage.
+  }
+}
+
+function keepSide() {
+  try {
+    localStorage.setItem(SIDE, byLink ? 'link' : 'towns');
+  } catch {
+    // It starts with the link again.
+  }
 }
 
 function openSide(isLink) {
@@ -116,7 +134,7 @@ export function asksForMore() {
   close();
   if (byLink) {
     if ($('link').value.trim()) return false;
-    say('Paste the link of your route first.');
+    say('Paste the link to your route first, or select towns.');
     $('link').focus();
     return true;
   }
@@ -165,7 +183,7 @@ function draw(isNone) {
     row.className = 'none';
     row.setAttribute('role', 'option');
     row.setAttribute('aria-disabled', 'true');
-    row.textContent = 'No US town with that name. For any other place, use “Paste route”.';
+    row.textContent = 'No US town with that name. For any other place, use “Google Maps link”.';
     list.append(row);
   }
   const field = $(open);
@@ -267,14 +285,15 @@ $('swap').addEventListener('click', () => {
 
 // The two sides. As with any tabs, the arrows change between them.
 
-const sides = [$('by-towns'), $('by-link')];
+const sides = [$('by-link'), $('by-towns')];
 sides.forEach((tab, i) => {
   tab.addEventListener('click', () => {
-    if (byLink === Boolean(i)) return;
+    if (byLink === (tab.id === 'by-link')) return;
     say('');
     // Its reason is gone with the words.
     if ($('link').getAttribute('aria-describedby') === 'plan-status') markLink(false);
-    openSide(Boolean(i));
+    openSide(!byLink);
+    keepSide();
   });
   tab.addEventListener('keydown', (event) => {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -337,3 +356,5 @@ async function takePasted() {
     markLink(true, 'plan-status');
   }
 }
+
+openSide(!prefersTowns());

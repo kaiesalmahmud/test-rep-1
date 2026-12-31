@@ -1,6 +1,6 @@
 # Project
 
-- **Goal:** type two towns or paste a Google Maps directions link, and see the weather along the
+- **Goal:** paste a Google Maps directions link or select two towns, and see the weather along the
   drive, at the time you would reach each part of it.
 - **Must have:** reads full and short Google Maps directions links, shows the route on a map
   with the forecast along it, lets you choose when you leave, works on a phone,

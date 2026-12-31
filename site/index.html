@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Weather along your driving route - Weathermile</title>
-  <meta name="description" content="See rain, snow, ice and wind along your drive, at the time you reach each part of it. Type two towns or paste a Google Maps link. Free, nothing to install.">
+  <meta name="description" content="See rain, snow, ice and wind along your drive, at the time you reach each part of it. Paste a Google Maps link or select two towns. Free, nothing to install.">
   <!-- For links in messages and posts. No og:url or canonical address: some apps would share that instead of a trip. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Weathermile">
   <meta property="og:title" content="Weather along your driving route">
-  <meta property="og:description" content="Type two towns or paste a Google Maps link, and see the weather at each part of the drive, timed to when you get there.">
+  <meta property="og:description" content="Paste a Google Maps link or select two towns, and see the weather at each part of the drive, timed to when you get there.">
   <meta property="og:image" content="https://weathermile.com/icons/preview.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -71,10 +71,10 @@
       <form id="trip" tabindex="-1">
         <div id="plan" class="wide">
           <div id="ways" role="tablist" aria-label="Your route">
-            <button id="by-towns" data-name="Set destination" type="button" role="tab" aria-selected="true" aria-controls="ends">Set destination</button>
-            <button id="by-link" data-name="Paste route" type="button" role="tab" aria-selected="false" aria-controls="pasted" tabindex="-1">Paste route</button>
+            <button id="by-link" data-name="Google Maps link" type="button" role="tab" aria-selected="true" aria-controls="pasted">Google Maps link</button>
+            <button id="by-towns" data-name="Select towns" type="button" role="tab" aria-selected="false" aria-controls="ends" tabindex="-1">Select towns</button>
           </div>
-          <div id="ends" class="way-in" role="tabpanel" aria-labelledby="by-towns">
+          <div id="ends" class="way-in" role="tabpanel" aria-labelledby="by-towns" hidden>
             <svg class="trail" aria-hidden="true" viewBox="0 0 24 104"><circle cx="12" cy="26" r="5"/><path class="dash" d="M12 37v28"/><path d="M12 89s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z"/></svg>
             <div class="stop-field">
               <label for="from">From</label>
@@ -87,10 +87,10 @@
             <button id="swap" type="button" aria-label="Swap start and destination"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14M12.5 15.5 16 19l3.5-3.5"/></svg></button>
             <ul id="towns" role="listbox" aria-label="Suggestions" hidden></ul>
           </div>
-          <div id="pasted" class="way-in" role="tabpanel" aria-labelledby="by-link" hidden>
+          <div id="pasted" class="way-in" role="tabpanel" aria-labelledby="by-link">
             <div id="link-part">
               <div id="link-row">
-                <input id="link" type="text" inputmode="url" autocomplete="off" placeholder="Google Maps link" aria-label="Google Maps link" aria-describedby="link-help">
+                <input id="link" type="text" inputmode="url" autocomplete="off" placeholder="Link to your route" aria-label="Link to your route" aria-describedby="link-help">
                 <button id="paste" type="button">Paste</button>
               </div>
               <p id="link-help">In Google Maps, tap Share, then Copy.</p>
@@ -131,14 +131,14 @@
       </p>
     </div>
     <section id="example" aria-labelledby="example-title">
-      <h2 id="example-title">An example drive</h2>
-      <ol id="example-road" class="road"></ol>
+      <h2 id="example-title"><button id="see-example" type="button" role="link">Example drive<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/></svg></button></h2>
+      <ol id="example-road" class="road" aria-labelledby="example-title"></ol>
     </section>
     <section id="how" aria-labelledby="how-title">
       <h2 id="how-title">How to check the weather on your route</h2>
       <ol>
-        <li>Type the towns where you start and end.</li>
-        <li>Or, for an address or a certain route, get directions in Google Maps, tap Share, then Copy, and paste the link here.</li>
+        <li>Get directions in Google Maps, tap Share, then Copy, and paste the link here. It keeps your addresses, stops and route.</li>
+        <li>Or select the towns where you start and end.</li>
         <li>See the weather along your driving route: where and when you would meet rain, snow, ice or strong wind. Then try other times to leave.</li>
       </ol>
       <h2>Common questions</h2>

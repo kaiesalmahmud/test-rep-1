@@ -163,8 +163,9 @@ addEventListener('resize', () => {
   if (innerWidth !== width || isWide.matches) dropRoom();
   width = innerWidth;
 });
-// Without an address of its own, since the page's holds the trip.
+// Without addresses of their own, since the page's holds the trip.
 $('skip').addEventListener('click', () => goTo($('road-title')));
+$('see-example').addEventListener('click', () => goTo($('example-road')));
 $('alert-first').addEventListener('click', () => {
   endSlide();
   goToAlert(otherAlerts(viewOf(trip))[0]);
