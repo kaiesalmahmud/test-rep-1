@@ -24,7 +24,7 @@ Kaies turns `proposed` into `ready`.
 
 | Task | Priority | Covers | After | Status |
 | --- | --- | --- | --- | --- |
-| [0052](../backlog/0052-keep-arrival.md) Keep the time to arrive when the route changes | High | F04 | 0046 | Ready |
+| [0052](../backlog/0052-keep-arrival.md) Keep the time to arrive when the route changes | High | F04 | 0046 | Done |
 | [0053](../backlog/0053-keep-working-trip.md) Keep the trip on show when an update fails | High | F06 | - | Ready |
 | [0054](../backlog/0054-route-after-reload.md) Keep the chosen route after the page loads again | High | F07 | - | Ready |
 | [0055](../backlog/0055-reload-while-opening.md) Do not lose a trip that is still opening | Medium | E06 | - | Done |
@@ -86,7 +86,7 @@ Kaies turns `proposed` into `ready`.
 | F01 | A suggested time can raise the risk | [0046](../backlog/0046-alerts-in-advice.md) | Done |
 | F02 | “Leaving now” can be old | [0048](../backlog/0048-leaving-now.md) | Done |
 | F03 | Old weather gets a new time | [0047](../backlog/0047-forecast-age.md) | Done |
-| F04 | Another route drops the arrival | [0052](../backlog/0052-keep-arrival.md) | Ready |
+| F04 | Another route drops the arrival | [0052](../backlog/0052-keep-arrival.md) | Done |
 | F05 | Missing temperatures show as 32°F | [0049](../backlog/0049-missing-numbers.md) | Done |
 | F06 | A failed route hides the trip | [0053](../backlog/0053-keep-working-trip.md) | Ready |
 | F07 | Reloading undoes the route | [0054](../backlog/0054-route-after-reload.md) | Ready |

@@ -1,6 +1,6 @@
 ---
 title: Keep the time to arrive when the route changes
-status: ready
+status: done
 owner: claude
 depends: 0046
 ---
@@ -13,10 +13,10 @@ Priority: High. Covers F04 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] The time asked for stays, and the time to leave follows from the new route
-- [ ] If that is no longer possible, the page says so and says when the drive would arrive
-- [ ] Suggestions still look for earlier times
-- [ ] It holds with a stop, and across time zones
+- [x] The time asked for stays, and the time to leave follows from the new route
+- [x] If that is no longer possible, the page says so and says when the drive would arrive
+- [x] Suggestions still look for earlier times
+- [x] It holds with a stop, and across time zones
 
 ## How to check
 
