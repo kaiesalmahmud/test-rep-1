@@ -14,7 +14,7 @@ let queue = Promise.resolve();
 export const MAX_STOPS = 9; // what a Google Maps link can hold
 
 export async function loadWaffleHouses(fetchFn = fetch) {
-  const response = await fetchFn('data/waffle-houses.json');
+  const response = await fetchFn('data/waffle-houses.json', { signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error('The list of Waffle Houses did not load.');
   // Hours are left out for the usual 24, and null if not known.
   return (await response.json()).map(([lat, lon, address, city, state, hours = '24 hours']) => ({ lat, lon, address, city, state, hours }));

@@ -60,7 +60,7 @@ function loadSquare(square, fetchFn) {
 }
 
 async function readSquare(square, fetchFn) {
-  const response = await fetchFn(`data/towns/${square}.json`);
+  const response = await fetchFn(`data/towns/${square}.json`, { signal: AbortSignal.timeout(20000) });
   // A square without towns, such as open sea, has no file.
   if (response.status === 404) return [];
   if (!response.ok) throw new Error('The list of towns did not load.');

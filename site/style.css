@@ -244,6 +244,8 @@ body:has(#result:not([hidden])) #example { display: none; }
 #times-to-leave .far { color: var(--fine); background: none; border: 2px dashed; }
 #times-to-leave .far[data-level="1"] { color: var(--care); }
 #times-to-leave .far[data-level="2"] { color: var(--hazard); }
+.is-checking :is(#slider, #strip) .levels [data-level="0"], .is-checking #times-to-leave :not(.far)[data-level="0"]:is(button) { background: #56636d; }
+.is-checking #times-to-leave .far[data-level="0"]:is(button) { color: var(--text); }
 #leave-table [aria-pressed="true"] { box-shadow: inset 0 0 0 .1875rem var(--card), 0 0 0 .1875rem var(--text); }
 #leave-key span, #leave-far span { display: inline-block; min-width: 1.375rem; padding-inline: .25rem; text-align: center; border-radius: .25rem; }
 #leave-far { margin-top: .375rem; }
@@ -363,6 +365,9 @@ body:has(#map.full) { overflow: hidden; }
 .mark:is(.food, .view) { color: #fff; background: #0b4ea2; border: 1.5px solid #fff; border-radius: .3125rem; }
 .mark:is(.food, .view) .icon { width: 1.25rem; height: 1.25rem; }
 .mark.sun { color: #0e1a22; background: #ffd042; border-radius: 50%; }
+/* Not known yet, so neither calm nor rough. */
+.is-checking #verdict-sign[data-level="0"]::before { content: "?"; }
+.is-checking #verdict-sign[data-level="0"]::after { background: #56636d; }
 /* Warning signs: a square on its corner, with the mark upright. */
 .mark.level { color: #0e1a22; isolation: isolate; width: 2.5rem; height: 2.5rem; font-size: 1.375rem; font-weight: 800; line-height: 1; padding-top: .1875rem; }
 .lane .mark.level { margin-top: -.375rem; }

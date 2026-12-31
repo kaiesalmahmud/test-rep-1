@@ -179,7 +179,15 @@ test('says what is not known about alerts', () => {
   const say = (alerts, more) => describeAlerts(alerts, { missing: 0, outside: 0, ...more });
   assert.match(say([], {}), /^No official alerts for now/);
   assert.match(say([], { isOffline: true }), /^Official alerts could not be checked/);
+  // All were answered once, but an old answer is none, abroad or not.
+  assert.match(say([], { asked: 5, isOffline: true }), /^Official alerts could not be checked/);
+  assert.match(say([], { asked: 5, outside: 2, isOffline: true }), /^Official alerts could not be checked/);
   assert.match(say([{ event: 'Flood Watch' }], { missing: 1 }), /^Some alerts could not be checked/);
+  // One answer of five is some of them, though it has no alerts. None is not.
+  assert.match(say([], { asked: 5, missing: 4 }), /^Some alerts could not be checked/);
+  assert.match(say([], { asked: 5, missing: 5 }), /^Official alerts could not be checked/);
+  assert.match(say([], { asked: 5, missing: 3, outside: 2 }), /^Official alerts could not be checked/);
+  assert.equal(say([], { asked: 5, missing: 1, isPending: true }), 'Checking official alerts…');
   assert.equal(say([{ event: 'Flood Watch' }], {}), '', 'the alert itself is on a button');
   assert.equal(say([], { isAbroad: true, outside: 3 }), 'Official alerts cover the United States only.');
 });

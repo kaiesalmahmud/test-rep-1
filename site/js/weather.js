@@ -23,7 +23,7 @@ export async function getForecasts(samples, departure, fetchFn = fetch) {
     past_days: 1,
     forecast_days: 16,
   });
-  const response = await fetchFn(`https://api.open-meteo.com/v1/forecast?${query}`);
+  const response = await fetchFn(`https://api.open-meteo.com/v1/forecast?${query}`, { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error('The weather service is not answering. Try again in a minute.');
   const places = [await response.json()].flat();
   const forecasts = forecastsAt(samples, places, departure);

@@ -433,6 +433,172 @@ test('does not call alerts unknown where there are none to know', async ({ page,
   await expect(page.locator('#leave-later')).toHaveText(/instead No rough weather$/);
 });
 
+const isAlerts = (url) => url.hostname === 'api.weather.gov';
+const TORNADO = { properties: { id: 'a', event: 'Tornado Warning', severity: 'Extreme', messageType: 'Alert', senderName: 'NWS', onset: '2027-01-11T14:00:00Z', ends: '2027-01-11T23:00:00Z', description: 'Take cover.' }, geometry: null };
+
+// The service answers with these alerts for each point, once the returned function is called.
+async function holdAlerts(context, features = []) {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await context.route(isAlerts, async (route) => {
+    await held;
+    await route.fulfill({ json: { features: route.request().url().includes('point=') ? features : [] } }).catch(() => {});
+  });
+  return release;
+}
+
+test('shows the forecast while the alerts are still being checked', async ({ page, context }) => {
+  await context.route(isForecast, (route) => route.fulfill({ json: forecast(new URL(route.request().url()).searchParams, 1) }));
+  const release = await holdAlerts(context, [TORNADO]);
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
+  await expect(page.locator('#verdict')).toHaveText('No rough weather in the forecast');
+  const mark = () => page.locator('#verdict-sign').evaluate((sign) => getComputedStyle(sign, '::before').content);
+  expect(await mark()).not.toContain('✓');
+  await page.getByRole('button', { name: 'Other times' }).tap();
+  await expect(page.locator('#leave-table')).not.toContainText('✓');
+  await expect(page.locator('#leave-later')).toBeHidden();
+  await expectNoSidewaysScroll(page);
+  // Another time is no reason to know them either.
+  await page.locator('#leave-table button[aria-pressed="false"]').first().tap();
+  await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
+  release();
+  await expect(page.locator('#alerts-status')).not.toContainText('Checking');
+  await expect(page.locator('#leave-table')).toContainText('✓');
+});
+
+test('shows an alert that comes after the forecast', async ({ page, context }) => {
+  const release = await holdAlerts(context, [TORNADO]);
+  await showTrip(page);
+  await expect(page.locator('#advice')).toBeHidden();
+  await page.getByRole('button', { name: 'Share', exact: true }).focus();
+  release();
+  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+  await expect(page.locator('#alerts-news')).toHaveText('Official alert: Tornado Warning');
+  await expect(page.locator('#leave-later')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeFocused();
+});
+
+test('keeps a question on show when the alerts come in', async ({ page, context }) => {
+  const release = await holdAlerts(context);
+  await page.goto(SHARED_START);
+  await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
+  await page.getByRole('button', { name: 'Share', exact: true }).tap();
+  release();
+  await expect(page.locator('#alerts-status')).toHaveText('No official alerts for now.');
+  await expect(page.getByRole('button', { name: 'Share it anyway' })).toBeVisible();
+});
+
+test('says that the alerts were not checked when their service never answers', async ({ page, context }) => {
+  await holdAlerts(context);
+  await showTrip(page);
+  await expect(page.locator('#alerts-status')).toContainText('Official alerts could not be checked.', { timeout: 12000 });
+});
+
+test('waits for the alerts of the trip that stays when another route fails', async ({ page, context }) => {
+  await offerSlowRoute(context);
+  const release = await holdAlerts(context, [TORNADO]);
+  await showTrip(page);
+  await context.route(isForecast, (route) => route.abort());
+  await page.getByRole('button', { name: 'Another route' }).tap();
+  await page.locator('#route-list button').nth(1).tap();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
+  release();
+  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+});
+
+test('stops asking for a trip that was left', async ({ page, context }) => {
+  await holdAlerts(context);
+  const dropped = [];
+  page.on('requestfailed', (request) => { if (isAlerts(new URL(request.url()))) dropped.push(request); });
+  await showTrip(page);
+  await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
+  expect(dropped).toEqual([]);
+  await page.getByRole('button', { name: 'New trip' }).tap();
+  await expect.poll(() => dropped.length).toBeGreaterThan(1);
+  // It comes back whole, and says what is not known until it is.
+  await page.locator('#go-back').tap();
+  await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
+});
+
+test('keeps the alerts of a saved trip until newer ones are in', async ({ page, context }) => {
+  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('trips'))[0].snapshot.official.alerts.length);
+  let release = await holdAlerts(context, [TORNADO]);
+  release();
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+  await page.getByRole('button', { name: 'Save', exact: true }).tap();
+  expect(await kept()).toBe(1);
+  await context.unroute(isAlerts);
+  release = await holdAlerts(context);
+  await page.reload();
+  await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
+  expect(await kept()).toBe(1);
+  release();
+  await expect.poll(kept).toBe(0);
+});
+
+test('says what to do when the forecast never comes', async ({ page, context }) => {
+  await page.evaluate(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => timeout(ms / 50);
+  });
+  await context.route(isForecast, () => {});
+  await typeLink(page, FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#status')).toHaveText('The map or weather service takes too long to answer. Try again in a minute.');
+});
+
+test('keeps the alerts that came while an update was on its way, and failed', async ({ page, context }) => {
+  const release = await holdAlerts(context, [TORNADO]);
+  await showTrip(page);
+  await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
+  // The update gets no alerts, and its forecast only after the first alerts are in.
+  await context.route(isAlerts, (route) => route.abort());
+  let answer;
+  const held = new Promise((resolve) => { answer = resolve; });
+  await context.route(isForecast, async (route) => {
+    await held;
+    await route.fulfill({ json: forecast(new URL(route.request().url()).searchParams) });
+  });
+  await waitMinutes(page, 90);
+  await comeBack(page);
+  await expect(page.locator('#update-status')).toHaveText('Updating…');
+  release();
+  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+  answer();
+  await expect(page.locator('#update-status')).toHaveText('Could not update.');
+  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+});
+
+for (const isAnswered of [true, false]) {
+  test(`asks nothing more for a trip that was left while its route ${isAnswered ? 'was on its way' : 'failed'}`, async ({ page, context }) => {
+    // As in a browser that cannot drop a request that is under way.
+    await page.evaluate(() => { AbortSignal.any = undefined; });
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    const isRoute = (url) => url.href.startsWith('https://valhalla1.openstreetmap.de/route');
+    await context.route(isRoute, async (route) => {
+      await held;
+      await (isAnswered ? route.fulfill({ json: drive() }) : route.abort());
+    });
+    await typeLink(page, FULL_LINK);
+    const asked = page.waitForRequest((request) => isRoute(new URL(request.url())));
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await asked;
+    const later = [];
+    page.on('request', (request) => { if (!request.url().startsWith('http://localhost')) later.push(request.url()); });
+    await page.evaluate(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    release();
+    await page.waitForTimeout(300);
+    expect(later).toEqual([]);
+    await expect(page.locator('#status')).toBeEmpty();
+  });
+}
+
 test('says when the official alerts of a better time are not known', async ({ page, context }) => {
   await standInStorm(context, []);
   await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.abort());

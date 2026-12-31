@@ -44,7 +44,7 @@ export function rulesChanged(from, to, units) {
 let list;
 // The outlines of the states by name. A failed try is not kept.
 export function loadStates(fetchFn = fetch) {
-  list ??= fetchFn('data/states.json').then((response) => {
+  list ??= fetchFn('data/states.json', { signal: AbortSignal.timeout(20000) }).then((response) => {
     if (!response.ok) throw new Error('The state lines did not load.');
     return response.json();
   }).catch((error) => {
