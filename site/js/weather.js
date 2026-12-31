@@ -106,6 +106,8 @@ function pickHour({ hourly, timezone: zone, utc_offset_seconds: usual }, arrival
     // The part of the gusts that hits the side of the car.
     sideGusts: isKnown(direction) && isKnown(heading) ? Math.abs(hourly.wind_gusts_10m[best] * Math.sin(((direction - heading) * Math.PI) / 180)) : 0,
     visibility: hourly.visibility?.[best] ?? Infinity, // Metres.
+    // These count as calm and clear above, which nobody measured.
+    unknown: ['gusts', 'visibility'].filter((name) => !isKnown({ gusts: hourly.wind_gusts_10m, visibility: hourly.visibility }[name]?.[best])),
     newSnow: isKnown(temperature) && temperature <= 1 ? (hourly.snowfall ?? []).slice(Math.max(0, best - SNOW_HOURS + 1), best + 1).reduce((total, cm) => total + cm, 0) : 0,
   };
   return { ...weather, ...describe(weather.code, hourly.is_day[best] !== 0), level: riskLevel(weather) };

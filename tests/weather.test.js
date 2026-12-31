@@ -57,6 +57,19 @@ test('changes only icons that show clear sky at night, and no labels', () => {
   for (const code of codes) assert.equal(describe(code, false).label, describe(code, true).label);
 });
 
+test('says which of the wind and the visibility are missing', async () => {
+  const look = async (change) => {
+    const answer = place([0, 0]);
+    Object.assign(answer.hourly, { visibility: [20000, 20000] }, change);
+    const { forecasts: [point] } = await getForecasts([{ lat: 1, lon: 1, time: 0 }], 0, async () => ({ ok: true, json: async () => answer }));
+    return [point.level, point.unknown];
+  };
+  assert.deepEqual(await look({}), [0, []]);
+  assert.deepEqual(await look({ visibility: [0, 0], wind_gusts_10m: [0, 0] }), [2, []], 'zero is a number');
+  assert.deepEqual(await look({ visibility: [null, null] }), [0, ['visibility']]);
+  assert.deepEqual(await look({ visibility: [null, null], wind_gusts_10m: [null, null] }), [0, ['gusts', 'visibility']]);
+});
+
 test('explains a date without a forecast', async () => {
   const fetchFn = async () => ({ ok: true, status: 200, json: async () => place([0, 0, null]) });
   for (const departure of [2 * hour, 5 * hour]) {

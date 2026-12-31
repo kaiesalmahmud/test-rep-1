@@ -464,6 +464,57 @@ test('keeps the knob in place on a later day, also when a list loads while it mo
   await expect(slider).toHaveValue('16');
 });
 
+// The made-up forecast with some of its numbers changed.
+async function changeForecast(context, change) {
+  await context.route('https://api.open-meteo.com/**', (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const { hourly } of places) for (const [name, value] of Object.entries(change)) hourly[name] = hourly.time.map(() => value);
+    return route.fulfill({ json: places });
+  });
+}
+
+test('leaves out a temperature that is missing, instead of showing 32°F', async ({ page, context }) => {
+  await context.route('**/data/scenic.json', (route) => route.fulfill({ json: [[38.5, -97.2, 'Made-up Overlook', 12, 0, 0, '']] }));
+  await changeForecast(context, { temperature_2m: null });
+  await showTrip(page);
+  await expect(page.locator('#strip .ends')).toHaveText(/^\s*$/);
+  const pins = page.locator('#map .pin[class*="level-"]');
+  await expect(pins.first()).toHaveAttribute('title', /^Mon\s9:00\sAM: Mostly clear$/);
+  await page.getByRole('button', { name: /^Stops/ }).tap();
+  await page.locator('label', { has: page.locator('#show-scenic') }).tap();
+  await expect(page.locator('#road > .scenic')).toContainText(/Rain around then/);
+  await expect(page.locator('#result')).not.toContainText(/null|NaN|undefined/);
+  await expect(page.locator('#result')).not.toContainText('32°F');
+});
+
+test('names the gusts alone where the wind is missing', async ({ page, context }) => {
+  await changeForecast(context, { wind_speed_10m: null, wind_gusts_10m: 45 });
+  await showTrip(page);
+  const row = page.locator('#road > .weather').first();
+  await row.locator('summary').tap();
+  await expect(row).toContainText('chance of rain or snow, gusts 28 mph');
+  await expect(row).not.toContainText(/at worst|wind 0/i);
+});
+
+test('shows a real 0°C in both units', async ({ page, context }) => {
+  await changeForecast(context, { temperature_2m: 0 });
+  await showTrip(page);
+  await expect(page.locator('#strip .ends')).toHaveText(/32°F\s*32°F/);
+  await expect(page.locator('#road > .weather').first()).toContainText('32°F');
+  await page.locator('#units').selectOption('metric', { force: true });
+  await expect(page.locator('#strip .ends')).toHaveText(/0°C\s*0°C/);
+});
+
+test('says where the wind and the visibility are not known', async ({ page, context }) => {
+  await changeForecast(context, { visibility: null, wind_gusts_10m: null });
+  await showTrip(page);
+  const rows = page.locator('#road > .weather');
+  await expect(rows.first()).toContainText('Wind gusts and visibility not known');
+  // Rain needs care either way.
+  await expect(rows.nth(1)).toContainText('Rain');
+  await expect(rows.nth(1)).not.toContainText('not known');
+});
+
 // The clock moves on while the page stays open.
 const waitMinutes = (page, minutes) => page.clock.setFixedTime(NOW.getTime() + minutes * 60000);
 const showWeather = (page) => page.getByRole('button', { name: 'Show weather', exact: true }).tap();

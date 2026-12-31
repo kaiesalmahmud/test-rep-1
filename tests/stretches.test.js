@@ -18,6 +18,18 @@ test('starts a new row for other weather, nightfall, another level or a new dang
   assert.deepEqual(sizes([point(1), point(1), point(9, { gusts: 40 }), point(1)]), [1, 2, 1]);
 });
 
+test('splits at what is not known only where the row says so', () => {
+  const across = (level) => sizes([{}, {}, { unknown: ['gusts'] }, {}].map((change) => point(1, { level, unknown: [], ...change })));
+  assert.deepEqual(across(0), [1, 1, 1, 1]);
+  assert.deepEqual(across(1), [1, 2, 1]);
+});
+
+test('keeps a value that is missing everywhere apart from zero', () => {
+  assert.equal(worstValues([point(1, { wind: null })]).wind, null);
+  assert.equal(worstValues([point(1, { wind: null }), point(1, { wind: 12 })]).wind, 12);
+  assert.equal(worstValues([point(1, { wind: 0 })]).wind, 0);
+});
+
 test('gives the worst values and the range of temperatures', () => {
   const points = [point(4, { gusts: 20, visibility: Infinity, rainChance: null }), point(-1, { gusts: 45, visibility: 900, rainChance: 80 })];
   const { gusts, visibility, rainChance, label } = worstValues(points);

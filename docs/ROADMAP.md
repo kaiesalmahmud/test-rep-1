@@ -16,7 +16,7 @@ Kaies turns `proposed` into `ready`.
 | [0046](../backlog/0046-alerts-in-advice.md) Count official alerts before suggesting another time to leave | Critical | F01, E01 | - | Done |
 | [0047](../backlog/0047-forecast-age.md) Keep the time at which the forecast was really fetched | High | F03 | - | Done |
 | [0048](../backlog/0048-leaving-now.md) Leave now means the moment the button is pressed | High | F02 | - | Done |
-| [0049](../backlog/0049-missing-numbers.md) Never show a missing number as weather | High | F05, N3 | - | Ready |
+| [0049](../backlog/0049-missing-numbers.md) Never show a missing number as weather | High | F05, N3 | - | Done |
 | [0050](../backlog/0050-refresh-old-forecast.md) Say how old the forecast is, and update it | High | N1, phone concept item 5 | 0047 | Ready |
 | [0051](../backlog/0051-far-ahead.md) Say when a time is too far ahead to be sure | Medium | N2 | 0046 | Ready |
 
@@ -87,7 +87,7 @@ Kaies turns `proposed` into `ready`.
 | F02 | “Leaving now” can be old | [0048](../backlog/0048-leaving-now.md) | Done |
 | F03 | Old weather gets a new time | [0047](../backlog/0047-forecast-age.md) | Done |
 | F04 | Another route drops the arrival | [0052](../backlog/0052-keep-arrival.md) | Ready |
-| F05 | Missing temperatures show as 32°F | [0049](../backlog/0049-missing-numbers.md) | Ready |
+| F05 | Missing temperatures show as 32°F | [0049](../backlog/0049-missing-numbers.md) | Done |
 | F06 | A failed route hides the trip | [0053](../backlog/0053-keep-working-trip.md) | Ready |
 | F07 | Reloading undoes the route | [0054](../backlog/0054-route-after-reload.md) | Ready |
 | F08 | The sender’s start is “Your location” | [0056](../backlog/0056-shared-start.md) | Ready |
@@ -117,7 +117,7 @@ Kaies turns `proposed` into `ready`.
 | Usability session | Try it with people | [0080](../backlog/0080-final-audit.md) | Proposed |
 | N1 | Weather and alerts never update while the page stays open | [0050](../backlog/0050-refresh-old-forecast.md) | Ready |
 | N2 | The week table is as sure about next Sunday as about tonight | [0051](../backlog/0051-far-ahead.md) | Ready |
-| N3 | Missing wind or visibility counts as “Fine” | [0049](../backlog/0049-missing-numbers.md) | Ready |
+| N3 | Missing wind or visibility counts as “Fine” | [0049](../backlog/0049-missing-numbers.md) | Done |
 | N4 | Dry stretches have a fold named “Rain and wind”, and single points can say “Until” their own time | [0075](../backlog/0075-road-events.md) | Proposed |
 | N5 | The “Full screen” button covers part of the map on a computer | [0072](../backlog/0072-desktop-layout.md) | Proposed |
 | N6 | A saved trip does not say what changed since | [0079](../backlog/0079-what-changed.md) | Proposed |

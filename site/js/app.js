@@ -4,7 +4,7 @@ import { locateStops, getRoutes, samplePoints } from './route.js';
 import { getForecasts, forecastsAt, compareTimes, FORECAST_DAYS } from './weather.js';
 import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, departureFor } from './leave.js';
 import { getAlerts, alertsAt, describeAlerts } from './alerts.js';
-import { worstOf, nameWorst, nameDangers, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
+import { worstOf, nameWorst, nameDangers, nameUnknown, nameHazards, nameDetails, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { lightAlong } from './sun.js';
@@ -1164,7 +1164,7 @@ function drawStrip({ sky, road, levels, icons }, forecasts, units) {
   }));
   surfaceBand.replaceChildren(...bands(road, 'surface'));
   levelBand.replaceChildren(...bands(levels, 'level'));
-  [forecasts[0], forecasts.at(-1)].forEach((point, i) => { $('strip').querySelectorAll('.ends span')[i].textContent = units.temperature(point.temperature); });
+  [forecasts[0], forecasts.at(-1)].forEach((point, i) => { $('strip').querySelectorAll('.ends span')[i].textContent = nameTemperatures([point], units); });
 }
 
 // Parts of a line, each from and to a percent of its length.
@@ -1258,6 +1258,7 @@ function fillRow(what, row, forecasts, units, shown) {
       if (text.length) add(parent, 'p', className, words.charAt(0).toUpperCase() + words.slice(1));
     };
     tell(what, nameDangers, 'hazards');
+    if (nameUnknown(forecast)) add(what, 'p', 'detail', nameUnknown(forecast));
     const isLong = points.length > 1;
     if (!isLong && !nameDetails(forecast, units)) return;
     const more = add(what, 'details', 'more');
@@ -1304,6 +1305,11 @@ function fillRow(what, row, forecasts, units, shown) {
     summary.dataset.key = `group ${row.waffles[0].place.address}`;
     for (const place of row.waffles) group.append(...waffleRow(place, forecasts, `${units.distance(place.distance)}, ${formatClock(localTime(place, forecasts))}. `));
   }
+}
+
+// The weather and the temperature, if that is known.
+function nameWeather(point, units) {
+  return [point.label, nameTemperatures([point], units)].filter(Boolean).join(', ');
 }
 
 // One of the forecasts that a row stands for.
@@ -1359,7 +1365,7 @@ function scenicRow(stop, forecasts, units) {
   add(text, 'strong', '', place.name);
   if (sun) add(text, 'span', 'detail sun-note', nameSun(sun, forecast));
   if (place.detail) add(text, 'span', 'detail', place.detail);
-  const weather = `${forecast.label}, ${units.temperature(forecast.temperature)}${isDark ? ', and dark' : ''} around then`;
+  const weather = `${nameWeather(forecast, units)}${isDark ? ', and dark' : ''} around then`;
   add(text, 'span', 'detail', `${weather}, ${nameDetour(place)}`);
   return tickRow(stop, text, `${place.name} ${place.lat},${place.lon}`, forecasts);
 }
@@ -1646,7 +1652,7 @@ function drawMarkers(forecasts, waffles, scenic, units) {
   if (!map) return;
   markerLayer.clearLayers();
   const weather = forecasts.map((point) => {
-    const name = `${formatTime(point)}: ${point.label}, ${units.temperature(point.temperature)}`;
+    const name = `${formatTime(point)}: ${nameWeather(point, units)}`;
     const marker = L.marker([point.lat, point.lon], {
       title: name,
       alt: name,
