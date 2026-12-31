@@ -22,10 +22,15 @@ jobs:
         shell: pwsh
         run: ./scripts/check.ps1
 
-  # The app in the engine of Safari, as the README explains.
+  # The app in the engine of Safari, as the README explains. The tests are split over as many
+  # machines as there are shards. Each one goes on to its end, also when another has failed.
   safari:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -33,7 +38,7 @@ jobs:
           node-version: lts/*
       - run: npm ci
       - run: npx playwright install --with-deps webkit
-      - run: npm run test:safari
+      - run: npm run test:safari -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # Runs of several merges in a row can end in any order. Only the newest goes on to publish.
   # Older ones stay out of the queue there, where GitHub drops the one that waits for a later one.
