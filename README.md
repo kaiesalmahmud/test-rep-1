@@ -43,8 +43,8 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 
 ## What you can do
 
-- **Compare times.** Other times opens a table with a departure every three hours
-  over the next week. Or say when you need to arrive, and get the time to leave.
+- **Compare times or set arrival.** See a table with a departure every three hours
+  over the next week, or say when you need to arrive and get the time to leave.
 - **Pick another route** if Google Maps shows a different one. Links that avoid
   tolls or highways are followed where possible.
 - **Start from where you are.** A link that starts from “Your location”, or a link to
@@ -56,7 +56,7 @@ On a phone, you can add it to the Home Screen from the browser's menu.
   its last forecast.
 - **Share a trip** as a link. Anyone who has the link can see the places and
   times in it, and your position if you started from it.
-- **Change** the link, the start time or the units.
+- **Edit the trip**: the link, the start time or the units.
 - **Start over** with New trip. The first page keeps a way back to the trip you left.
 - **Try a sample trip** from the first page, with the weather of the moment.
 

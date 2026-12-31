@@ -144,7 +144,7 @@ body:has(#result:not([hidden])) #example { display: none; }
 #example-road > li:first-child { padding-top: 0; }
 #example-road > li:first-child .lane::before { top: 0; border-radius: 0; }
 
-/* A trip on show: the title and the form fold away. Change unfolds the form alone. */
+/* A trip on show: the title and the form fold away. “Edit trip” unfolds the form alone. */
 .has-trip header { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .has-trip:not(.is-changing) #trip { display: none; }
 .has-trip #trip { padding: 1rem 1rem .5rem; }
@@ -243,8 +243,8 @@ body:has(#result:not([hidden])) #example { display: none; }
 #alert-first > span { flex: 1; min-width: 0; }
 #alert-first span > * { display: block; }
 #alert-first strong { font-size: 1.0625rem; font-weight: 600; }
-#choices { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-block: -.5rem 0; }
-#choices button { width: auto; padding: 0; font-weight: 500; color: var(--text); background: none; }
+#choices { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-block: -.5rem 0; }
+#choices button { width: auto; padding: 0; font-size: .9375rem; font-weight: 500; text-align: left; color: var(--text); background: none; }
 /* A small arrow, which points up once the button has unfolded something. */
 #choices button::after, .more summary::after { content: ""; display: inline-block; width: .4375rem; height: .4375rem; margin: 0 .125rem .1875rem .5rem; border: solid; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
 #choices [aria-expanded="true"]::after, .more[open] summary::after { margin-bottom: -.0625rem; rotate: 225deg; }
