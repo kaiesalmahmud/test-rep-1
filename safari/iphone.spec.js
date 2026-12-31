@@ -2651,4 +2651,4 @@ test.describe('without a connection', () => {
   });
 });
 
-test('TRIAL needs a second try', async ({}, info) => { expect(info.retry).toBe(1); });
+test('TRIAL needs a second try', async ({}, info) => { expect(info.retry).toBe(9); });
