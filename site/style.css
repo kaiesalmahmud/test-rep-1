@@ -241,8 +241,12 @@ body:has(#result:not([hidden])) #example { display: none; }
 #times-to-leave [data-level] { font-weight: 800; color: #fff; background: #14693f; }
 #times-to-leave [data-level="1"] { color: #0e1a22; background: #ffc21a; }
 #times-to-leave [data-level="2"] { background: #b3231a; }
+#times-to-leave .far { color: var(--fine); background: none; border: 2px dashed; }
+#times-to-leave .far[data-level="1"] { color: var(--care); }
+#times-to-leave .far[data-level="2"] { color: var(--hazard); }
 #leave-table [aria-pressed="true"] { box-shadow: inset 0 0 0 .1875rem var(--card), 0 0 0 .1875rem var(--text); }
-#leave-key span { display: inline-block; min-width: 1.375rem; padding-inline: .25rem; text-align: center; border-radius: .25rem; }
+#leave-key span, #leave-far span { display: inline-block; min-width: 1.375rem; padding-inline: .25rem; text-align: center; border-radius: .25rem; }
+#leave-far { margin-top: .375rem; }
 #leave-key span + span { margin-left: .5rem; }
 #route-list { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: .5rem; }
 #route-list button { width: auto; text-align: left; font-size: .9375rem; font-weight: 400; color: var(--text); background: var(--card); border: 1px solid var(--quiet); }

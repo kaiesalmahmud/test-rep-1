@@ -5,6 +5,8 @@ import { metresBetween } from './route.js';
 const SERVICE = 'https://api.weather.gov/alerts/active';
 const MARGIN = 3600; // Drives run early and late, so alerts count this long before and after.
 const PATIENCE = 8000; // ms
+// Watches come first, “up to 72 hours in advance”: weather.gov/okx/wwa_definitions
+const REACH = 72 * 3600;
 const STEP = 1000; // Metres between the places checked against storm areas.
 const SAME = 120; // Seconds between two storm areas that count as one.
 // These are drawn around a storm, so one can fit between two forecast points.
@@ -87,13 +89,21 @@ export function alertsAt(alerts, departure, gap) {
   return [...kinds.values()].sort((a, b) => b.level - a.level || a.stretches[0].from.time - b.stretches[0].from.time);
 }
 
-// Says that there are no alerts, or what is not known about them.
-export function describeAlerts(alerts, { missing, outside, isAbroad, isOffline }) {
+// Whether a time to leave is before the first official alerts for it can come.
+export function isTooEarly(departure, now) {
+  return departure > now + REACH;
+}
+
+// Says that there are no alerts, or what is not known about them. `isEarly` is for a
+// drive that is too far ahead for most of them.
+export function describeAlerts(alerts, { missing, outside, isAbroad, isOffline, isEarly }) {
   const notes = [];
   if (isAbroad) notes.push('Official alerts cover the United States only.');
   else if (missing || (isOffline && !alerts.length)) notes.push(`${alerts.length ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
+  else if (isEarly) notes.push(`Too early for ${alerts.length ? 'other' : 'official'} alerts.`);
   else if (!alerts.length) notes.push('No official alerts for now.');
   if (outside && !isAbroad) notes.push('Alerts cover only the part in the United States.');
+  if (isEarly) notes.push('This far ahead, the forecast can still change.');
   return notes.join(' ');
 }
 
