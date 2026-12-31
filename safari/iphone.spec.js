@@ -116,9 +116,14 @@ test('starts with one button, and unfolds the fields that are asked for', async 
 test('leads the road of the first page into the example drive', async ({ page }) => {
   for (const [width, picture] of [[320, '.narrow'], [390, '.narrow'], [700, '.narrow'], [1280, '.broad']]) {
     await page.setViewportSize({ width, height: 800 });
-    const [scene, lane] = [await page.locator(`#scene ${picture} path`).first().boundingBox(), await page.locator('#example-road .lane').first().boundingBox()];
-    // The road leaves the picture at its bottom left, where the lane begins.
-    expect(Math.abs(scene.y + scene.height - lane.y), `gap at ${width}`).toBeLessThan(1.5);
+    // The road leaves the picture at its bottom left, where the lane begins. The form above
+    // may still be fitting itself to the window.
+    const [road, start] = [page.locator(`#scene ${picture} path`).first(), page.locator('#example-road .lane').first()];
+    await expect.poll(async () => {
+      const scene = await road.boundingBox();
+      return Math.abs(scene.y + scene.height - (await start.boundingBox()).y);
+    }, `gap at ${width}`).toBeLessThan(1.5);
+    const lane = await start.boundingBox();
     const end = await page.locator(`#scene ${picture} path`).first().evaluate((path) => {
       const { bottom } = path.getBoundingClientRect();
       const { x, width: size } = path.getBBox();
