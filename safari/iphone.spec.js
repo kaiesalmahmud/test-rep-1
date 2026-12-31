@@ -1707,6 +1707,74 @@ test('says what changed on a saved trip since it was last looked at', async ({ p
   await expect(since).toHaveText('Better than 1 min ago: no rough weather, was heavy snow.');
 });
 
+test.describe('a saved trip whose weather got worse', () => {
+  let code;
+  test.beforeEach(async ({ page, context }) => {
+    code = 63;
+    await context.route(isForecast, (route) => route.fulfill({ json: forecast(new URL(route.request().url()).searchParams, code) }));
+    await showTrip(page);
+    await page.locator('#slide').evaluate((slider) => { slider.value = 20; slider.dispatchEvent(new Event('input')); slider.dispatchEvent(new Event('change')); });
+    await expect(page.locator('#leave')).toContainText('Leave Mon 7:00 PM');
+  });
+  const saveAndLeave = async (page) => {
+    await page.getByRole('button', { name: 'Save', exact: true }).tap();
+    await page.getByRole('button', { name: 'New trip' }).tap();
+    await waitMinutes(page, 180);
+    code = 75;
+  };
+  const WORSE = 'Worse than 3 h ago: heavy snow, was rain.';
+
+  test('says so when its list of stops comes last', async ({ page, context }) => {
+    await showWaffles(page);
+    await saveAndLeave(page);
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    await page.reload();
+    await context.route(/waffle-houses\.json/, async (route) => { await gate; await route.fallback(); });
+    await page.locator('#saved-list .open').tap();
+    await expect(page.locator('#alerts-status')).toContainText('No official alerts');
+    await expect(page.locator('#since')).toBeEmpty();
+    release();
+    await expect(page.locator('#since')).toHaveText(WORSE);
+  });
+
+  test('says so after the page loaded again before the alerts were checked', async ({ page, context }) => {
+    await saveAndLeave(page);
+    const release = await holdAlerts(context);
+    await page.locator('#saved-list .open').tap();
+    await expect(page.locator('#verdict')).toHaveText(/^Heavy snow/);
+    await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
+    await page.reload();
+    release();
+    await expect(page.locator('#since')).toHaveText(WORSE);
+    // Once it was said, it is no news.
+    await page.getByRole('button', { name: 'New trip' }).tap();
+    await page.locator('#saved-list .open').tap();
+    await expect(page.locator('#alerts-status')).toContainText('No official alerts');
+    await expect(page.locator('#since')).toBeEmpty();
+  });
+
+  test('says so only for the same stops, and until it is updated', async ({ page }) => {
+    await showWaffles(page);
+    await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
+    await saveAndLeave(page);
+    await page.locator('#saved-list .open').tap();
+    await expect(page.locator('#since')).toHaveText(WORSE);
+    const stay = page.getByLabel('Time here');
+    await stay.selectOption('60');
+    await expect(page.locator('#since')).toBeEmpty();
+    await stay.selectOption('30');
+    await expect(page.locator('#since')).toHaveText(WORSE);
+    await waitMinutes(page, 245);
+    code = 1;
+    await comeBack(page);
+    await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
+    await expect(page.locator('#since')).toBeEmpty();
+    // Rendered all the time, or its news may not be read out.
+    expect(await page.locator('#since').evaluate((line) => [getComputedStyle(line).display, line.offsetHeight])).toEqual(['block', 0]);
+  });
+});
+
 test('keeps the time of a saved and of a shared trip', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();

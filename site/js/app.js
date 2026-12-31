@@ -379,7 +379,7 @@ $('go-back').addEventListener('click', () => openKept(left));
 function startOver() {
   // An older forecast keeps the time that it is from.
   const onShow = trip ?? held;
-  const shown = onShow && !onShow.isOffline ? entryOf(onShow) : lastTrip(tabStorage);
+  const shown = onShow && !onShow.isOffline ? tabEntryOf(onShow) : lastTrip(tabStorage);
   request += 1;
   dropErrands();
   waffleRequest += 1;
@@ -541,10 +541,24 @@ function keepForReload(entry) {
 // Chosen places are known only once their list has loaded.
 const isWaiting = ({ route, kinds }) => (kinds.waffles && !route.waffles) || (kinds.scenic && !route.scenic);
 
+// A page that is left can still see its questions fail, which says nothing about the trip.
+let isGone = false;
+addEventListener('pagehide', () => { isGone = true; });
+addEventListener('pageshow', () => { isGone = false; });
+
+// The trip for this browser tab. Until all is known that is compared with the last look at
+// it, that one stays in there, or loading the page again would lose what changed.
+function tabEntryOf(shown) {
+  const entry = entryOf(shown);
+  const { last } = shown;
+  const isKnown = !isWaiting(shown.plan) && !shown.answers.official.isPending;
+  return isKnown || last?.hash !== entry.hash ? entry : { ...entry, checked: last.checked, snapshot: last.snapshot };
+}
+
 // What changed since is kept too. Nothing is said if there is no more room.
 function keepSaved(shown) {
-  if (shown.isOffline) return;
-  keepForReload(entryOf(shown));
+  if (shown.isOffline || isGone) return;
+  keepForReload(tabEntryOf(shown));
   // The older copy may have alerts, which count more than a newer forecast.
   if (isWaiting(shown.plan) || shown.answers.official.isPending || !isSaved(shown)) return;
   try {
@@ -795,6 +809,7 @@ function showUpdate({ places, fetched }, official) {
   endSlide();
   // It compares with the weather that was known then.
   dropImpact();
+  trip.last = null;
   const { plan } = trip;
   // By now the drive may have begun, even more than a day ago.
   const next = leaveAt(plan, plan.departure, { isByArrival: plan.isByArrival, isUnderWay: hasStarted(plan.departure) });
@@ -1065,7 +1080,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     const answers = { places, fetched, official };
     trip = { plan, answers, drive: { ...timed, forecasts, ...betterFor(plan, answers, timed, Date.now() / 1000) }, errand };
     // As it was when it was last looked at.
-    if (saved?.snapshot?.official) trip.before = { ...saved.snapshot, seen: saved.snapshot.fetched ?? saved.checked };
+    if (saved?.snapshot?.official) trip.last = saved;
     dropErrands(errand);
     held = null;
     if (isUpdate) forgetLink();
@@ -1565,6 +1580,7 @@ async function addWaffles(shown) {
   // Chosen ones are stops, so they come and go with their time.
   if (!countChanged(shown)) {
     showPlaces(shown);
+    showSince(shown);
     keepSaved(shown);
   }
   if (!shown.plan.kinds.waffles) return;
@@ -1603,6 +1619,7 @@ async function addScenic(shown) {
   }
   if (!countChanged(shown)) {
     showPlaces(shown);
+    showSince(shown);
     keepSaved(shown);
   }
   if (!shown.plan.kinds.scenic) return;
@@ -2139,13 +2156,18 @@ function showOffers(offers, shown, units) {
 
 // What changed on a trip that was kept, for the same time to leave and as many stops, once
 // all is known.
-function nameSince({ plan, answers: { official }, drive, before }, units) {
-  if (!before || official.isPending || isWaiting(plan)) return '';
-  const isSame = before.forecasts[0].arrival === drive.forecasts[0].arrival && before.pauses.length === drive.pauses.length;
+function nameSince({ plan, answers: { official }, drive, last }, units) {
+  if (!last || official.isPending || isWaiting(plan)) return '';
+  const { snapshot } = last;
+  const isSamePause = ({ time, seconds }, i) => Math.abs(time - snapshot.pauses[i].time) < 60 && Math.abs(seconds - snapshot.pauses[i].seconds) < 60;
+  const isSame = snapshot.forecasts[0].arrival === drive.forecasts[0].arrival && snapshot.pauses.length === drive.pauses.length && drive.pauses.every(isSamePause);
   if (!isSame) return '';
-  const [was, is] = [before, { ...drive, official }].map((one) => ({ forecasts: one.forecasts, alerts: alertsFor(one, one.forecasts) }));
-  return nameChange(was, is, units, { ago: nameAge(Math.max(Date.now() / 1000 - before.seen, 60)), isUnknown: official.missing > 0, wasUnknown: before.official.missing > 0 });
+  const [was, is] = [snapshot, { ...drive, official }].map((one) => ({ forecasts: one.forecasts, alerts: alertsFor(one, one.forecasts) }));
+  const [wasUnknown, isUnknown] = [snapshot, { ...drive, official }].map((one) => one.official.missing > 0 && one.official.outside < one.forecasts.length);
+  return nameChange(was, is, units, { ago: nameAge(Math.max(Date.now() / 1000 - (snapshot.fetched ?? last.checked), 60)), isUnknown, wasUnknown });
 }
+
+const showSince = (shown) => { $('since').textContent = nameSince(shown, chosenUnits()); };
 
 function show(kept) {
   const { plan, answers, drive } = kept;
@@ -2179,7 +2201,7 @@ function show(kept) {
   const offers = isOffline ? [] : goodTimes(plan, answers, drive, slides);
   showOffers(offers, shown, units);
   $('advice').textContent = isOffline || offers.length ? '' : isUnderWay ? 'This trip has already started.' : shown.official.isPending ? '' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
-  $('since').textContent = nameSince(kept, units);
+  showSince(kept);
   // What was asked for stays, though the drive can end a minute before it.
   if (!wanted) $('arrive-by').value = toField(forecasts.at(-1));
   $('open-times').hidden = isOffline;

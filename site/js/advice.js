@@ -111,16 +111,22 @@ export function nameBetter(worst, better, units, { alerts = [], alertsNow = [], 
 export function nameChange(before, after, units, { ago, isUnknown = false, wasUnknown = false }) {
   const [was, is] = [before, after].map(({ forecasts, alerts }) => gravestOf(forecasts, alerts));
   const name = ({ level, worst, alert }) => (alert ? alert.event : level === 0 ? 'no rough weather' : nameWorst(worst, units));
-  // An alert counts as new where it is graver than before.
-  const lacks = (all) => ({ event, level }) => !all.some((other) => other.event === event && other.level >= level);
-  const added = after.alerts.find(lacks(before.alerts));
-  const gone = before.alerts.find(({ event }) => after.alerts.every((other) => other.event !== event));
-  if ((gone && isUnknown) || (added && wasUnknown)) return '';
+  const sameIn = (all, one) => all.find(({ event }) => event === one?.event);
+  const added = after.alerts.find((one) => !sameIn(before.alerts, one));
+  const gone = before.alerts.find((one) => !sameIn(after.alerts, one));
+  // One that cannot be checked now could hide nothing graver than there was.
+  if ((gone && isUnknown && is.level <= was.level) || (added && wasUnknown)) return '';
   const [worse, better] = [`Worse than ${ago}: `, `Better than ${ago}: `];
-  if (is.level !== was.level) return `${is.level > was.level ? worse : better}${name(is)}, was ${name(was)}.`;
-  if (added && gone) return `Changed since ${ago}: ${added.event}, was ${gone.event}.`;
-  if (added) return `${worse}${added.event} is new.`;
-  return gone ? `${better}${gone.event} is over.` : '';
+  // The same alert can become graver or milder.
+  const [graver, milder] = [`${worse}@ is more severe.`, `${better}@ is less severe.`].map((text) => ({ event }) => text.replace('@', event));
+  if (is.level > was.level) return sameIn(before.alerts, is.alert) ? graver(is.alert) : `${worse}${name(is)}, was ${name(was)}.`;
+  if (is.level < was.level) return sameIn(after.alerts, was.alert) ? milder(was.alert) : `${better}${name(is)}, was ${name(was)}.`;
+  if (added) return gone ? `Changed since ${ago}: ${added.event}, was ${gone.event}.` : `${worse}${added.event} is new.`;
+  const raised = after.alerts.find((one) => one.level > sameIn(before.alerts, one).level);
+  if (raised) return graver(raised);
+  if (gone) return `${better}${gone.event} is over.`;
+  const eased = after.alerts.find((one) => one.level < sameIn(before.alerts, one).level);
+  return eased ? milder(eased) : '';
 }
 
 // Tired drivers and dark roads are a danger of their own.
