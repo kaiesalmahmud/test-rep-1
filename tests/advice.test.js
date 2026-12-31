@@ -187,6 +187,7 @@ test('says what changed since a trip was last looked at, if it matters', () => {
   assert.equal(say(drive(1, 'Rain', wind), snow, { isUnknown: true }), 'Worse than 3 h ago: heavy snow, was rain.');
   // The same alert, graver or milder than it was, is neither new nor over.
   const mild = { ...storm, level: 1 };
+  assert.equal(say(drive(2, 'Heavy snow', storm, wind), drive(2, 'Heavy snow', mild)), 'Better than 3 h ago: Winter Storm Warning is less severe.');
   for (const [level, label] of [[0, 'Clear'], [1, 'Rain'], [2, 'Heavy snow']]) {
     assert.equal(say(drive(level, label, mild), drive(level, label, storm)), 'Worse than 3 h ago: Winter Storm Warning is more severe.');
     assert.equal(say(drive(level, label, storm), drive(level, label, mild)), 'Better than 3 h ago: Winter Storm Warning is less severe.');
