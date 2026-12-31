@@ -278,7 +278,7 @@ for (const [id, addPlaces, list] of [['show-waffles', addWaffles, 'waffles'], ['
     if (!trip) return;
     // The list can take a while, and the page can load again before it is there. With the
     // list here, what is on show changes with the switch, and is kept as a whole.
-    impact = null;
+    dropImpact();
     trip.plan = { ...trip.plan, kinds: chosenKinds() };
     if ($(id).checked && !trip.plan.route[list]) keepSaved(trip);
     forgetLink();
@@ -379,6 +379,7 @@ function startOver() {
   waffleRequest += 1;
   scenicRequest += 1;
   dropSlide();
+  dropImpact();
   if (map) resizeMap(false);
   [trip, lastFound, opened] = [];
   if (shown && !isSample(shown)) left = shown;
@@ -709,7 +710,7 @@ async function copy(text) {
 function pick(departure, wanted = null, isUnderWay = false) {
   // The page now shows more than the shared link it was opened with.
   forgetLink();
-  impact = null;
+  dropImpact();
   return showPlan(leaveAt(trip.plan, departure, { arriveBy: wanted, isByArrival: Boolean(wanted), isUnderWay }));
 }
 
@@ -787,7 +788,7 @@ async function update() {
 function showUpdate({ places, fetched }, official) {
   endSlide();
   // It compares with the weather that was known then.
-  impact = null;
+  dropImpact();
   const { plan } = trip;
   // By now the drive may have begun, even more than a day ago.
   const next = leaveAt(plan, plan.departure, { isByArrival: plan.isByArrival, isUnderWay: hasStarted(plan.departure) });
@@ -876,7 +877,7 @@ function saySlide(shown) {
 // follow once the slider rests, or is let go. What loads in between ends the move
 // first, so that it does not bring back the time before.
 function slide() {
-  impact = null;
+  dropImpact();
   const forecasts = forecastsFor(slides[$('slide').value].departure);
   const shown = { ...viewOf(trip), forecasts };
   const units = chosenUnits();
@@ -1006,6 +1007,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     $('status').classList.toggle('error', isError);
   };
   dropSlide();
+  dropImpact();
   markLink(false);
   // While it can still be measured.
   if (map) resizeMap(false);
@@ -1578,11 +1580,14 @@ function countChanged(shown) {
   const { pauses } = timeDrive(shown.plan);
   const list = (all) => all.map(({ time, seconds }) => `${time} ${seconds}`).join();
   if (list(pauses) === list(shown.drive.pauses)) return false;
+  // What another stop takes is no part of what the last change did.
+  const others = (all) => list(all.filter(({ place }) => place !== impact?.place));
+  if (others(pauses) !== others(shown.drive.pauses)) dropImpact();
   if (recount()) {
     sayImpact();
     return true;
   }
-  impact = null;
+  dropImpact();
   for (const place of chosenOn(shown.plan)) place.chosen = false;
   recount();
   noteShare('There is no forecast that far ahead, so the places you ticked are no longer counted as stops.');
@@ -1599,19 +1604,27 @@ function changeStop(place, change, key) {
     sayImpact();
     return;
   }
-  impact = null;
+  dropImpact();
   Object.assign(place, before);
   show(trip);
   noteShare('There is no forecast that far ahead, so this stop stays as it was.');
 }
 
+// Neither shows nor says any more what a stop changed.
+function dropImpact() {
+  impact = null;
+  $('road').querySelector('.impact')?.remove();
+  clearTimeout(impactTimer);
+}
+
 // Brings back the trip as it was before the last change at a stop.
 function undoStop() {
   const { place, was, key, plan } = impact;
-  impact = null;
+  dropImpact();
   Object.assign(place, was);
   showPlan(leaveAt(plan, plan.departure, { isByArrival: plan.isByArrival, isUnderWay: plan.isUnderWay || hasStarted(plan.departure) }));
-  if (plan.arriveBy) $('arrive-by').value = plan.arriveBy;
+  // Unless the drive has begun by now.
+  if (trip.plan.arriveBy) $('arrive-by').value = trip.plan.arriveBy;
   $('arrival-status').textContent = '';
   [...$('road').querySelectorAll('[data-key]')].find((item) => item.dataset.key === key)?.focus({ preventScroll: true });
   say('The trip is as it was.');
@@ -1623,13 +1636,15 @@ function impactParts() {
   const { forecasts } = trip.drive;
   const { longer, isMoved, late, alert, worst } = stopImpact(impact, trip, trip.answers.official);
   const [start, end] = [forecasts[0], forecasts.at(-1)];
-  const arrival = formatDay(start) === formatDay(end) ? formatClock(end) : formatTime(end);
+  // The day too, where it is not the same one all along.
+  const isOneDay = [impact.drive.forecasts[0], end].every((point) => formatDay(point) === formatDay(start));
+  const when = isOneDay ? formatClock : formatTime;
   const isSame = Math.abs(longer) < 30;
   return {
     time: isSame ? 'As long as before' : `${formatDuration(Math.abs(longer))} ${longer > 0 ? 'longer' : 'shorter'}`,
-    rest: isMoved ? `, so you leave at ${formatClock(start)} to arrive at ${arrival}.` : `, so you arrive at ${arrival}.`,
+    rest: isMoved ? `, so you leave at ${when(start)} to arrive at ${when(end)}.` : `, so you arrive at ${when(end)}.`,
     late: late >= 60 ? `That is ${formatDuration(late)} after the time you asked for.` : '',
-    news: alert ? `New on the way: ${alert.event}` : worst ? `New on the way: ${nameWorst(worst, units)}${worst.town ? ` near ${worst.town}` : ''}, ${formatClock(worst)}` : '',
+    news: alert ? `New on the way: ${alert.event}` : worst ? `New on the way: ${nameWorst(worst, units)}${worst.town ? ` near ${worst.town}` : ''}, ${when(worst)}` : '',
   };
 }
 
@@ -1657,11 +1672,11 @@ function say(text) {
   impactTimer = setTimeout(() => { $('stop-news').textContent = text; }, 600);
 }
 
-// Read out once for several changes in a row. How late it is has a message of its own.
+// Read out once for several changes in a row.
 function sayImpact() {
   if (impact?.shown !== trip) return;
-  const { time, rest, news } = impactParts();
-  say(`${time}${rest} ${news}`.trim());
+  const { time, rest, late, news } = impactParts();
+  say([`${time}${rest}`, late, news].filter(Boolean).join(' '));
 }
 
 // Unfolds the kinds of stops to choose from, or folds them.
@@ -1683,7 +1698,7 @@ function placesOn(shown) {
   const { route: { waffles = [], scenic = [] }, kinds } = shown;
   return {
     waffles: kinds.waffles ? waffles : [],
-    scenic: kinds.scenic ? pickScenic(scenic, (place) => visitTo(place, shown)) : [],
+    scenic: kinds.scenic ? pickScenic(scenic, (place) => visitTo(place, shown), hasImpact) : [],
   };
 }
 

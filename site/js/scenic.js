@@ -69,15 +69,15 @@ function isClose(a, b) {
 
 // The ones to show, in driving order. Each has what `visit(place)` says about
 // getting there. The chosen ones stay, whatever the time.
-export function pickScenic(places, visit) {
+export function pickScenic(places, visit, isKept = () => false) {
   const all = places.map((place) => ({ place, ...visit(place) }));
   // They are compared by their detours, so nothing is suggested before those are in.
   const isReady = places.every(({ detour }) => detour !== undefined);
   const good = all
-    .filter(({ place, sun, isDark }) => isReady && !place.chosen && detourOf(place) <= LONGEST * (isFamous(place) ? 2 : 1) && (place.fame || sun || !isDark))
+    .filter(({ place, sun, isDark }) => isReady && !place.chosen && !isKept(place) && detourOf(place) <= LONGEST * (isFamous(place) ? 2 : 1) && (place.fame || sun || !isDark))
     .map((item) => ({ ...item, worth: worth(item.place, item.sun ? 8 : 0) }))
     .sort((a, b) => b.worth - a.worth);
-  const shown = all.filter(({ place }) => place.chosen);
+  const shown = all.filter(({ place }) => place.chosen || isKept(place));
   for (const item of good) {
     // A view of the sun is a reason of its own to stop close to another place.
     if (shown.length < MOST && !shown.some((other) => isClose(other.place, item.place) && Boolean(other.sun) === Boolean(item.sun))) shown.push(item);

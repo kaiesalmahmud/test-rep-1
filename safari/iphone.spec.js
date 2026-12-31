@@ -2088,7 +2088,7 @@ test('says beside a stop what it changes, and takes it back', async ({ page }) =
   const impact = page.locator('.impact');
   await expect(impact.locator('p')).toHaveText('35 min longer, so you arrive at 12:55 PM. That is 35 min after the time you asked for.');
   await expect(page.locator('#road > .waffle')).toContainText('35 min longer');
-  await expect(page.locator('#stop-news')).toHaveText('35 min longer, so you arrive at 12:55 PM.');
+  await expect(page.locator('#stop-news')).toHaveText('35 min longer, so you arrive at 12:55 PM. That is 35 min after the time you asked for.');
   // A longer stay is compared with the one before.
   await page.getByLabel('Time here').selectOption('60');
   await expect(impact.locator('p')).toHaveText(/^30 min longer, so you arrive at 1:25\sPM\./);
@@ -2114,6 +2114,74 @@ test('says beside a stop what it changes, and takes it back', async ({ page }) =
   await expect(impact.locator('p')).toHaveText('35 min longer, so you leave at 11:25 AM to arrive at 3:00 PM.');
   await impact.getByRole('button', { name: 'Undo' }).tap();
   await expect(page.locator('#leave')).toContainText('Leave Mon 12:00 PM');
+});
+
+test('says what a stop of the link changes, on another day too', async ({ page, context }) => {
+  await context.route((url) => url.hostname === 'valhalla1.openstreetmap.de' && url.pathname.endsWith('/route'), (route) => route.fulfill({ json: drive(true) }));
+  await typeLink(page, FULL_LINK.replace('/38.5,-95.4/', '/38.5,-97.2/38.5,-95.4/'));
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#arrive')).toContainText('12:00 PM');
+  // Leaving at a quarter past midnight, so half an hour earlier is the day before.
+  await arriveBy(page, '2027-01-12T03:15');
+  await expect(page.locator('#leave')).toContainText('Leave Tue 12:15 AM');
+  await page.getByLabel('Time here').selectOption('30');
+  const impact = page.locator('.impact');
+  await expect(impact.locator('p').first()).toHaveText('30 min longer, so you leave at Mon 11:45 PM to arrive at Tue 3:15 AM.');
+  // It can be read by day and by night, whenever the trip starts.
+  for (const start of ['day', 'night']) {
+    for (const tone of ['day', 'night']) {
+      const [text, back] = await impact.evaluate((item, [first, own]) => {
+        document.body.dataset.start = first;
+        item.closest('#road > *').dataset.tone = own;
+        const light = (color) => color.match(/\d+/g).slice(0, 3).reduce((sum, part) => sum + Number(part), 0);
+        return [light(getComputedStyle(item.querySelector('button')).color), light(getComputedStyle(item).backgroundColor)];
+      }, [start, tone]);
+      expect(Math.abs(text - back), `${tone} on a trip from the ${start}`).toBeGreaterThan(500);
+    }
+  }
+  await impact.getByRole('button', { name: 'Undo' }).tap();
+  await expect(page.locator('#leave')).toContainText('Leave Tue 12:15 AM');
+  await expect(page.getByLabel('Time here')).toHaveValue('0');
+  await expect(page.getByLabel('Time here')).toBeFocused();
+});
+
+test('takes nothing of another stop for what the last one changed', async ({ page, context }) => {
+  // Two places, and the detour to the first one is known late.
+  await context.route('**/data/waffle-houses.json', (route) => route.fulfill({ json: [[38.5, -98, '1 First St', 'West, KS'], [38.5, -96.5, '2 Second St', 'East, KS']] }));
+  const answers = [];
+  await context.route((url) => url.pathname === '/sources_to_targets', (route) => new Promise((done) => { answers.push(() => done(route.fulfill({ json: { sources_to_targets: [[{ time: 600 }, { time: 900 }], [{ time: 0 }, { time: 600 }]] } }))); }));
+  await showTrip(page);
+  await showWaffles(page);
+  await page.getByRole('checkbox', { name: /First St/ }).tap();
+  await page.getByRole('checkbox', { name: /Second St/ }).tap();
+  const impact = page.locator('.impact');
+  await expect(impact.locator('p').first()).toHaveText('30 min longer, so you arrive at 1:00 PM.');
+  await expect.poll(() => answers.length).toBeGreaterThan(0);
+  for (let given = 0; given < answers.length; given += 1) {
+    answers[given]();
+    await page.waitForTimeout(200);
+  }
+  await expect(page.locator('#arrive')).toContainText('1:05 PM');
+  await expect(impact).toHaveCount(0);
+});
+
+test('says nothing more of a stop once another time was chosen', async ({ page }) => {
+  await showTrip(page);
+  await showWaffles(page);
+  await expect(page.locator('#road > .waffle input')).toBeVisible();
+  // Both within the moment before it is read out.
+  await page.evaluate(() => {
+    document.querySelector('#road > .waffle input').click();
+    const field = document.getElementById('arrive-by');
+    // Too far ahead for a forecast, so the trip stays.
+    field.value = '2027-03-01T12:00';
+    field.form.requestSubmit();
+  });
+  await expect(page.locator('#arrival-status')).toContainText('no forecast that far ahead');
+  await expect(page.locator('#arrive')).toContainText('12:35 PM');
+  await expect(page.locator('.impact')).toHaveCount(0);
+  await page.waitForTimeout(900);
+  await expect(page.locator('#stop-news')).toBeEmpty();
 });
 
 test('says beside a stop that it meets an alert, until something else changes', async ({ page, context }) => {
