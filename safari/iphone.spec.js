@@ -3677,10 +3677,12 @@ test('does not move the first page while it starts', async ({ page, context }) =
     await context.route(/js\/app\.js/, async (route) => { await gate; await route.fallback(); });
     await page.goto('about:blank');
     await page.goto('./', { waitUntil: 'commit' });
+    // The font is known only once the styles are in.
+    await page.waitForFunction(() => [...document.styleSheets].some(({ href }) => href?.includes('/style.css')));
     await page.evaluate(() => document.fonts.load('700 1rem Overpass'));
     const before = await placeOf();
     start();
-    await expect(page.locator('#units')).toHaveValue('imperial');
+    await expect(page.locator('#example-road > li').first()).toBeAttached();
     await page.waitForLoadState('load');
     await expect(page.locator('#link')).toBeVisible({ visible: width > 1000 });
     expect(await placeOf()).toBe(before);

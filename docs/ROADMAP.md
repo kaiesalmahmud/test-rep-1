@@ -77,7 +77,7 @@ Kaies turns `proposed` into `ready`.
 
 | Task | Priority | Covers | After | Status |
 | --- | --- | --- | --- | --- |
-| [0080](../backlog/0080-final-audit.md) Check the whole app again | High | Phase 7, accessibility, performance, usability session | all others | Done |
+| [0080](../backlog/0080-final-audit.md) Check the whole app again | High | Phase 7, accessibility, performance, usability session | all others | Built, iPhone check open |
 
 ## Every finding and its task
 
@@ -99,7 +99,7 @@ Kaies turns `proposed` into `ready`.
 | F14 | The eleventh saved trip removes one | [0057](../backlog/0057-saved-limit.md) | Done |
 | F15 | The message about links misleads | [0067](../backlog/0067-link-help.md) | Done |
 | E01 | One level for every departure | [0046](../backlog/0046-alerts-in-advice.md) | Done |
-| E02 | The road is drawn once for each trip. The trip is stored twice, the second time with the names of its places |
+| E02 | Work done twice | [0060](../backlog/0060-less-work.md) | Done |
 | E03 | Plan apart from the page | [0061](../backlog/0061-plan-and-view.md) | Done |
 | E04 | Slow connections | [0058](../backlog/0058-slow-services.md), [0053](../backlog/0053-keep-working-trip.md) | Done |
 | E05 | Sparse and detailed routes | [0059](../backlog/0059-detailed-routes.md) | Done |
@@ -155,11 +155,15 @@ stand-in weather at a fixed time.
 | F13 | The trip stays above the week table, with a way back to the first time |
 | F14 | The eleventh saved trip asks which one to remove |
 | F15 | The help says which link to take, and a wrong one is marked in its field |
-| E02 | The road is drawn once for each trip. The trip is stored twice, the second time with the names of its places |
+| E02 | The road is no longer drawn twice with the same content. It is drawn again only when something new comes, such as late alerts or a state line. The trip is stored twice, the second time with the names of its places |
 | E03 | The plan, the answers and the page are apart, and the plan has tests of its own |
 | E04 | The forecast shows while the alerts are still being checked |
 | E05 | A route of 3 points and one of 61 lead to the same rows |
 | E07 | Publishing waits for the browser tests |
+| N2 | In the week table, all 28 times beyond three days are named as less certain, with one line that says why |
+| N4 | Dry stretches have a fold named “Rain or snow chance”, and the last point has no “Until” |
+| N5 | On a computer of 1366 by 768, “Full screen” stands in a corner of the map and covers no part of the route |
+| N6 | A saved trip that is opened again says what got worse, better or changed since the last look |
 
 Measured on the same machine, the version of December 30 (`fab961e`) and this one:
 
