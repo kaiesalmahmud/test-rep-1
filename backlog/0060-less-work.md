@@ -1,6 +1,6 @@
 ---
 title: Draw and store only what changed
-status: ready
+status: done
 owner: claude
 depends: 0047
 ---
@@ -13,9 +13,9 @@ Priority: Low. Covers E02 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] With both kinds of stops off, the road is drawn once for the trip and once for its towns or state lines
-- [ ] The kept trip is written only when it changed
-- [ ] Switching stops off still clears them from the road and the map
+- [x] With both kinds of stops off, the road is drawn once for the trip and once for its towns or state lines
+- [x] The kept trip is written only when it changed
+- [x] Switching stops off still clears them from the road and the map
 
 ## How to check
 

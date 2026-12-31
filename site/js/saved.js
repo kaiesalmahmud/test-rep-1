@@ -80,7 +80,8 @@ function read(storage, key) {
 }
 
 function write(storage, key, content) {
-  storage.setItem(key, JSON.stringify(content, (_, value) => (value === Infinity ? FOREVER : value)));
+  const text = JSON.stringify(content, (_, value) => (value === Infinity ? FOREVER : value));
+  if (storage.getItem(key) !== text) storage.setItem(key, text);
 }
 
 // What it takes to show a trip again without asking any service, with the

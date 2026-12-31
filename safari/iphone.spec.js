@@ -634,6 +634,43 @@ for (const isAnswered of [true, false]) {
   });
 }
 
+// How often the road was drawn, and the kept trip written.
+async function countWork(page) {
+  await page.addInitScript(() => {
+    window.work = { drawn: 0, written: 0 };
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function keep(key, value) {
+      if (key === 'last') window.work.written += 1;
+      setItem.call(this, key, value);
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+      const road = document.getElementById('road');
+      if (road) new MutationObserver((changes) => { window.work.drawn += changes.length; }).observe(road, { childList: true });
+    });
+  });
+  await page.goto('about:blank');
+  await page.goto('./');
+  return () => page.evaluate(() => window.work);
+}
+
+test('draws and keeps a trip only when it changed', async ({ page }) => {
+  const count = await countWork(page);
+  await showTrip(page);
+  await expect(page.locator('#road > .weather').last()).toContainText('Ottawa');
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.last).snapshot.forecasts.at(-1).town)).toBe('Ottawa');
+  // The drive stays in one state, and its towns are filled in without another road.
+  expect((await count()).drawn).toBeLessThanOrEqual(2);
+  expect((await count()).written).toBeLessThanOrEqual(3);
+  await showWaffles(page);
+  await expect(page.locator('#road > .waffle')).toContainText('+5');
+  const { drawn, written } = await count();
+  // Off again is one change, on the road and on the map.
+  await page.getByRole('switch', { name: /Waffle Houses/ }).tap();
+  await expect(page.locator('#road > .waffle')).toHaveCount(0);
+  await expect(page.locator('.pin.stop')).toHaveCount(0);
+  expect(await count()).toEqual({ drawn: drawn + 1, written: written + 1 });
+});
+
 test('says when the official alerts of a better time are not known', async ({ page, context }) => {
   await standInStorm(context, []);
   await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.abort());

@@ -211,11 +211,12 @@ $('set-leaving').addEventListener('click', () => {
 showLink();
 $('open-stops').addEventListener('click', () => showStopKinds($('stop-kinds').hidden));
 $('stop-kinds').addEventListener('change', nameStopsButton);
-for (const [id, addPlaces] of [['show-waffles', addWaffles], ['show-scenic', addScenic]]) {
+for (const [id, addPlaces, list] of [['show-waffles', addWaffles, 'waffles'], ['show-scenic', addScenic, 'scenic']]) {
   $(id).addEventListener('change', () => {
     if (!trip) return;
-    // The list can take a while, and the page can load again before it is there.
-    keepSaved(trip);
+    // The list can take a while, and the page can load again before it is there. With the
+    // list here, what is on show changes with the switch, and is kept as a whole.
+    if ($(id).checked && !trip.route[list]) keepSaved(trip);
     forgetLink();
     addPlaces(trip);
   });
@@ -391,6 +392,12 @@ function nameFailure(error) {
   // Browsers do not agree on the name.
   if (['TimeoutError', 'AbortError'].includes(error.name)) return 'The map or weather service takes too long to answer. Try again in a minute.';
   return error.message;
+}
+
+// The kinds that are switched on. The road has nothing of the others.
+function addStops(shown) {
+  if ($('show-waffles').checked) addWaffles(shown);
+  if ($('show-scenic').checked) addScenic(shown);
 }
 
 // The link and its start are what makes it the same trip.
@@ -937,8 +944,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     const shown = trip;
     addTowns(shown, () => id === request && shown.forecasts === forecasts).then(() => trip === shown && keepSaved(shown));
     addStates(trip);
-    addWaffles(trip);
-    addScenic(trip);
+    addStops(trip);
     if (official.isPending) addAlerts(trip, asked);
   } catch (error) {
     if (id !== request) return;
@@ -981,8 +987,7 @@ function goBack(used) {
   if (place >= 0) $('route-list').children[place].focus({ preventScroll: true });
   if (shown.isOffline) return;
   addTowns(shown, () => trip === shown && shown.forecasts === forecasts);
-  addWaffles(shown);
-  addScenic(shown);
+  addStops(shown);
 }
 
 // Says beside the routes what is wrong with one, and offers another try if it failed.
