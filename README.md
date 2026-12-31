@@ -9,9 +9,9 @@ It is free, and has no accounts, ads or visitor tracking.
 
 ## How to use it
 
-1. Open [weathermile.com](https://weathermile.com/) and type the US towns where you start
-   and end. For an address, a certain route or another country, get directions in Google
-   Maps, tap Share and Copy, then use **Paste route**.
+1. Get directions in Google Maps, tap Share and Copy, then open
+   [weathermile.com](https://weathermile.com/) and paste the link. Without a link, use
+   **Select towns** and pick the US towns where you start and end.
 2. Choose when you leave, or keep **Leaving now**, and press **Show weather**.
 3. Slide **When to leave** to see how the drive changes over the next 24 hours.
 
