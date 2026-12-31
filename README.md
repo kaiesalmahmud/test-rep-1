@@ -130,7 +130,9 @@ tell that a real service has changed. Try those on an iPhone.
 ## Publishing
 
 Every change merged to `main` is published to GitHub Pages once the `check`
-and `safari` jobs pass. If one of them fails, the site stays as it was.
+and `safari` jobs pass. If one of them fails, the site stays as it was. After several
+merges in a row, only the newest is published, with all of them in it. The runs before it
+are listed as cancelled.
 
 ## Publish the short link helper
 

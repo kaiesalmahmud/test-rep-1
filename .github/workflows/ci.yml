@@ -3,6 +3,12 @@ name: CI
 # Every push, so a task branch is checked before its pull request is even open.
 on: push
 
+# A newer merge to main stops the run of the one before, so the newest is the one that goes
+# live. Other branches run every push.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -47,7 +53,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    concurrency: pages
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
