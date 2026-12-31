@@ -2030,6 +2030,108 @@ test('names where the arrow beside the answer goes, and says the drive only once
   await expect(page.locator('#strip :is(a, button, input, [tabindex])')).toHaveCount(0);
 });
 
+for (const [width, height] of [[320, 568], [393, 659], [1100, 800]]) {
+  test(`offers the link in one line when it cannot be copied, ${width} pixels wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => {
+      navigator.share = undefined;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error(); } } });
+    });
+    await typeLink(page, `${LONG_LINK}?notes=${'a'.repeat(1000)}`);
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await expectRain(page);
+    const share = page.getByRole('button', { name: 'Share', exact: true });
+    // The choice of stops would take the room.
+    await page.getByRole('button', { name: /^Stops/ }).tap();
+    await share.tap();
+    const field = page.getByRole('textbox', { name: 'Link to this trip' });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAccessibleDescription('Copy this link. Anyone who has it can see the places in your trip.');
+    const [link, selected] = await field.evaluate((input) => [input.value, input.value.slice(input.selectionStart, input.selectionEnd)]);
+    expect(link.length).toBeGreaterThan(1000);
+    expect(selected).toBe(link);
+    if (width < 1000) expect((await page.locator('#bar').boundingBox()).height).toBeLessThan(height / 3);
+    await expectNoSidewaysScroll(page);
+    await expect(field).toBeInViewport({ ratio: 1 });
+    // It selects itself again after a tap in the middle, also when the keyboard was there already.
+    const countSelected = () => field.evaluate((input) => input.selectionEnd - input.selectionStart);
+    await field.tap();
+    await expect.poll(countSelected).toBe(link.length);
+    await share.focus();
+    await field.tap();
+    await expect.poll(countSelected).toBe(link.length);
+    await page.getByRole('button', { name: 'Close', exact: true }).tap();
+    await expect(field).toBeHidden();
+    await expect(page.locator('#share-status')).toBeEmpty();
+    await expect(share).toBeFocused();
+    // Another note takes its place.
+    await share.tap();
+    await page.getByRole('button', { name: 'Save', exact: true }).tap();
+    await expect(page.locator('#share-status')).toContainText('Saved');
+    await expect(field).toBeHidden();
+    // It opens the same trip.
+    await page.goto('about:blank');
+    await page.goto(link);
+    await expectRain(page);
+  });
+}
+
+test('leaves the link alone after the share menu is closed, and says when it is copied', async ({ page }) => {
+  await page.evaluate(() => {
+    window.copied = [];
+    navigator.share = async () => { throw new DOMException('', 'AbortError'); };
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copied.push(text); } } });
+  });
+  await showTrip(page);
+  const share = page.getByRole('button', { name: 'Share', exact: true });
+  await share.tap();
+  await expect(page.locator('#share-status')).toHaveText('Anyone who has the link can see the places in your trip.');
+  await expect(page.locator('#by-hand')).toBeHidden();
+  expect(await page.evaluate(() => window.copied)).toEqual([]);
+  await page.evaluate(() => { navigator.share = undefined; });
+  await share.tap();
+  await expect(page.locator('#share-status')).toContainText('Link copied.');
+  await expect(page.locator('#by-hand')).toBeHidden();
+  expect(await page.evaluate(() => window.copied)).toEqual([expect.stringContaining('#link=')]);
+});
+
+for (const next of ['Save', 'New trip']) {
+  test(`does not offer the link any more after ${next}`, async ({ page }) => {
+    await page.evaluate(() => {
+      navigator.share = undefined;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => new Promise((_, reject) => { window.refuse = () => reject(new Error()); }) } });
+    });
+    await showTrip(page);
+    await page.getByRole('button', { name: 'Share', exact: true }).tap();
+    await page.getByRole('button', { name: next, exact: true }).tap();
+    if (next === 'Save') await expect(page.locator('#share-status')).toContainText('Saved');
+    else await expect(page.locator('#result')).toBeHidden();
+    const focused = await page.evaluate(() => document.activeElement.id);
+    await page.evaluate(async () => { window.refuse(); await new Promise((done) => { setTimeout(done, 50); }); });
+    expect(await page.locator('#by-hand').evaluate((field) => field.hidden)).toBe(true);
+    expect(await page.evaluate(() => document.activeElement.id)).toBe(focused);
+    if (next === 'Save') await expect(page.locator('#share-status')).toContainText('Saved');
+  });
+}
+
+test('keeps the focus near when a new forecast takes the link away', async ({ page }) => {
+  await page.evaluate(() => {
+    navigator.share = undefined;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error(); } } });
+  });
+  await showTrip(page);
+  const share = page.getByRole('button', { name: 'Share', exact: true });
+  await share.tap();
+  await expect(page.locator('#share-link')).toBeFocused();
+  await page.evaluate(() => {
+    const { now } = Date;
+    Date.now = () => now() + 2 * 3600 * 1000;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(page.locator('#by-hand')).toBeHidden();
+  await expect(share).toBeFocused();
+});
+
 test('goes back to the first page for a new trip, and to the trip from there', async ({ page }) => {
   await showTrip(page);
   await showWaffles(page);
