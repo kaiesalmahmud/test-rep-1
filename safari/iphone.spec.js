@@ -204,6 +204,23 @@ test('leaves now again once the time is emptied', async ({ page }) => {
   await leaving.fill('');
   await leaving.press('Enter');
   await expect(page.locator('#leave')).toContainText('Leave Mon 9:00 AM');
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
+  await leaving.fill('2027-01-12T08:00');
+  await leaving.fill('');
+  await leaving.blur();
+  await expect(leaving).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Leaving now' })).toBeVisible();
+});
+
+test('leaves now again when a changed trip gets a link that does not work', async ({ page }) => {
+  await showTrip(page);
+  await page.getByRole('button', { name: 'Edit trip' }).tap();
+  await expect(page.getByLabel('Leaving', { exact: true })).toBeVisible();
+  await typeLink(page, 'https://example.com/');
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expect(page.locator('#status')).toContainText(/link/i);
+  await expect(page.getByLabel('Leaving', { exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Leaving now' })).toBeVisible();
 });
 
 test('shows the weather between two towns that were typed', async ({ page, context }) => {

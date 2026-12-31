@@ -82,6 +82,8 @@ let impact = null;
 let slideTimer;
 // Whether a time to leave was asked for on the first page.
 let isTiming = false;
+// A trip that is changed shows its time, until that is emptied.
+let isEmptied = false;
 
 $('units').value = navigator.language === 'en-US' ? 'imperial' : 'metric';
 $('units').addEventListener('change', () => {
@@ -205,7 +207,7 @@ $('change').addEventListener('click', () => {
   // Its start may be another one since the route was filled in.
   showRoute(trip.plan.link, trip.plan.stops[0].isShared);
   document.body.classList.add('is-changing');
-  isTiming = true;
+  isEmptied = false;
   fitForm();
   $('trip').focus();
   scrollTo(0, 0);
@@ -213,8 +215,9 @@ $('change').addEventListener('click', () => {
 
 // The first page says “Leaving now” until another time is asked for.
 function fitForm() {
-  $('leaving-part').hidden = !isTiming;
-  $('set-leaving').hidden = isTiming;
+  const hasTime = isTiming || (document.body.classList.contains('is-changing') && !isEmptied);
+  $('leaving-part').hidden = !hasTime;
+  $('set-leaving').hidden = hasTime;
 }
 $('departure').addEventListener('input', () => { isTiming = true; });
 // Without a time, it is now again.
@@ -223,6 +226,7 @@ $('departure').addEventListener('blur', () => {
   // A date that is half emptied would hold back the form, unseen.
   setUpDeparture();
   isTiming = false;
+  isEmptied = true;
   fitForm();
 });
 // It may have had the focus all along.
