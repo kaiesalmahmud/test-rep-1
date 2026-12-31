@@ -240,9 +240,10 @@ function markLink(isWrong) {
 }
 
 // The first page keeps the link and the time to leave folded until they are needed.
+// A computer has room for the field of the link.
 function fitForm() {
   const isChanging = document.body.classList.contains('is-changing');
-  const [hasLink, hasTime] = [isTyping || isChanging || !canPaste || Boolean($('link').value), isTiming || isChanging];
+  const [hasLink, hasTime] = [isTyping || isChanging || !canPaste || isWide.matches || Boolean($('link').value), isTiming || isChanging];
   $('link-part').hidden = !hasLink;
   $('type-link').hidden = hasLink;
   $('leaving-part').hidden = !hasTime;
@@ -263,6 +264,7 @@ $('set-leaving').addEventListener('click', () => {
   $('departure').focus();
 });
 showLink();
+isWide.addEventListener('change', fitForm);
 $('open-stops').addEventListener('click', () => showStopKinds($('stop-kinds').hidden));
 $('stop-kinds').addEventListener('change', nameStopsButton);
 for (const [id, addPlaces, list] of [['show-waffles', addWaffles, 'waffles'], ['show-scenic', addScenic, 'scenic']]) {

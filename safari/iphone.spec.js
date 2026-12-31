@@ -249,6 +249,43 @@ test('asks before a saved trip is pushed out', async ({ page }) => {
   expect(await ids()).toContain('other-9');
 });
 
+test('shows the field for the link at once on a computer, and folds it on a phone', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => '' } }); });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.reload();
+  const link = page.getByLabel('Google Maps directions link');
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Type a link' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Paste link and show weather' })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await expect(link).toBeHidden();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await link.fill(FULL_LINK);
+  await page.setViewportSize({ width: 393, height: 852 });
+  await expect(link).toHaveValue(FULL_LINK);
+  await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+  await expectRain(page);
+});
+
+test('says what the app does, and that the drive in the picture is an example', async ({ page }) => {
+  await expect(page.locator('header')).toContainText('The weather along your drive, timed to when you get there.');
+  for (const [width, height] of [[320, 568], [393, 852], [820, 1180], [1366, 768], [1920, 1080], [2560, 1440]]) {
+    await page.setViewportSize({ width, height });
+    const at = (part) => part.boundingBox();
+    const title = await at(page.getByRole('heading', { name: 'An example drive' }));
+    const pins = page.locator('#scene .pin-far text:visible').first();
+    const pin = await at(pins);
+    // Right above the pin that is farthest up the road, below what can be tapped.
+    expect(title.y + title.height, `above the pin at ${width}`).toBeLessThanOrEqual(pin.y);
+    expect(pin.y - title.y - title.height, `close to the pin at ${width}`).toBeLessThan(24);
+    expect(title.y, `below the samples at ${width}`).toBeGreaterThan((await at(page.locator('#samples'))).y + (await at(page.locator('#samples'))).height);
+    // The hills reach both sides.
+    const hills = await page.locator('#scene .hills path').evaluateAll((paths) => paths.map((path) => path.getBoundingClientRect().right));
+    expect(Math.min(...hills), `the hills at ${width}`).toBeGreaterThanOrEqual(width);
+    await expectNoSidewaysScroll(page);
+  }
+});
+
 test('goes on to the folded link when the last saved trip is removed', async ({ page }) => {
   await showTrip(page);
   await page.getByRole('button', { name: 'Save' }).tap();
@@ -2443,8 +2480,6 @@ test('plans a whole trip with the keyboard alone on a computer', async ({ page }
     expect(await target.evaluate((element) => [element, element.parentElement].some((shown) => getComputedStyle(shown).outlineStyle !== 'none'))).toBe(true);
   };
   const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
-  await goTo(button('Type a link'));
-  await page.keyboard.press('Enter');
   await goTo(page.getByLabel('Google Maps directions link'));
   await page.keyboard.type(FULL_LINK);
   await page.keyboard.press('Enter');

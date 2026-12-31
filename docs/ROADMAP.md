@@ -60,7 +60,7 @@ Kaies turns `proposed` into `ready`.
 | [0070](../backlog/0070-two-scales.md) Tell the road from the clock | High | Mobile results: two horizontal scales; concept item 4 | 0069 | Done |
 | [0071](../backlog/0071-compare-the-week.md) Keep the trip in sight while comparing the week | Medium | F13 | 0069 | Done |
 | [0072](../backlog/0072-desktop-layout.md) Use the width of a computer | Medium | Desktop results, N5 | 0069 | Done |
-| [0073](../backlog/0073-first-visit.md) Say what the app does, and how to start | Medium | First visit | 0067 | Ready |
+| [0073](../backlog/0073-first-visit.md) Say what the app does, and how to start | Medium | First visit | 0067 | Done |
 | [0074](../backlog/0074-clear-controls.md) Name the controls for what they do | Medium | Mobile results: discoverable controls | 0069, 0071 | Ready |
 | [0075](../backlog/0075-road-events.md) Make each stop on the road easier to scan | Low | Mobile results: road events, N4 | 0059 | Ready |
 
@@ -105,7 +105,7 @@ Kaies turns `proposed` into `ready`.
 | E05 | Sparse and detailed routes | [0059](../backlog/0059-detailed-routes.md) | Done |
 | E06 | Reload test that fails by chance | [0055](../backlog/0055-reload-while-opening.md) | Done |
 | E07 | Browser tests before publishing | [0062](../backlog/0062-browser-checks-first.md) | Done |
-| First visit | Honest line, one paste action, example marked | [0073](../backlog/0073-first-visit.md), [0067](../backlog/0067-link-help.md) | Ready |
+| First visit | Honest line, one paste action, example marked | [0073](../backlog/0073-first-visit.md), [0067](../backlog/0067-link-help.md) | Done |
 | Mobile results | Decision first, two scales, shorter way to detail | [0069](../backlog/0069-answer-first.md), [0070](../backlog/0070-two-scales.md) | Done |
 | Mobile results | Controls that say what they do | [0074](../backlog/0074-clear-controls.md) | Ready |
 | Mobile results | Stronger road events | [0075](../backlog/0075-road-events.md) | Ready |
