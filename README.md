@@ -21,7 +21,7 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 **At the top:**
 
 - the worst weather on the drive, and when and where you meet it
-- a better time to leave in the next 24 hours, if there is one, by day where it can
+- up to two good times to leave in the next 24 hours, as windows such as “between Mon 1:00 PM and 2:30 PM”, with the best time in each and what it costs
 - the gravest official alert. Tap it to go to its place on the road
 - the whole drive in one small picture, on a phone. Tap it to go to that place
 - the route on a map, with the weather along it. On a phone, tap it for the large one

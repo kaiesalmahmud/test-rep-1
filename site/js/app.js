@@ -7,7 +7,7 @@ import { getAlerts, describeAlerts, isTooEarly } from './alerts.js';
 import { worstOf, nameWorst, nameDangers, nameUnknown, nameAge, nameHazards, nameDetails, nameFold, gravestOf, advise, nameBetter } from './advice.js';
 import { readClipboard, mainAction } from './paste.js';
 import { STAYS, USUAL_STAY, isPositionOnly, nameStop, nameTrip, shift, withPauses } from './stops.js';
-import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, leaveAt, leavingFor, timeDrive } from './plan.js';
+import { alertsFor, betterFor, chosenOn, clockOf, countStops, driveOf, goodTimes, leaveAt, leavingFor, timeDrive } from './plan.js';
 import { lightAlong } from './sun.js';
 import { loadStates, stateLines, rulesChanged } from './states.js';
 import { isFarDay, markZones, nameZone } from './zones.js';
@@ -37,6 +37,7 @@ const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: 
 const isWide = matchMedia('(min-width: 60rem)');
 // Room for the map beside the road.
 const isRoomy = matchMedia('(min-width: 80rem)');
+const offerButtons = [$('leave-later'), $('leave-other')];
 const mapPlace = $('map-space').previousElementSibling;
 let mapOpener;
 let map;
@@ -98,9 +99,9 @@ $('trip').addEventListener('submit', (event) => {
   forgetLink();
   check(isPlanned ? lastFound : null, opened?.link === $('link').value ? opened.from : undefined);
 });
-$('leave-later').addEventListener('click', () => {
+for (const button of offerButtons) button.addEventListener('click', () => {
   $('arrival-status').textContent = '';
-  pick(trip.drive.better.departure, trip.plan.isByArrival ? trip.plan.arriveBy : null);
+  pick(Number(button.value), trip.plan.isByArrival ? trip.plan.arriveBy : null);
   // The button may be gone now.
   $('places').focus({ preventScroll: true });
 });
@@ -877,7 +878,7 @@ function slide() {
     showAlerts(shown, units);
     // These are about the time before.
     $('advice').textContent = '';
-    $('leave-later').hidden = true;
+    for (const button of offerButtons) button.hidden = true;
     saySlide(shown);
   });
   const { waffles, scenic } = placesOn(shown);
@@ -1959,12 +1960,15 @@ function showStopPlan({ stops, route, avoid, kinds, isOffline }) {
   $('stop-link').href = planLink(stops, route.points, chosen, avoid);
 }
 
+// If not, the times need the name of their clock: there are two, or the reader has another.
+function isOneClock(points) {
+  return points.every(({ arrival, offset }) => offset === points[0].offset && offset === readerClock(arrival));
+}
+
 // When the trip starts and ends, on the sign.
 function showTimes({ forecasts }) {
   const [start, end] = [forecasts[0], forecasts.at(-1)];
-  // Which clock, if there are two, or if the reader has another.
-  const isOneClock = [start, end].every(({ arrival, offset }) => offset === start.offset && offset === readerClock(arrival));
-  const zoneOf = (point) => (isOneClock ? '' : nameZone(point, 'short'));
+  const zoneOf = (point) => (isOneClock([start, end]) ? '' : nameZone(point, 'short'));
   const fillTime = (id, name, point) => $(id).replaceChildren(add(null, 'small', '', `${name} ${formatDay(point)}`), ' ', add(null, 'strong', '', formatClock(point)), ' ', add(null, 'small', 'zone', zoneOf(point)));
   fillTime('leave', 'Leave', start);
   fillTime('arrive', 'Arrive', end);
@@ -1974,9 +1978,37 @@ function showTimes({ forecasts }) {
   $('field-clock').textContent = start.offset === readerClock(start.arrival) ? '' : `, by your clock${name && ` (${name})`}`;
 }
 
+// The times that are better than the one on show, each with what it costs. A tap takes
+// the best time of a window.
+function showOffers(offers, shown, units) {
+  const [start] = shown.forecasts;
+  const at = (departure) => ({ arrival: departure, offset: clockOf(start)(departure), zone: start.zone });
+  // The day once, unless it is another one there.
+  const after = (first, then) => (formatDay(first) === formatDay(then) ? formatClock(then) : formatTime(then));
+  offerButtons.forEach((button, i) => {
+    const offer = offers[i];
+    button.hidden = !offer;
+    if (!offer) return;
+    button.value = offer.departure;
+    const { window, forecasts } = offer;
+    const about = nameBetter(worstOf(shown.forecasts), offer, units, { alerts: alertsFor(shown, forecasts), alertsNow: alertsFor(shown, shown.forecasts), isUnknown: shown.official.missing > 0 && shown.official.outside < shown.forecasts.length });
+    const [from, to] = window ? [at(window.from), at(window.to)] : [forecasts[0], forecasts[0]];
+    const [leaving, arriving] = [forecasts[0], forecasts.at(-1)];
+    const zoneOf = (point) => (isOneClock([from, to, leaving, arriving]) ? '' : ` ${nameZone(point, 'short')}`.trimEnd());
+    // The clock at the start is named once, unless it changes in between.
+    const zoneAgain = (point) => (from.offset === to.offset ? '' : zoneOf(point));
+    const time = window ? `between ${formatTime(from)}${zoneAgain(from)} and ${after(from, to)}${zoneOf(to)}` : `${formatTime(from)}${zoneOf(from)}`;
+    button.textContent = i === 0 ? `Leave ${time} instead ` : `Or ${time} `;
+    // When that is, for a window.
+    const best = window && `Best at ${after(from, leaving)}${zoneAgain(leaving)}, to arrive ${after(from, arriving)}${zoneOf(arriving)}. `;
+    add(button, 'span', '', `${best ?? ''}${about}`);
+  });
+}
+
 function show(kept) {
+  const { plan, answers, drive } = kept;
   const shown = viewOf(kept);
-  const { stops, routes, route, forecasts, road, pauses, better, hoursCompared, isUnderWay, isByArrival, arriveBy: wanted, isOffline } = shown;
+  const { stops, routes, route, forecasts, road, pauses, hoursCompared, isUnderWay, isByArrival, arriveBy: wanted, isOffline } = shown;
   const units = chosenUnits();
   const { lines } = linesOf(shown);
   $('rules-note').hidden = lines.length === 0;
@@ -2001,12 +2033,10 @@ function show(kept) {
   showVerdict(shown, units);
   const alerts = alertsFor(shown, forecasts);
   showAlerts(shown, units);
-  $('advice').textContent = isOffline || better ? '' : isUnderWay ? 'This trip has already started.' : shown.official.isPending ? '' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
-  $('leave-later').hidden = !better;
-  if (better) {
-    $('leave-later').textContent = `Leave ${formatTime(better.forecasts[0])} instead `;
-    add($('leave-later'), 'span', '', nameBetter(worst, better, units, { alerts: alertsFor(shown, better.forecasts), alertsNow: alerts, isUnknown: shown.official.missing > 0 && shown.official.outside < forecasts.length }));
-  }
+  if (!isOffline) showSlider(kept);
+  const offers = isOffline ? [] : goodTimes(plan, answers, drive, slides);
+  showOffers(offers, shown, units);
+  $('advice').textContent = isOffline || offers.length ? '' : isUnderWay ? 'This trip has already started.' : shown.official.isPending ? '' : advise(worst, hoursCompared, alerts.length > 0, isByArrival);
   // What was asked for stays, though the drive can end a minute before it.
   if (!wanted) $('arrive-by').value = toField(forecasts.at(-1));
   $('open-times').hidden = isOffline;
@@ -2015,7 +2045,6 @@ function show(kept) {
   if (isOffline) showStopKinds(false);
   $('slider').hidden = isOffline;
   if (!isOffline) {
-    showSlider(kept);
     showChosen(shown);
     showLeaveTable(shown);
   }

@@ -1,6 +1,6 @@
 ---
 title: Show the good times to leave as windows
-status: ready
+status: done
 owner: claude
 depends: 0046, 0051, 0070
 ---
@@ -13,9 +13,9 @@ Priority: Medium. Covers Opportunity: departure windows of the [review roadmap](
 
 ## Acceptance criteria
 
-- [ ] Good times in a row become one window, with the same levels as the slider
-- [ ] It says what it costs, such as arriving after dark
-- [ ] At most two windows show, and none if there is none
+- [x] Good times in a row become one window, with the same levels as the slider
+- [x] It says what it costs, such as arriving after dark
+- [x] At most two windows show, and none if there is none
 
 ## How to check
 

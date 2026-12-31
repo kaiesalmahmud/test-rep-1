@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks, departureFor } from '../site/js/leave.js';
+import { leaveTable, slideRange, fitsSlide, closestSlide, slideLevels, slideSigns, slideTicks, goodWindows, departureFor } from '../site/js/leave.js';
 import { offsetAt } from '../site/js/zones.js';
 
 const at = (text) => Date.parse(text) / 1000;
@@ -103,6 +103,14 @@ test('puts a sign on the worst stretches of the slider only', () => {
   // Even the narrowest slider has room for both: a sign is 14% of it with large text.
   assert.equal(slideSigns(parts([1, 20], [0, 22], [1, 27])).length, 2);
   assert.equal(slideSigns(parts([1, 20], [0, 22], [1, 25])).length, 1);
+});
+
+test('joins good times in a row into windows', () => {
+  const windows = (...levels) => goodWindows(levels.map((level, i) => ({ departure: i * 1800, level }))).map(({ from, to }) => [from / 1800, to / 1800]);
+  assert.deepEqual(windows(1, 0, 0, 0, 2, 0, 0), [[1, 3], [5, 6]]);
+  // A single time is no window, and neither is a rough one.
+  assert.deepEqual(windows(0, 1, 1, 0, 2), []);
+  assert.deepEqual(windows(), []);
 });
 
 test('has a tick at each three hours of the clock', () => {

@@ -6,10 +6,11 @@
 // - The answers: the weather of the places, the official alerts, and when they came.
 // - The drive: what follows from those two, for the page to draw.
 
-import { forecastsAt, compareTimes } from './weather.js';
+import { forecastsAt, compareTimes, bestIn } from './weather.js';
+import { gravestOf } from './advice.js';
 import { alertsAt } from './alerts.js';
 import { samplePoints } from './route.js';
-import { departureFor } from './leave.js';
+import { SLIDE_EVERY, departureFor, goodWindows } from './leave.js';
 import { pausesOf, shift, shiftStretch, withPauses } from './stops.js';
 import { offsetAt } from './zones.js';
 
@@ -40,6 +41,25 @@ export function betterFor({ departure, isByArrival, isUnderWay }, { places, offi
   if (official.isPending) return { better: null, hoursCompared: 0 };
   const found = compareTimes(samples, places, departure, { isEarlier: isByArrival, notBefore: now, alertsFor: (then) => alertsFor({ official, pauses }, then) });
   return isUnderWay ? { ...found, better: null } : found;
+}
+
+// What to offer instead of a rough drive, the best first: at most two times to leave, the
+// best ones of the good times in a row, which are their `window`. `times` are those of
+// the slider, with the level of each. Without any good time, only the `better` one is left.
+export function goodTimes(plan, { places, official }, { better, forecasts, samples, pauses }, times) {
+  const alertsOf = (then) => alertsFor({ official, pauses }, then);
+  const levelOf = (then) => gravestOf(then, alertsOf(then)).level;
+  if (official.isPending || plan.isUnderWay || levelOf(forecasts) === 0) return [];
+  // Later would miss the arrival that was asked for.
+  const inTime = times.filter(({ departure }) => !plan.isByArrival || departure <= plan.departure);
+  const windows = goodWindows(inTime);
+  const lists = windows.map(({ from, to }) => inTime.map(({ departure }) => departure).filter((departure) => departure >= from && departure <= to));
+  const offers = bestIn(lists, samples, places, plan.departure, alertsOf).flatMap((best, i) => (best ? [{ ...best, window: windows[i] }] : []));
+  // It can be a single good time, but the ones of the slider are half an hour apart, so
+  // next to a window it belongs to that.
+  const isApart = better && offers.every(({ window: { from, to } }) => better.departure < from - SLIDE_EVERY || better.departure > to + SLIDE_EVERY);
+  if (isApart && (!offers.length || levelOf(better.forecasts) === 0)) offers.push(better);
+  return offers.sort((a, b) => a.cost - b.cost).slice(0, 2);
 }
 
 // The alerts met on the drive, for this or another departure.

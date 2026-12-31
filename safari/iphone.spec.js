@@ -592,9 +592,9 @@ test('says what to expect at a better time to leave', async ({ page, context }) 
     return route.fulfill({ json: places });
   });
   await showTrip(page);
-  const later = page.getByRole('button', { name: /^Leave Mon\s10:00\sPM instead No rough weather, all in the dark$/ });
+  const later = page.getByRole('button', { name: /^Leave between Mon\s9:30\sPM and Tue\s9:00\sAM instead Best at 9:30\sPM, to arrive Tue\s12:30\sAM\. No rough weather, all in the dark$/ });
   await later.tap();
-  await expect(page.locator('#leave')).toContainText('Leave Mon 10:00 PM');
+  await expect(page.locator('#leave')).toContainText('Leave Mon 9:30 PM');
   await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
 });
 
@@ -712,12 +712,51 @@ async function standInStorm(context, features) {
 }
 const STORM = { properties: { id: '1', event: 'Winter Storm Warning', messageType: 'Alert', severity: 'Severe', senderName: 'NWS Example', onset: '2027-01-11T19:30:00Z', ends: '2027-01-11T23:00:00Z', description: 'Made up.' } };
 
+test('offers at most two windows of good times, and takes the best one of each', async ({ page, context }) => {
+  // It rains until 1 PM, from 6 to 8 PM and from midnight to 2 AM there: three dry times are left.
+  const from = Date.parse('2027-01-11T06:00:00Z') / 1000;
+  const wet = [[0, 13], [18, 20], [24, 26]];
+  await context.route(isForecast, (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const { hourly } of places) hourly.weather_code = hourly.time.map((time) => (wet.some(([a, b]) => time >= from + a * 3600 && time < from + b * 3600) ? 63 : 1));
+    return route.fulfill({ json: places });
+  });
+  await showTrip(page);
+  const [first, second] = [page.locator('#leave-later'), page.locator('#leave-other')];
+  await expect(first).toHaveText(/^Leave between Mon\s1:00\sPM and 2:30\sPM instead Best at 1:00\sPM, to arrive 4:00\sPM\. No rough weather$/);
+  await expect(second).toHaveText(/^Or between Mon\s8:00\sPM and 8:30\sPM Best at 8:00\sPM, to arrive 11:00\sPM\. No rough weather, all in the dark$/);
+  await expect(page.locator('#advice')).toBeEmpty();
+  // They stand for the times on the slider, and go while that is moved.
+  await page.locator('#slide').evaluate((slider) => { slider.value = Number(slider.value) + 1; slider.dispatchEvent(new Event('input')); });
+  await expect(first).toBeHidden();
+  await expect(second).toBeHidden();
+  await page.locator('#slide').evaluate((slider) => slider.dispatchEvent(new Event('change')));
+  await second.tap();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 8:00 PM');
+  await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
+  // And none are needed any more.
+  await expect(first).toBeHidden();
+  await expect(second).toBeHidden();
+});
+
+test('names both clocks for a better time where the drive ends by another one', async ({ page, context }) => {
+  const dryFrom = Date.parse('2027-01-11T17:00:00Z') / 1000;
+  await context.route(isForecast, (route) => {
+    const places = forecast(new URL(route.request().url()).searchParams);
+    for (const { hourly } of places) hourly.weather_code = hourly.time.map((time) => (time >= dryFrom ? 1 : 63));
+    for (const place of places.slice(-2)) Object.assign(place, { timezone: 'America/Denver', utc_offset_seconds: -7 * 3600 });
+    return route.fulfill({ json: places });
+  });
+  await showTrip(page);
+  await expect(page.locator('#leave-later')).toHaveText(/^Leave between Mon\s11:00\sAM and Tue\s9:00\sAM CST instead Best at 11:00\sAM, to arrive 1:00\sPM MST\. No rough weather$/);
+});
+
 test('does not suggest a dry drive that ends in an official warning', async ({ page, context }) => {
   await standInStorm(context, [STORM]);
   await showTrip(page);
   // Leaving at 10 AM would miss the rain and arrive half an hour before the warning.
-  await page.getByRole('button', { name: /^Leave Mon\s4:00\sPM instead No rough weather, more in the dark$/ }).tap();
-  await expect(page.locator('#leave')).toContainText('Leave Mon 4:00 PM');
+  await page.getByRole('button', { name: /^Leave between Mon\s3:30\sPM and Tue\s9:00\sAM instead Best at 3:30\sPM, to arrive 6:30\sPM\. No rough weather, more in the dark$/ }).tap();
+  await expect(page.locator('#leave')).toContainText('Leave Mon 3:30 PM');
   await expect(page.locator('#verdict')).toHaveText('No rough weather expected');
 });
 
@@ -727,7 +766,7 @@ test('looks for a better time again after another time was chosen', async ({ pag
   await page.getByRole('button', { name: 'Compare times or set arrival' }).tap();
   await page.getByRole('button', { name: /^Leave Mon\s12:00\sPM: Hazardous$/ }).tap();
   await expect(page.locator('#verdict')).toHaveText('Winter Storm Warning');
-  await expect(page.locator('#leave-later')).toHaveText(/^Leave Mon\s4:00\sPM instead No rough weather, misses the Winter Storm Warning, more in the dark$/);
+  await expect(page.locator('#leave-later')).toHaveText(/^Leave between Mon\s3:30\sPM and Tue\s9:00\sAM instead Best at 3:30\sPM, to arrive 6:30\sPM\. No rough weather, misses the Winter Storm Warning, more in the dark$/);
   // The same goes for a trip planned by its arrival, which can only leave earlier.
   await page.locator('#arrive-by').fill('2027-01-11T14:00');
   await page.getByRole('button', { name: 'Set', exact: true }).tap();
@@ -736,7 +775,7 @@ test('looks for a better time again after another time was chosen', async ({ pag
 });
 
 // 35 minutes there move the arrival into the warning, and at 3 PM out of it again.
-const AFTER_STOP = /^Leave Mon\s3:00\sPM instead No rough weather, misses the Winter Storm Warning, more in the dark$/;
+const AFTER_STOP = /^Leave between Mon\s2:30\sPM and Tue\s9:00\sAM instead Best at 2:30\sPM, to arrive 6:05\sPM\. No rough weather, misses the Winter Storm Warning$/;
 
 test('counts the time at a stop that is added when it looks for a better time', async ({ page, context }) => {
   await standInStorm(context, [STORM]);
@@ -764,7 +803,7 @@ test('does not call alerts unknown where there are none to know', async ({ page,
     : route.abort()));
   await showTrip(page);
   await expect(page.locator('#alerts-status')).toHaveText('Official alerts cover the United States only.');
-  await expect(page.locator('#leave-later')).toHaveText(/instead No rough weather$/);
+  await expect(page.locator('#leave-later')).toHaveText(/^Leave between Mon\s9:30\sAM and Tue\s9:00\sAM instead Best at 9:30\sAM, to arrive 12:30\sPM\. No rough weather$/);
 });
 
 const isAlerts = (url) => url.hostname === 'api.weather.gov';

@@ -47,22 +47,53 @@ export function forecastsAt(samples, places, departure) {
 // hours of its drive are `dark`, and how many `moreDark` than now. `hoursCompared` is
 // how far the forecast or the clock allowed.
 export function compareTimes(samples, places, departure, { isEarlier = false, notBefore = -Infinity, alertsFor = () => [] } = {}) {
-  const now = forecastsAt(samples, places, departure);
-  const [riskNow, darkNow] = [totalRisk(now, alertsFor(now)), hoursInDark(now)];
+  const { judge, riskNow } = judgeFrom(samples, places, departure, alertsFor);
   let best = { cost: Infinity };
   let hoursCompared = 0;
   for (let hours = 1; hours <= MOST_HOURS[isEarlier ? 'earlier' : 'later']; hours++) {
     const other = departure + (isEarlier ? -hours : hours) * HOUR;
-    const forecasts = other < notBefore ? null : forecastsAt(samples, places, other);
-    if (!forecasts) break;
+    const found = other < notBefore ? null : judge(other);
+    if (!found) break;
     hoursCompared = hours;
-    const dark = hoursInDark(forecasts);
-    const moreDark = Math.max(0, dark - darkNow);
-    const risk = totalRisk(forecasts, alertsFor(forecasts)) + moreDark * DARK_HOUR;
-    const cost = risk + hours / HOURS_PER_POINT;
-    if (risk < riskNow && cost < best.cost) best = { hours, isEarlier, departure: other, forecasts, dark, moreDark, cost };
+    if (found.risk < riskNow && found.cost < best.cost) best = { hours, isEarlier, ...found };
   }
   return { better: best.hours ? best : null, hoursCompared };
+}
+
+// The best time to leave in each of some lists of them, by the same measure. Null for a
+// list where none beats this departure.
+export function bestIn(lists, samples, places, departure, alertsFor = () => []) {
+  if (!lists.length) return [];
+  const { judge, riskNow, waitCost } = judgeFrom(samples, places, departure, alertsFor);
+  return lists.map((times) => {
+    let best = null;
+    for (const other of [...times].sort((a, b) => waitCost(a) - waitCost(b))) {
+      // Every other one costs at least the wait for it.
+      if (best && waitCost(other) >= best.cost) break;
+      const found = judge(other);
+      if (found?.risk < riskNow && found.cost < (best?.cost ?? Infinity)) best = found;
+    }
+    return best;
+  });
+}
+
+// What another departure than this one costs. Null without a forecast.
+function judgeFrom(samples, places, departure, alertsFor) {
+  const now = forecastsAt(samples, places, departure);
+  const darkNow = hoursInDark(now);
+  const waitCost = (other) => Math.abs(other - departure) / HOUR / HOURS_PER_POINT;
+  return {
+    waitCost,
+    riskNow: totalRisk(now, alertsFor(now)),
+    judge(other) {
+      const forecasts = forecastsAt(samples, places, other);
+      if (!forecasts) return null;
+      const dark = hoursInDark(forecasts);
+      const moreDark = Math.max(0, dark - darkNow);
+      const risk = totalRisk(forecasts, alertsFor(forecasts)) + moreDark * DARK_HOUR;
+      return { departure: other, forecasts, dark, moreDark, risk, cost: risk + waitCost(other) };
+    },
+  };
 }
 
 // One hazardous point outweighs any number that only need care, so a drive with less

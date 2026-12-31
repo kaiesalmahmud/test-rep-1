@@ -4,7 +4,7 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 const EVERY = 3 * HOUR;
 const MOST_DAYS = 7;
-const SLIDE_EVERY = HOUR / 2;
+export const SLIDE_EVERY = HOUR / 2;
 const SIGN_GAP = 14; // Percent of the slider that one sign takes.
 
 // Days of times to leave, by the clock at the start. `offsetAt(seconds)` is how
@@ -69,6 +69,17 @@ export function slideSigns(parts) {
     if (signs.every((other) => Math.abs(other.at - at) >= SIGN_GAP)) signs.push({ level, at });
   }
   return signs.sort((a, b) => a.at - b.at);
+}
+
+// The good times in a row, from the first to the last one. A single time is no window.
+export function goodWindows(times) {
+  const windows = [];
+  times.forEach(({ departure, level }, i) => {
+    if (level !== 0) return;
+    if (times[i - 1]?.level === 0) windows.at(-1).to = departure;
+    else windows.push({ from: departure, to: departure });
+  });
+  return windows.filter(({ from, to }) => to > from);
 }
 
 // Where the slider has a tick, in percent of its length: at each three hours of the
