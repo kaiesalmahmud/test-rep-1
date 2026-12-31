@@ -35,9 +35,28 @@ jobs:
       - run: npx playwright install --with-deps webkit
       - run: npm run test:safari
 
-  deploy:
+  # Runs of several merges in a row can end in any order. Only the newest goes on to publish.
+  # Older ones stay out of the queue there, where GitHub drops the one that waits for a later one.
+  newest:
     needs: [check, safari]
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      is-newest: ${{ steps.compare.outputs.is-newest }}
+    steps:
+      - id: compare
+        run: |
+          main=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main)
+          if [ "${main%%[[:space:]]*}" = "$GITHUB_SHA" ]; then
+            echo "is-newest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not published, because main has a newer merge."
+          fi
+
+  deploy:
+    needs: newest
+    if: needs.newest.outputs.is-newest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
