@@ -1759,11 +1759,20 @@ test('shows the page with its map again when the browser closes the large one by
 test('says over the large map what the page behind it says', async ({ page, context }) => {
   const release = await holdAlerts(context, [TORNADO]);
   await showTrip(page);
+  await showWaffles(page);
+  await expect(page.locator('#waffle-note')).not.toBeEmpty();
   await page.getByRole('button', { name: 'Open map' }).tap();
   const news = page.getByRole('dialog').getByRole('status');
   await expect(news).toBeEmpty();
   release();
+  // Without the note on the stops, which was there before.
   await expect(news).toHaveText('Official alert: Tornado Warning');
+  // It stays when another message goes, and makes room for the next.
+  const say = (id, text) => page.locator(id).evaluate((status, words) => { status.textContent = words; }, text);
+  await say('#waffle-note', '');
+  await expect(news).toHaveText('Official alert: Tornado Warning');
+  await say('#update-status', 'Could not update.');
+  await expect(news).toHaveText('Could not update.');
   await page.getByRole('button', { name: 'Close map' }).tap();
   await expect(page.locator('#map-news')).toBeEmpty();
 });

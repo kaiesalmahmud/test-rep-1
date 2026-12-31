@@ -1879,10 +1879,15 @@ function addSizeButton() {
   // It may also close without asking.
   $('large-map').addEventListener('close', () => $('large-map').open || resizeMap(false));
   // What the page behind it says cannot be heard, so the dialog says it too.
-  const news = new MutationObserver((changes) => {
-    if ($('large-map').open) $('map-news').textContent = [...new Set(changes.map(({ target }) => target.textContent))].filter(Boolean).join(' ');
+  const said = new Map([...document.querySelectorAll('main [role="status"]')].map((status) => [status, status.textContent]));
+  const news = new MutationObserver(() => {
+    // Drawing the trip again writes the same words again, which is no news.
+    const fresh = [...said].filter(([status, text]) => status.textContent !== text).map(([status]) => status);
+    for (const status of fresh) said.set(status, status.textContent);
+    const texts = fresh.map((status) => status.textContent).filter(Boolean);
+    if ($('large-map').open && texts.length) $('map-news').replaceChildren(...texts.map((text) => add(null, 'p', '', text)));
   });
-  for (const status of document.querySelectorAll('main [role="status"]')) news.observe(status, { childList: true });
+  for (const status of said.keys()) news.observe(status, { childList: true });
   resizeMap(false);
 }
 
