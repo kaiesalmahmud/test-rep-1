@@ -380,7 +380,10 @@ function dropErrands(kept) {
 
 // Asks until the errand is dropped, or its own time is up. Older browsers know only the time.
 function askFor({ signal }) {
-  return (url, options) => fetch(url, { ...options, signal: AbortSignal.any?.([signal, options.signal]) ?? options.signal });
+  return async (url, options) => {
+    signal.throwIfAborted();
+    return fetch(url, { ...options, signal: AbortSignal.any?.([signal, options.signal]) ?? options.signal });
+  };
 }
 
 function nameFailure(error) {
@@ -655,7 +658,7 @@ async function update() {
   updating = shown;
   $('update-status').textContent = 'Updating…';
   showAge();
-  const { route, samples, forecasts, official, errand } = shown;
+  const { route, samples, forecasts, errand } = shown;
   const answers = await Promise.all([
     getForecasts(samples, forecasts[0].arrival, askFor(errand)),
     getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)),
@@ -663,6 +666,8 @@ async function update() {
   if (updating === shown) updating = null;
   if (trip !== shown) return;
   // Known alerts stay until every question is answered, since the open one may be theirs.
+  // They can have come in the meantime.
+  const { official } = shown;
   const isKnown = answers && (!answers[1].missing || official.isPending || (!official.alerts.length && answers[1].missing <= official.missing));
   const isDone = isKnown && showUpdate(...answers);
   $('update-status').textContent = isDone ? '' : 'Could not update.';
@@ -890,6 +895,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     let { departure } = chosen;
     if (isOld && !isUpdate) setDeparture(departure);
     const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared, askFor(errand), isOpened && opened.isShared);
+    if (id !== request) return;
     const timed = timeTrip({ stops, route });
     // On another route, the time to arrive that was asked for stays, if it still can.
     const wanted = isUnderWay || isOld ? null : found?.arriveBy;
@@ -897,12 +903,10 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     const leaving = wanted ? leavingFor(wanted, found, timed.samples.at(-1).time) : null;
     const isByArrival = leaving !== null && leaving >= now;
     if (wanted) departure = isByArrival ? leaving : now;
-    if (id === request) {
-      // Until it is on show, the one that is stays the last.
-      if (!isUpdate) lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
-      if (isUpdate && found) $('progress').textContent = 'Getting the forecast…';
-      else say('Getting the forecast…');
-    }
+    // Until it is on show, the one that is stays the last.
+    if (!isUpdate) lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
+    if (isUpdate && found) $('progress').textContent = 'Getting the forecast…';
+    else say('Getting the forecast…');
     // Alerts keep to the driving times, since the stops can change.
     let official = NOT_YET;
     const asked = getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)).then((answer) => (official = answer));

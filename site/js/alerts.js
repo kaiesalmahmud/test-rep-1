@@ -99,7 +99,7 @@ export function isTooEarly(departure, now) {
 export function describeAlerts(alerts, { asked, missing, outside, isPending, isAbroad, isOffline, isEarly }) {
   if (isPending) return 'Checking official alerts…';
   const notes = [];
-  const isPart = alerts.length > 0 || missing + outside < asked;
+  const isPart = alerts.length > 0 || (missing > 0 && missing + outside < asked);
   if (isAbroad) notes.push('Official alerts cover the United States only.');
   else if (missing || (isOffline && !alerts.length)) notes.push(`${isPart ? 'Some' : 'Official'} alerts could not be checked. See weather.gov before you leave.`);
   else if (isEarly) notes.push(`Too early for ${alerts.length ? 'other' : 'official'} alerts.`);

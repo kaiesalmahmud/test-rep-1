@@ -552,6 +552,53 @@ test('says what to do when the forecast never comes', async ({ page, context }) 
   await expect(page.locator('#status')).toHaveText('The map or weather service takes too long to answer. Try again in a minute.');
 });
 
+test('keeps the alerts that came while an update was on its way, and failed', async ({ page, context }) => {
+  const release = await holdAlerts(context, [TORNADO]);
+  await showTrip(page);
+  await expect(page.locator('#alerts-status')).toHaveText('Checking official alerts…');
+  // The update gets no alerts, and its forecast only after the first alerts are in.
+  await context.route(isAlerts, (route) => route.abort());
+  let answer;
+  const held = new Promise((resolve) => { answer = resolve; });
+  await context.route(isForecast, async (route) => {
+    await held;
+    await route.fulfill({ json: forecast(new URL(route.request().url()).searchParams) });
+  });
+  await waitMinutes(page, 90);
+  await comeBack(page);
+  await expect(page.locator('#update-status')).toHaveText('Updating…');
+  release();
+  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+  answer();
+  await expect(page.locator('#update-status')).toHaveText('Could not update.');
+  await expect(page.locator('#alert-first')).toContainText('Tornado Warning');
+});
+
+for (const isAnswered of [true, false]) {
+  test(`asks nothing more for a trip that was left while its route ${isAnswered ? 'was on its way' : 'failed'}`, async ({ page, context }) => {
+    // As in a browser that cannot drop a request that is under way.
+    await page.evaluate(() => { AbortSignal.any = undefined; });
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    const isRoute = (url) => url.href.startsWith('https://valhalla1.openstreetmap.de/route');
+    await context.route(isRoute, async (route) => {
+      await held;
+      await (isAnswered ? route.fulfill({ json: drive() }) : route.abort());
+    });
+    await typeLink(page, FULL_LINK);
+    const asked = page.waitForRequest((request) => isRoute(new URL(request.url())));
+    await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
+    await asked;
+    const later = [];
+    page.on('request', (request) => { if (!request.url().startsWith('http://localhost')) later.push(request.url()); });
+    await page.evaluate(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+    release();
+    await page.waitForTimeout(300);
+    expect(later).toEqual([]);
+    await expect(page.locator('#status')).toBeEmpty();
+  });
+}
+
 test('says when the official alerts of a better time are not known', async ({ page, context }) => {
   await standInStorm(context, []);
   await context.route((url) => url.hostname === 'api.weather.gov', (route) => route.abort());
