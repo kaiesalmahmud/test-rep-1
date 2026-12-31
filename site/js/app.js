@@ -160,7 +160,8 @@ $('type-link').addEventListener('click', () => {
   $('link').focus();
 });
 $('departure').addEventListener('input', () => { isTiming = true; });
-$('departure').addEventListener('focus', moveLatest);
+// It may have had the focus all along.
+for (const use of ['focus', 'pointerdown', 'keydown']) $('departure').addEventListener(use, moveLatest);
 $('set-leaving').addEventListener('click', () => {
   leaveNow();
   isTiming = true;

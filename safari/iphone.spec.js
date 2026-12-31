@@ -507,8 +507,9 @@ test('keeps a time that was chosen, and offers the days that there are by now', 
   await expect(leaving).toHaveAttribute('max', '2027-01-25T09:45');
   await leaving.fill('2027-01-11T10:30');
   await waitMinutes(page, 24 * 60);
-  await leaving.blur();
-  await leaving.focus();
+  // The field was never left, so it does not get the focus again.
+  await expect(leaving).toBeFocused();
+  await leaving.press('Shift');
   await expect(leaving).toHaveAttribute('max', '2027-01-26T09:00');
   await waitMinutes(page, 80);
   await typeLink(page, FULL_LINK);
