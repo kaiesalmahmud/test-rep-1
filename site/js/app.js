@@ -35,6 +35,8 @@ const imperial = { temperature: (c) => `${Math.round(c * 1.8 + 32)}°F`, speed: 
 
 // Where the map lies on a computer. On a phone, a small one stands below the road.
 const isWide = matchMedia('(min-width: 60rem)');
+// Room for the map beside the road.
+const isRoomy = matchMedia('(min-width: 80rem)');
 const mapPlace = $('map-space').previousElementSibling;
 let mapOpener;
 let map;
@@ -2034,7 +2036,7 @@ function draw(points, forecasts, light, route, pieces) {
   if (!window.L) return;
   if (!map) {
     placeMap();
-    isWide.addEventListener('change', placeMap);
+    for (const size of [isWide, isRoomy]) size.addEventListener('change', placeMap);
     map = L.map('map', { scrollWheelZoom: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -2077,8 +2079,14 @@ function fitMap() {
   // The small map has only its button at the top.
   if ($('map').inert) map.fitBounds(fitted.bounds, { paddingTopLeft: [28, 64], paddingBottomRight: [28, 36], ...now });
   // The buttons of the large one lie along the top and the key along the bottom, so
-  // the route is fitted between them.
-  else map.fitBounds(fitted.bounds, { paddingTopLeft: [24, 48], paddingBottomRight: [24, $('map-key').offsetHeight + parseFloat(getComputedStyle($('map-key')).marginBottom) + 20], ...now });
+  // the route is fitted between them, with room for its round signs.
+  else {
+    const around = $('map').getBoundingClientRect();
+    const top = Math.max(...[...$('map').querySelectorAll('.leaflet-top > *')].map((part) => part.getBoundingClientRect().bottom)) - around.top;
+    const bottom = around.bottom - $('map-key').getBoundingClientRect().top;
+    const room = MARKER_SIZE / 2 + 8;
+    map.fitBounds(fitted.bounds, { paddingTopLeft: [room, top + room], paddingBottomRight: [room, bottom + room], ...now });
+  }
   Object.assign(fitted, { center: map.getCenter(), zoom: map.getZoom() });
 }
 
@@ -2148,7 +2156,8 @@ function showKey(names, colors) {
 function placeMap() {
   const space = $('map-space');
   const used = document.activeElement;
-  if (isWide.matches) mapPlace.after(space);
+  if (isRoomy.matches) $('panel').after(space);
+  else if (isWide.matches) mapPlace.after(space);
   else $('notes').prepend(space);
   lockMap();
   // Moving an element takes the focus from what is in it.

@@ -1938,6 +1938,46 @@ test('has a small map of the drive, which opens the large one', async ({ page })
   await expect(peek).toBeFocused();
 });
 
+for (const [width, height] of [[1024, 768], [1280, 720], [1366, 768], [1920, 1080]]) {
+  test(`keeps the route clear of the buttons and the key of the map on a window of ${width} by ${height}`, async ({ page }) => {
+    await showTrip(page);
+    const map = page.locator('#map');
+    // Between two sizes that lay the page out in other ways.
+    for (const size of [{ width, height }, { width: 1000, height: 700 }, { width: 1500, height: 900 }, { width, height }]) {
+      await page.setViewportSize(size);
+      await expectWholeRoute(map);
+      await expect.poll(() => map.evaluate((element) => {
+        const boxes = (what) => [...element.querySelectorAll(what)].map((part) => part.getBoundingClientRect()).filter((box) => box.width);
+        const covers = boxes('.leaflet-control');
+        // The outline of the pins, since a route can run anywhere between them.
+        const pins = boxes('.leaflet-marker-icon');
+        const [left, right, top, bottom] = [Math.min(...pins.map((pin) => pin.left)), Math.max(...pins.map((pin) => pin.right)), Math.min(...pins.map((pin) => pin.top)), Math.max(...pins.map((pin) => pin.bottom))];
+        return covers.filter((box) => box.left < right && box.right > left && box.top < bottom && box.bottom > top).length;
+      }), `parts of the map over the route at ${size.width}`).toBe(0);
+    }
+    if (width < 1280) return;
+    // Everything that answers “is it safe to go” is in sight at once.
+    const at = (id) => page.locator(id).boundingBox();
+    for (const id of ['#sign', '#answer', '#slider', '#map', '#map-key']) {
+      const { y, height: tall } = await at(id);
+      expect(y, id).toBeGreaterThanOrEqual(0);
+      expect(y + tall, id).toBeLessThanOrEqual(height);
+    }
+    const [panel, drive, space] = [await at('#panel'), await at('#drive'), await at('#map-space')];
+    expect(drive.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
+    expect(space.x).toBeGreaterThanOrEqual(drive.x + drive.width - 1);
+    expect(space.width).toBeGreaterThan(250);
+    expect((await at('#road > li:first-child > :last-child')).width, 'the words of the road').toBeGreaterThan(290);
+    // The map stays beside the road, however far that goes.
+    await page.evaluate(() => {
+      document.getElementById('road').style.paddingBottom = '3000px';
+      scrollTo(0, 2500);
+    });
+    await expect(map).toBeInViewport({ ratio: 1 });
+    await expectNoSidewaysScroll(page);
+  });
+}
+
 test('has the map below the tools on a wide screen, and the small one again on a narrow one', async ({ page }) => {
   const { width, height } = page.viewportSize();
   await showTrip(page);
