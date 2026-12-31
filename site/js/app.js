@@ -785,10 +785,12 @@ async function update() {
   $('update-status').textContent = 'Updating…';
   showAge();
   const { plan: { route, departure }, drive: { samples }, errand } = shown;
+  let isGivenUp = false;
   const answers = await Promise.all([
     getForecasts(samples, departure, askFor(errand)),
-    askAlerts(route, errand),
+    askAlerts(route, errand, () => !isGivenUp),
   ]).catch(() => null);
+  isGivenUp = true;
   if (updating === shown) updating = null;
   if (trip !== shown) return;
   // Known alerts stay until every question is answered, since the open one may be theirs.
@@ -1292,8 +1294,8 @@ async function findRoutes(say, position, shared, ask, isStartShared) {
 }
 
 // Shows the alerts once they are known, which can be long after the forecast.
-// A page that is left sees its questions fail, which says nothing about the alerts. If it
-// comes back as it was, they are asked again.
+// A page that is left sees its questions fail, which says nothing about their answers. If
+// it comes back as it was, what has failed is asked again while it `isWanted`.
 let leavings = 0;
 let comeBack;
 let isBack;
@@ -1302,15 +1304,33 @@ addEventListener('pagehide', () => {
   isBack = new Promise((resolve) => { comeBack = resolve; });
 });
 addEventListener('pageshow', () => comeBack?.());
-async function askAlerts(route, errand) {
+async function askAgain(ask, hasFailed, isWanted) {
   const before = leavings;
-  const official = await getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand));
-  if (!official.missing) return official;
+  const answer = await ask();
+  if (!hasFailed(answer) || !isWanted()) return answer;
   // Safari lets them fail a moment before the page knows that it is left.
   await new Promise((resolve) => { setTimeout(resolve, 300); });
-  if (leavings === before) return official;
+  if (leavings === before) return answer;
   await isBack;
-  return askAlerts(route, errand);
+  return isWanted() ? askAgain(ask, hasFailed, isWanted) : answer;
+}
+
+const askAlerts = (route, errand, isWanted = () => true) => askAgain(
+  () => getAlerts(route.points, samplePoints(route.points, route.duration), askFor(errand)),
+  ({ missing }) => missing > 0,
+  () => isWanted() && !errand.signal.aborted,
+);
+
+// Calls `found` with each detour, and at the end with null for those that cannot be measured.
+async function askDetours({ plan: { route, avoid }, errand }, places, found, isShown) {
+  let left = places;
+  await askAgain(async () => {
+    const missed = [];
+    await measureDetours(route.points, left, avoid, (place, seconds) => (seconds === null ? missed.push(place) : found(place, seconds)), isShown, askFor(errand));
+    left = missed;
+    return missed;
+  }, (missed) => missed.length > 0, isShown);
+  if (isShown()) for (const place of left) found(place, null);
 }
 
 async function addAlerts(shown, asked) {
@@ -1578,7 +1598,7 @@ function chosenUnits() {
 async function addWaffles(shown) {
   if (shown.isOffline) return;
   const id = ++waffleRequest;
-  const { route, avoid } = shown.plan;
+  const { route } = shown.plan;
   const isShown = () => id === waffleRequest;
   if (shown.plan.kinds.waffles && !route.waffles) {
     $('waffle-note').textContent = '';
@@ -1605,12 +1625,12 @@ async function addWaffles(shown) {
   // Null means it was tried and cannot be measured.
   const unknown = route.waffles.filter((place) => place.detour === undefined);
   if (!unknown.length) return;
-  await measureDetours(route.points, unknown, avoid, (place, seconds) => {
+  await askDetours(shown, unknown, (place, seconds) => {
     place.detour = seconds;
     if (place.chosen && countChanged(shown)) return;
     detourLines.get(place).textContent = nameDetour(place);
     showStopPlan(shown.plan);
-  }, isShown, askFor(shown.errand));
+  }, isShown);
   if (!isShown() || countChanged(shown)) return;
   showSince(shown);
   keepSaved(shown);
@@ -1621,7 +1641,7 @@ async function addWaffles(shown) {
 async function addScenic(shown) {
   if (shown.isOffline) return;
   const id = ++scenicRequest;
-  const { route, avoid } = shown.plan;
+  const { route } = shown.plan;
   const isShown = () => id === scenicRequest;
   if (shown.plan.kinds.scenic && !route.scenic) {
     $('scenic-note').textContent = '';
@@ -1647,7 +1667,7 @@ async function addScenic(shown) {
   if (!shown.plan.kinds.scenic) return;
   const unknown = route.scenic.filter((place) => place.detour === undefined);
   if (!unknown.length) return;
-  await measureDetours(route.points, unknown, avoid, (place, seconds) => { place.detour = seconds; }, isShown, askFor(shown.errand));
+  await askDetours(shown, unknown, (place, seconds) => { place.detour = seconds; }, isShown);
   if (!isShown() || countChanged(shown)) return;
   showPlaces(shown);
   showSince(shown);

@@ -1797,6 +1797,50 @@ test.describe('a saved trip whose weather got worse', () => {
     await expect(page.locator('#since')).toHaveText(WORSE);
   });
 
+  for (const [kind, id, name] of [['Waffle House', '#show-waffles', /Midway/], ['scenic stop', '#show-scenic', /./]]) test(`measures the detour to a ${kind} again when the page comes back as it was`, async ({ page, context }) => {
+    await page.getByRole('button', { name: 'Stops', exact: true }).tap();
+    await page.locator('label', { has: page.locator(id) }).tap();
+    await page.locator('#road').getByRole('checkbox', { name }).first().tap();
+    await expect(page.locator('#road')).toContainText('+5\u00a0min\u00a0detour');
+    await saveAndLeave(page);
+    const kept = () => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).includes('Heavy snow'));
+    const held = [];
+    await context.route((url) => url.pathname === '/sources_to_targets', (route) => { held.push(route); });
+    await page.locator('#saved-list .open').tap();
+    await expect.poll(() => held.length).toBe(1);
+    await expect(page.locator('#alerts-status')).toContainText('No official alerts');
+    const turn = (type) => page.evaluate((one) => { dispatchEvent(new PageTransitionEvent(one, { persisted: true })); }, type);
+    await held[0].abort();
+    await turn('pagehide');
+    await page.waitForTimeout(600);
+    expect(await kept()).toBe(false);
+    await turn('pageshow');
+    await expect.poll(() => held.length).toBe(2);
+    await held[1].fallback();
+    await expect(page.locator('#since')).toHaveText(WORSE);
+    expect(await kept()).toBe(true);
+  });
+
+  test('asks for no alerts again for an update that was given up', async ({ page, context }) => {
+    await saveAndLeave(page);
+    await page.locator('#saved-list .open').tap();
+    await expect(page.locator('#since')).toHaveText(WORSE);
+    await waitMinutes(page, 245);
+    const [alerts, forecasts] = [[], []];
+    await context.route(isAlerts, (route) => { alerts.push(route); });
+    await context.route(isForecast, (route) => { forecasts.push(route); });
+    await comeBack(page);
+    await expect.poll(() => forecasts.length).toBe(1);
+    const asked = 8;
+    await expect.poll(() => alerts.length).toBe(asked);
+    await page.evaluate(() => { dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); });
+    for (const route of [...forecasts, ...alerts]) await route.abort();
+    await expect(page.locator('#update-status')).toHaveText('Could not update.');
+    await page.evaluate(() => { dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+    await page.waitForTimeout(600);
+    expect(alerts.length).toBe(asked);
+  });
+
   test('says so only for the same stops, and until it is updated', async ({ page }) => {
     await showWaffles(page);
     await page.getByRole('checkbox', { name: /Waffle House, Midway/ }).tap();
