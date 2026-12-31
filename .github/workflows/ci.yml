@@ -33,19 +33,17 @@ jobs:
           node-version: lts/*
       - run: sleep 60
 
-  deploy:
+  # Runs of several merges in a row can end in any order. Only the newest goes on to publish.
+  # Older ones stay out of the queue there, where GitHub drops the one that waits for a later one.
+  newest:
     needs: [safari]
     if: github.ref == 'refs/heads/claude/project-thread-nm2m2x-0062-trial'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
+    timeout-minutes: 5
+    outputs:
+      is-newest: ${{ steps.compare.outputs.is-newest }}
     steps:
-      # Runs of several merges in a row can end in any order. Only the newest is published, so
-      # there is no need for the runs to wait for each other, in which GitHub cancels some.
-      - id: newest
+      - id: compare
         run: |
           main=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/claude/project-thread-nm2m2x-0062-trial)
           if [ "${main%%[[:space:]]*}" = "$GITHUB_SHA" ]; then
@@ -53,5 +51,16 @@ jobs:
           else
             echo "::notice::Not published, because main has a newer merge."
           fi
-      - if: steps.newest.outputs.is-newest
-        run: echo PUBLISHED
+
+  deploy:
+    needs: newest
+    if: needs.newest.outputs.is-newest == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency: pages
+    steps:
+      - run: echo PUBLISHED
