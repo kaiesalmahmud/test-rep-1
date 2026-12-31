@@ -82,7 +82,7 @@ $('trip').addEventListener('submit', (event) => {
 });
 $('leave-later').addEventListener('click', () => {
   $('arrival-status').textContent = '';
-  pick(trip.better.departure, trip.isByArrival);
+  pick(trip.better.departure, trip.isByArrival ? trip.arriveBy : null);
   // The button may be gone now.
   $('places').focus({ preventScroll: true });
 });
@@ -481,10 +481,15 @@ async function copy(text) {
   }
 }
 
-function pick(departure, isByArrival) {
+// `wanted` is the time to arrive that was asked for, as in the field, if there is one.
+function pick(departure, wanted = null) {
   // The page now shows more than the shared link it was opened with.
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-  return leaveAt(departure, { isByArrival });
+  const { arriveBy: before } = trip;
+  trip.arriveBy = wanted;
+  const isShown = leaveAt(departure, { isByArrival: Boolean(wanted) });
+  if (!isShown) trip.arriveBy = before;
+  return isShown;
 }
 
 // The forecast for another departure of the trip, with the towns that are known.
@@ -502,15 +507,21 @@ function leaveAt(departure, { isByArrival = false, isUnderWay = false } = {}) {
   const forecasts = forecastsFor(departure);
   if (!forecasts) return false;
   Object.assign(trip, { forecasts, isByArrival, isUnderWay }, compareTimes(samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000, alertsFor: (then) => alertsFor(trip, then) }));
-  if (isUnderWay) trip.better = null;
+  // There is no other time to leave any more.
+  if (isUnderWay) Object.assign(trip, { better: null, isByArrival: false, arriveBy: null });
   setDeparture(departure);
   lastFound.departure = $('departure').value;
+  // Late since the route was chosen, or only since a stop was.
+  if (isByArrival || !trip.arriveBy) trip.isRouteLate = false;
+  $('route-status').textContent = trip.isRouteLate ? nameLate(trip.arriveBy, forecasts.at(-1)) : '';
   show(trip);
   const shown = trip;
   addTowns(shown, () => trip === shown && shown.forecasts === forecasts);
   return true;
 }
 
+const thisMinute = () => Math.floor(Date.now() / 60000) * 60;
+const hasStarted = (departure) => departure < Date.now() / 1000 - OLD;
 const ageOf = ({ fetched }) => Date.now() / 1000 - fetched;
 
 function showAge() {
@@ -548,7 +559,7 @@ function showUpdate({ places, fetched }, official) {
   const { places: oldPlaces, fetched: oldFetched, official: oldOfficial, forecasts: [{ arrival: departure }], isByArrival } = trip;
   Object.assign(trip, { places, fetched, official });
   // By now the drive may have begun, even more than a day ago.
-  const isUnderWay = departure < Date.now() / 1000 - OLD;
+  const isUnderWay = hasStarted(departure);
   let isShown;
   keepScroll(() => { isShown = leaveAt(departure, { isByArrival, isUnderWay }); });
   if (!isShown) Object.assign(trip, { places: oldPlaces, fetched: oldFetched, official: oldOfficial });
@@ -557,17 +568,21 @@ function showUpdate({ places, fetched }, official) {
 
 // Counts the time at the stops again. False if the forecast is too short for it.
 function countStops() {
-  const { departure, isByArrival, isUnderWay } = { ...trip, departure: trip.forecasts[0].arrival };
+  const departure = trip.forecasts[0].arrival;
+  const isUnderWay = trip.isUnderWay || hasStarted(departure);
+  const wanted = isUnderWay ? null : trip.arriveBy;
   const before = { ...trip };
   Object.assign(trip, timeTrip(trip));
-  const arrival = isByArrival ? leavingFor(trip.samples.at(-1).time) : null;
-  const isLate = arrival !== null && arrival < Date.now() / 1000 - 60;
-  if (!leaveAt(arrival === null || isLate ? departure : arrival, { isByArrival: isByArrival && !isLate, isUnderWay })) {
+  const [now, latest] = [thisMinute(), wanted ? leavingFor(wanted, trip, trip.samples.at(-1).time) : null];
+  // Who left on time a moment ago is not late.
+  const isLate = wanted && latest < now && latest < departure;
+  if (!leaveAt(wanted && latest >= now ? latest : departure, { isByArrival: Boolean(wanted) && !isLate, isUnderWay })) {
     Object.assign(trip, before);
     return false;
   }
+  if (wanted) $('arrive-by').value = wanted;
   $('arrival-status').textContent = '';
-  if (isLate) noteShare('With that stop, you would arrive later than you asked for.');
+  if (isLate && !trip.isRouteLate) noteShare('With your stops, you would arrive later than you asked for.');
   return true;
 }
 
@@ -588,17 +603,24 @@ function clockOf({ zone, offset }) {
   return (seconds) => offsetAt(zone, seconds, offset);
 }
 
-function leavingFor(duration) {
-  return departureFor($('arrive-by').value, clockOf(trip.forecasts.at(-1)), duration);
+// When to leave to be there at a time of the clock where the trip ends.
+function leavingFor(wanted, { forecasts }, duration) {
+  return departureFor(wanted, clockOf(forecasts.at(-1)), duration);
+}
+
+// True whether the road or a stop on it takes too long.
+function nameLate(wanted, last) {
+  return `On this route you would not arrive by ${formatTime({ arrival: Date.parse(`${wanted}Z`) / 1000, offset: 0 })}, but at about ${formatTime(last)}.`;
 }
 
 function arriveBy() {
   const last = trip.forecasts.at(-1);
-  const departure = leavingFor(last.time);
+  const wanted = $('arrive-by').value;
+  const departure = leavingFor(wanted, trip, last.time);
   if (departure === null) return;
-  const now = Math.floor(Date.now() / 60000) * 60;
+  const now = thisMinute();
   if (departure < now) $('arrival-status').textContent = `That is too soon. Leaving now gets you there at about ${formatTime({ arrival: now + last.time, offset: clockOf(last)(now + last.time) })}.`;
-  else if (!pick(departure, true)) $('arrival-status').textContent = 'There is no forecast that far ahead. Pick an earlier arrival.';
+  else if (!pick(departure, wanted)) $('arrival-status').textContent = 'There is no forecast that far ahead. Pick an earlier arrival.';
   else $('arrival-status').textContent = `Leave ${formatTime(trip.forecasts[0])} to arrive by then, without traffic.`;
 }
 
@@ -737,22 +759,35 @@ async function check(found, position, shared, saved) {
   try {
     const typed = new Date($('departure').value) / 1000;
     const isShared = opened?.link === $('link').value && opened.departure === $('departure').value;
-    const { departure, isUnderWay, isOld } = chooseDeparture(typed, isShared ? opened.leave : undefined, Date.now() / 1000);
+    // Another route is for the same drive, which may have started by now.
+    const known = found?.forecasts?.[0].arrival ?? (isShared ? opened.leave : undefined);
+    const chosen = chooseDeparture(typed, known, Date.now() / 1000);
+    const { isUnderWay, isOld } = chosen;
+    let { departure } = chosen;
     if (isOld) setDeparture(departure);
     const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared);
+    const timed = timeTrip({ stops, route });
+    // On another route, the time to arrive that was asked for stays, if it still can.
+    const wanted = isUnderWay || isOld ? null : found?.arriveBy;
+    const now = thisMinute();
+    const leaving = wanted ? leavingFor(wanted, found, timed.samples.at(-1).time) : null;
+    const isByArrival = leaving !== null && leaving >= now;
+    if (wanted) departure = isByArrival ? leaving : now;
+    if (found?.forecasts) setDeparture(departure);
     if (id === request) {
       lastFound = { link, stops, routes, route, mode, avoid, departure: $('departure').value };
       if (isUpdate) $('progress').textContent = 'Getting the forecast…';
       else say('Getting the forecast…');
     }
-    const timed = timeTrip({ stops, route });
     // Alerts keep to the driving times, since the stops can change.
     const [{ forecasts, places, fetched }, official] = await Promise.all([getForecasts(timed.samples, departure), getAlerts(route.points, samplePoints(route.points, route.duration))]);
     if (id !== request) return;
     say([isOld ? 'The trip was planned for more than a day ago, so this shows leaving now.' : '', mode === 'driving' ? '' : `The link is for ${mode}, but only driving is supported, so this shows the drive.`].join(' ').trim());
     // Another time to leave can miss an alert or meet one, so it takes both answers.
-    const { better, hoursCompared } = compareTimes(timed.samples, places, departure, { alertsFor: (then) => alertsFor({ official, ...timed }, then) });
-    trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isUnderWay, official };
+    const { better, hoursCompared } = compareTimes(timed.samples, places, departure, { isEarlier: isByArrival, notBefore: Date.now() / 1000, alertsFor: (then) => alertsFor({ official, ...timed }, then) });
+    trip = { link, stops, routes, route, mode, avoid, ...timed, places, forecasts, fetched, better: isUnderWay ? null : better, hoursCompared, isByArrival, arriveBy: wanted, isRouteLate: Boolean(wanted) && !isByArrival, isUnderWay, official };
+    if (wanted) $('arrive-by').value = wanted;
+    $('route-status').textContent = trip.isRouteLate ? nameLate(wanted, forecasts.at(-1)) : '';
     $('arrival-status').textContent = '';
     $('update-status').textContent = '';
     $('result').hidden = false;
@@ -1508,7 +1543,7 @@ function showTimes({ forecasts }) {
 }
 
 function show(shown) {
-  const { stops, routes, route, forecasts, road, pauses, better, hoursCompared, isUnderWay, isByArrival, isOffline } = shown;
+  const { stops, routes, route, forecasts, road, pauses, better, hoursCompared, isUnderWay, isByArrival, arriveBy: wanted, isOffline } = shown;
   const units = chosenUnits();
   const { lines } = linesOf(shown);
   $('rules-note').hidden = lines.length === 0;
@@ -1537,7 +1572,7 @@ function show(shown) {
     add($('leave-later'), 'span', '', nameBetter(worst, better, units, { alerts: alertsFor(shown, better.forecasts), alertsNow: alerts, isUnknown: shown.official.missing > 0 && shown.official.outside < forecasts.length }));
   }
   // What was asked for stays, though the drive can end a minute before it.
-  if (!isByArrival) $('arrive-by').value = toField(forecasts.at(-1));
+  if (!wanted) $('arrive-by').value = toField(forecasts.at(-1));
   $('open-times').hidden = isOffline;
   if (isOffline && !$('times-to-leave').hidden) showChoice(null);
   $('open-stops').hidden = isOffline;
