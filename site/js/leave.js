@@ -4,7 +4,7 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 const EVERY = 3 * HOUR;
 const MOST_DAYS = 7;
-const SLIDE_EVERY = HOUR / 2;
+export const SLIDE_EVERY = HOUR / 2;
 const SIGN_GAP = 14; // Percent of the slider that one sign takes.
 
 // Days of times to leave, by the clock at the start. `offsetAt(seconds)` is how

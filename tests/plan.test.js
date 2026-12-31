@@ -82,8 +82,34 @@ test('gives at most two windows of good times, the best one first', () => {
   assert.deepEqual(offers(answers, { isUnderWay: true }), []);
   assert.deepEqual(offers({ ...answers, official: { ...answers.official, isPending: true } }), []);
   // For a trip by its arrival, only what is not later. Else an earlier time counts too.
-  assert.deepEqual(offers(answers, { departure: NOON + 7 * HOUR, isByArrival: true }), [[3, 1, 3.5]]);
+  assert.deepEqual(offers(answers, { departure: NOON + 7 * HOUR, isByArrival: true }), [[3.5, 1, 3.5]]);
   assert.deepEqual(offers(roughIn([5, 48]), { departure: NOON + 6 * HOUR }), [[2.5, 0, 2.5]]);
+});
+
+test('offers no stretch of good times twice, and the best time of each', () => {
+  const answers = roughIn([-6, 2], [4, 6], [9, 10]);
+  for (let minutes = 0; minutes < 60; minutes += 5) {
+    const plan = frozen(planFor({ departure: NOON + minutes * 60 }));
+    const at = (departure) => driveOf({ ...plan, departure }, answers, NOON);
+    const times = Array.from({ length: 49 }, (_, i) => NOON + (i * HOUR) / 2).map((departure) => ({ departure, level: Math.max(...at(departure).forecasts.map(({ level }) => level)) }));
+    const offers = goodTimes(plan, answers, at(plan.departure), times);
+    assert.equal(offers.length, 2, `${minutes}`);
+    const [first, second] = offers;
+    assert.ok(first.cost <= second.cost);
+    const [a, b] = offers.map(({ departure, window }) => window ?? { from: departure, to: departure }).sort((one, other) => one.from - other.from);
+    assert.ok(b.from - a.to > HOUR / 2, `${minutes}`);
+    for (const { forecasts } of offers) assert.ok(forecasts.every(({ level }) => level === 0));
+  }
+});
+
+test('offers no good times that cost more in the dark than they are worth', () => {
+  // One rainy point on arrival, against two hours in the dark.
+  const answers = roughIn([2, 7], [12, 48]);
+  const plan = frozen(planFor());
+  const drive = driveOf(plan, answers, NOON);
+  assert.equal(drive.better, null);
+  const times = [0, 7, 7.5, 8].map((hours) => ({ departure: NOON + hours * HOUR, level: hours ? 0 : 1 }));
+  assert.deepEqual(goodTimes(plan, answers, drive, times), []);
 });
 
 test('suggests no other time before the alerts are known, or once the drive has begun', () => {

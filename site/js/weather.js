@@ -60,17 +60,30 @@ export function compareTimes(samples, places, departure, { isEarlier = false, no
   return { better: best.hours ? best : null, hoursCompared };
 }
 
-// The best of some other times to leave, by the same measure.
-export function bestOf(samples, places, departure, others, alertsFor) {
-  const { judge } = judgeFrom(samples, places, departure, alertsFor);
-  return others.map(judge).reduce((best, found) => (found.cost < best.cost ? found : best));
+// The best time to leave in each of some lists of them, by the same measure. Null for a
+// list where none beats this departure.
+export function bestIn(lists, samples, places, departure, alertsFor = () => []) {
+  if (!lists.length) return [];
+  const { judge, riskNow, waitCost } = judgeFrom(samples, places, departure, alertsFor);
+  return lists.map((times) => {
+    let best = null;
+    for (const other of [...times].sort((a, b) => waitCost(a) - waitCost(b))) {
+      // Every other one costs at least the wait for it.
+      if (best && waitCost(other) >= best.cost) break;
+      const found = judge(other);
+      if (found?.risk < riskNow && found.cost < (best?.cost ?? Infinity)) best = found;
+    }
+    return best;
+  });
 }
 
 // What another departure than this one costs. Null without a forecast.
 function judgeFrom(samples, places, departure, alertsFor) {
   const now = forecastsAt(samples, places, departure);
   const darkNow = hoursInDark(now);
+  const waitCost = (other) => Math.abs(other - departure) / HOUR / HOURS_PER_POINT;
   return {
+    waitCost,
     riskNow: totalRisk(now, alertsFor(now)),
     judge(other) {
       const forecasts = forecastsAt(samples, places, other);
@@ -78,7 +91,7 @@ function judgeFrom(samples, places, departure, alertsFor) {
       const dark = hoursInDark(forecasts);
       const moreDark = Math.max(0, dark - darkNow);
       const risk = totalRisk(forecasts, alertsFor(forecasts)) + moreDark * DARK_HOUR;
-      return { departure: other, forecasts, dark, moreDark, risk, cost: risk + Math.abs(other - departure) / HOUR / HOURS_PER_POINT };
+      return { departure: other, forecasts, dark, moreDark, risk, cost: risk + waitCost(other) };
     },
   };
 }
