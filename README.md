@@ -20,13 +20,16 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 
 **At the top:**
 
-- the worst weather on the drive, and when and where you meet it. Tap it to go there
+- the worst weather or official alert on the drive, and when and where you meet it. Tap
+  it to go there
 - the whole drive in one small picture, on a phone, with the answer pointing at its
   place in it. Tap any part to go there
-- a slider with how rough the drive is for each time to leave in the next 24 hours
+- a slider with how rough the drive is for each time to leave in the next 24 hours, or on
+  the day that you chose
 - the gravest official alert. Tap it to go to its place on the road
 - up to two good times to leave, as windows such as “between Mon 1:00 PM and 2:30 PM”,
-  with the best time in each and what it costs, such as arriving after dark
+  with the best time in each and what it costs, such as more driving in the dark. They
+  take official alerts into account, and name one that you would still meet
 - how old the forecast is. After an hour you can update it
 - the route on a map, with the weather along it. On a computer it stays beside the
   road. On a phone, tap it or **Map** for the large one
@@ -50,8 +53,8 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 
 - **Compare times or set arrival.** See a table with a departure every three hours
   over the next week, or say when you need to arrive and get the time to leave. Your trip
-  stays in sight above the table, and one tap brings the first time back. Days that are
-  too far ahead for official alerts are marked as less certain.
+  stays in sight above the table, and one tap brings the first time back. Times more
+  than three days ahead are too early for official alerts, and are marked as less certain.
 - **Compare routes** if Google Maps shows a different one. The routes that you looked at
   keep their worst weather in the list. An arrival that you set stays when you change
   the route. Links that avoid tolls or highways are followed where possible.
@@ -61,8 +64,9 @@ On a phone, you can add it to the Home Screen from the browser's menu.
   you stay. Everything after a stop moves along. Beside the stop, the page says how much
   longer the trip takes, when you arrive and any new warning, with **Undo**. Then open the trip with
   its stops in Google Maps. Tap a Waffle House on the map to copy its address.
-- **Save a trip** on your device, up to ten. It opens with one tap, also without a signal,
-  with its last forecast, and says what changed for it since you last looked.
+- **Save a trip** on your device. It opens with one tap, also without a signal, with its
+  last forecast, and says if the weather or the alerts for it got better or worse. It keeps
+  ten trips, and asks before a new one replaces the oldest.
 - **Share a trip** as a link. Anyone who has the link can see the places and
   times in it, and your position if you started from it.
 - **Edit the trip**: the link, the start time or the units.
@@ -76,8 +80,9 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 - Times leave out traffic, and the road can differ from the one Google picked.
 - Times are local to each place. The page names the time zone where it differs from yours
   or changes on the way.
-- A number that the forecast does not have is left out, and never counts as fine. If alerts
-  cannot be checked, the page says so.
+- A number that the forecast does not have is left out. Where the weather looks fine
+  without the wind gusts or the visibility, the road says that they are not known.
+- While official alerts are still being checked, or cannot be, the page says so.
 - The forecast reaches about two weeks ahead.
 - Every trip is treated as a drive, also when the link is for walking or transit.
 - A link can hold at most 20 places.
