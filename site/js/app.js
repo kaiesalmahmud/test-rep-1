@@ -971,7 +971,8 @@ function focusTime(departure) {
 // Checks the link in the form, or a route that was already found. `position` is
 // the viewer's own, for a link that starts from “Your location”. `shared` is
 // what a shared link says about the trip, and `saved` the copy on this device.
-async function check(found, position, shared, saved, isUpdate = Boolean(found)) {
+// `submitted` is the link that was asked about, since the form can change meanwhile.
+async function check(found, position, shared, saved, isUpdate = Boolean(found), submitted = routeLink()) {
   const id = ++request;
   const errand = new AbortController();
   waffleRequest += 1;
@@ -989,7 +990,6 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
   if (map) resizeMap(false);
   // The same trip stays in place, out of use, until its new forecast is in.
   const used = document.activeElement;
-  const submitted = routeLink();
   isUpdate &&= !$('result').hidden;
   if (!isUpdate) hideResult();
   else held = trip ?? held;
@@ -1011,7 +1011,7 @@ async function check(found, position, shared, saved, isUpdate = Boolean(found)) 
     const { isUnderWay, isOld } = chosen;
     let { departure } = chosen;
     if (isOld && !isUpdate) setDeparture(departure);
-    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, position, shared, askFor(errand), isOpened && opened.isShared);
+    const { link, stops, routes, route, mode, avoid } = found ?? await findRoutes(say, submitted, position, shared, askFor(errand), isOpened && opened.isShared);
     if (id !== request) return;
     const kinds = chosenKinds();
     // On another route, the time to arrive that was asked for stays, if it still can.
@@ -1208,7 +1208,7 @@ function usePosition() {
   $('status').textContent = 'Finding your position…';
   $('status').classList.remove('error');
   // The other side of the form may be open by the time of the answer.
-  const isFromTowns = startsHere();
+  const [link, isFromTowns] = [routeLink(), startsHere()];
   const explain = () => {
     $('status').textContent = `Your position is not available. ${isFromTowns ? 'Type a town in “From” instead.' : 'In Google Maps, type a place instead of “Your location” as the start, then copy the link again.'}`;
     $('status').classList.add('error');
@@ -1225,15 +1225,14 @@ function usePosition() {
   const unlessReplaced = (action) => (answer) => id === request && action(answer);
   navigator.geolocation.getCurrentPosition(
     // A trip on show stays until there is one from here.
-    unlessReplaced(({ coords }) => check(null, { lat: coords.latitude, lon: coords.longitude }, undefined, undefined, true)),
+    unlessReplaced(({ coords }) => check(null, { lat: coords.latitude, lon: coords.longitude }, undefined, undefined, true, link)),
     unlessReplaced(explain),
     { timeout: 15000, maximumAge: 300000 },
   );
 }
 
-async function findRoutes(say, position, shared, ask, isStartShared) {
+async function findRoutes(say, link, position, shared, ask, isStartShared) {
   say('Finding the route…');
-  const link = routeLink();
   const { stops: named, mode, avoid } = parseDirectionsLink(await expandLink(link, ask), position);
   // Google can put the place where a link was made into it, but one that was chosen since
   // comes first.

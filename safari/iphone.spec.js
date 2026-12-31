@@ -362,6 +362,8 @@ test('starts from the own position when that is picked, and asks for it only wit
   await page.getByRole('tab', { name: 'Set destination' }).tap();
   await expect(page.locator('#status')).toHaveText('Your position is not available. Type a town in “From” instead.');
   await show.tap();
+  // Nor does the other side take the place of the trip that was asked for.
+  await page.getByRole('tab', { name: 'Paste route' }).tap();
   await page.evaluate(() => window.found({ coords: { latitude: 38.5, longitude: -99 } }));
   await expectRain(page);
   await expect(page.locator('#places')).toHaveText('Your location to Asheville');
