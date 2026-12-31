@@ -62,6 +62,7 @@ let request = 0;
 let updating = null;
 let waffleRequest = 0;
 let scenicRequest = 0;
+let shareRequest = 0;
 let isPasting = false;
 // The times on the slider, and the timer that ends a move of it.
 let slides = [];
@@ -146,6 +147,7 @@ $('replace-saved').addEventListener('click', () => {
 for (const type of ['focus', 'click']) $('share-link').addEventListener(type, ({ target }) => target.select());
 $('close-link').addEventListener('click', () => {
   clearShare();
+  // Safari does not focus a button that is tapped.
   $('share').focus({ preventScroll: true });
 });
 $('try-again').addEventListener('click', () => takeRoute(failedRoute));
@@ -576,23 +578,30 @@ async function share() {
   // “Your location” would be that of the reader.
   const title = isOwnStart(start) ? `Weather on the drive to ${end}` : `Weather from ${nameStop(start)} to ${end}`;
   const warning = 'Anyone who has it can see the places in your trip.';
+  let id = shareRequest;
   // Phones have a share menu worth using. Elsewhere, copying is quicker.
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     noteShare(warning.replace('it', 'the link'));
+    id = shareRequest;
     try {
       await navigator.share({ title, url });
       return;
     } catch (error) {
       // Closing the menu is a choice, not a problem.
-      if (error.name === 'AbortError') return;
+      if (error.name === 'AbortError' || id !== shareRequest) return;
     }
   }
-  if (await copy(url)) {
+  const isCopied = await copy(url);
+  // Something else was said here in the meantime, or the trip was left.
+  if (id !== shareRequest) return;
+  if (isCopied) {
     noteShare(`Link copied. ${warning}`);
     return;
   }
   // Stays until it is closed, unlike a note.
   clearShare();
+  // On a small phone the bar would cover too much of the page with both.
+  showStopKinds(false);
   $('share-status').textContent = `Copy this link. ${warning}`;
   $('by-hand').hidden = false;
   $('share-link').value = url;
@@ -600,6 +609,8 @@ async function share() {
 }
 
 function clearShare() {
+  shareRequest += 1;
+  if ($('by-hand').contains(document.activeElement)) $('share').focus({ preventScroll: true });
   $('share-status').textContent = '';
   $('share-anyway').hidden = true;
   $('replace-saved').hidden = true;
