@@ -125,3 +125,9 @@ test('ships a list of places the page can read', async () => {
   const zion = places.filter(({ name }) => name === 'Zion National Park');
   assert.ok(zion.some(({ lat }) => lat > 37.4) && zion.some(({ lat }) => lat < 37.3));
 });
+
+test('keeps a place that was just taken off, whatever is known of its detour', () => {
+  const places = [measured('Off', 100000, null), measured('Fine', 300000, 5), { ...measured('Open', 500000, 5), detour: undefined }];
+  assert.deepEqual(shown(places), []);
+  assert.deepEqual(names(pickScenic(places, day, ({ name }) => name === 'Off').map(({ place: found }) => found)), ['Off']);
+});

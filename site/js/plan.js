@@ -62,6 +62,25 @@ export function goodTimes(plan, { places, official }, { better, forecasts, sampl
   return offers.sort((a, b) => a.cost - b.cost).slice(0, 2);
 }
 
+// What a change at a stop does to the trip: how many seconds longer it takes, whether it
+// leaves at another time, how late it gets there, and what is new to beware of, which is
+// an official alert or else the worst point.
+export function stopImpact(before, after, official) {
+  const alertsOf = ({ drive }) => alertsFor({ official, pauses: drive.pauses }, drive.forecasts);
+  const durationOf = ({ drive }) => drive.samples.at(-1).time;
+  const known = alertsOf(before);
+  const alerts = alertsOf(after);
+  const { arriveBy, isByArrival, departure } = after.plan;
+  const [was, is] = [gravestOf(before.drive.forecasts, []), gravestOf(after.drive.forecasts, [])];
+  return {
+    longer: durationOf(after) - durationOf(before),
+    isMoved: departure !== before.plan.departure,
+    late: arriveBy && !isByArrival ? Math.max(departure - leavingFor(arriveBy, after.drive.forecasts, durationOf(after)), 0) : 0,
+    alert: alerts.find(({ event, level }) => !known.some((other) => other.event === event && other.level >= level)) ?? null,
+    worst: is.level > was.level ? is.worst : null,
+  };
+}
+
 // The alerts met on the drive, for this or another departure.
 export function alertsFor({ official, pauses }, forecasts) {
   const alerts = official.alerts.map(({ stretches, ...alert }) => ({ ...alert, stretches: stretches.flatMap((stretch) => shiftStretch(stretch, pauses)) }));

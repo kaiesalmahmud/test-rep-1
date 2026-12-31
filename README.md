@@ -50,7 +50,7 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 - **Start from where you are.** A link that starts from “Your location”, or a link to
   one place, can use your current position.
 - **Plan stops.** Tap Stops to show places, tick the ones to stop at, and set how long
-  you stay. Everything after a stop moves along. Then open the trip with its stops
+  you stay. Everything after a stop moves along, and beside it the page says what it changes, with Undo. Then open the trip with its stops
   in Google Maps. Tap a Waffle House on the map to copy its address.
 - **Save a trip** on your device. It opens with one tap, also without a signal, with
   its last forecast.

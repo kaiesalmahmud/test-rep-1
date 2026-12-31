@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chosenOn, timeDrive, driveOf, alertsFor, leavingFor, leaveAt, countStops, goodTimes } from '../site/js/plan.js';
+import { chosenOn, timeDrive, driveOf, alertsFor, leavingFor, leaveAt, countStops, goodTimes, stopImpact } from '../site/js/plan.js';
 
 const HOUR = 3600;
 const NOON = Date.parse('2027-01-11T18:00:00Z') / 1000; // 12 PM in Chicago.
@@ -171,4 +171,34 @@ test('leaves earlier for a stop to arrive on time, but not before now', () => {
   // Once under way, the drive only gets longer.
   const begun = countStops(plan, before, NOON + 4 * HOUR, true);
   assert.deepEqual([begun.plan.departure, begun.plan.arriveBy, begun.isLate], [plan.departure, null, false]);
+});
+
+test('tells what a stop changes', () => {
+  const alert = { event: 'Winter Storm Warning', level: 2, start: NOON + 3.25 * HOUR, end: NOON + 6 * HOUR, stretches: [{ from: { time: 1.5 * HOUR, distance: 150000 }, to: { time: 2 * HOUR, distance: 200000 } }] };
+  const tripFor = (plan, answers) => ({ plan, drive: driveOf(plan, answers, NOON) });
+  const calm = answersFor();
+  const before = frozen(tripFor(planFor(), calm));
+  assert.deepEqual(stopImpact(before, before, calm.official), { longer: 0, isMoved: false, late: 0, alert: null, worst: null });
+  // An hour there meets an alert that starts more than an hour after the arrival before.
+  const official = { alerts: [alert], missing: 0, outside: 0, isPending: false };
+  const after = frozen(tripFor(planFor({ chosen: true }), calm));
+  const met = stopImpact(before, after, official);
+  assert.equal(met.longer, HOUR);
+  assert.equal(met.alert.event, 'Winter Storm Warning');
+  // Taking the stop out again has nothing new.
+  assert.deepEqual(stopImpact(after, before, official), { longer: -HOUR, isMoved: false, late: 0, alert: null, worst: null });
+  // Arriving by 2 PM is an hour out of reach.
+  assert.equal(stopImpact(before, tripFor(planFor({ chosen: true, arriveBy: '2027-01-11T14:00' }), calm), calm.official).late, HOUR);
+  // To arrive by 4 PM, it can leave an hour earlier instead.
+  const wanted = { arriveBy: '2027-01-11T16:00', isByArrival: true };
+  const moved = stopImpact(tripFor(planFor({ ...wanted, departure: NOON + 2 * HOUR }), calm), tripFor(planFor({ ...wanted, chosen: true, departure: NOON + HOUR }), calm), calm.official);
+  assert.deepEqual([moved.longer, moved.isMoved, moved.late], [HOUR, true, 0]);
+  // The same alert is news again where it is graver.
+  const milder = { ...official, alerts: [{ ...alert, level: 1, start: NOON }, alert] };
+  assert.equal(stopImpact(before, after, milder).alert.level, 2);
+  // Rain that starts at 3 PM.
+  const wet = answersFor();
+  for (const place of wet.places) place.hourly = { ...place.hourly, weather_code: place.hourly.time.map((time) => (time >= NOON + 3 * HOUR ? 63 : 1)) };
+  const { worst } = stopImpact(tripFor(planFor(), wet), tripFor(planFor({ chosen: true }), wet), wet.official);
+  assert.equal(worst.arrival, NOON + 3 * HOUR);
 });
