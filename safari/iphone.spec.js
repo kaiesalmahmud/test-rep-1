@@ -2178,6 +2178,60 @@ for (const width of [null, 196, 768, 1100]) {
   });
 }
 
+test('plans a whole trip with the keyboard alone on a computer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const goTo = async (target, key = 'Tab') => {
+    await expect(target).toBeVisible();
+    for (let i = 0; i < 120; i++) {
+      if (await target.evaluateAll(([element]) => element === document.activeElement)) break;
+      await page.keyboard.press(key);
+    }
+    await expect(target).toBeFocused();
+    // What has the focus is on the screen, with a ring around it.
+    await expect(target).toBeInViewport();
+    expect(await target.evaluate((element) => [element, element.parentElement].some((shown) => getComputedStyle(shown).outlineStyle !== 'none'))).toBe(true);
+  };
+  const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
+  await goTo(button('Type a link'));
+  await page.keyboard.press('Enter');
+  await goTo(page.getByLabel('Google Maps directions link'));
+  await page.keyboard.type(FULL_LINK);
+  await page.keyboard.press('Enter');
+  await expectRain(page);
+  // To the rain on the road, and back to the controls.
+  await goTo(button('Go to it on the road: Rain near Hillsboro'));
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#road > .weather:focus')).toContainText('100 mi');
+  await goTo(page.getByRole('slider', { name: 'When to leave' }), 'Shift+Tab');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#leave')).toContainText('9:30 AM');
+  // Once the slider has rested, the week is there to stay.
+  await expect(page.locator('#advice')).not.toBeEmpty();
+  await goTo(button('Other times'));
+  await page.keyboard.press('Enter');
+  await goTo(button(/^Leave Mon\s12:00\sPM/));
+  await page.keyboard.press('Space');
+  await expect(page.locator('#leave')).toContainText('12:00 PM');
+  await goTo(button('Stops'));
+  await page.keyboard.press('Enter');
+  await goTo(page.getByRole('switch', { name: /^Waffle Houses/ }));
+  await page.keyboard.press('Space');
+  await goTo(page.getByRole('checkbox', { name: /Waffle House, Midway/ }));
+  await page.keyboard.press('Space');
+  await expect(page.locator('#stop-plan')).toBeVisible();
+  await goTo(button('Save'), 'Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(button('Saved')).toBeFocused();
+  await goTo(button('Full screen'));
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#map')).toHaveClass(/full/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#map')).not.toHaveClass(/full/);
+  await goTo(button('New trip'), 'Shift+Tab');
+  await page.keyboard.press('Enter');
+  await goTo(page.locator('#saved-list .open'));
+});
+
 test('names where the arrow beside the answer goes, and says the drive only once', async ({ page }) => {
   await showTrip(page);
   const arrow = page.getByRole('button', { name: 'Go to it on the road: Rain near Hillsboro' });

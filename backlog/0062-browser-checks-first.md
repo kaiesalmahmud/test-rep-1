@@ -1,6 +1,6 @@
 ---
 title: Publish only after the browser tests pass
-status: ready
+status: done
 owner: claude
 depends: 0055
 ---
@@ -13,9 +13,9 @@ Priority: High. Covers E07 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] Publishing waits for the browser tests
-- [ ] A test that needed a second try is listed, and looked at before a release
-- [ ] A test goes through a trip with the keyboard on a computer, and one has doubled text on a phone
+- [x] Publishing waits for the browser tests
+- [x] A test that needed a second try is listed, and looked at before a release
+- [x] A test goes through a trip with the keyboard on a computer, and one has doubled text on a phone
 
 ## How to check
 

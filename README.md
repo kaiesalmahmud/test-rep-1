@@ -118,7 +118,8 @@ npx playwright install webkit
 npm run test:safari
 ```
 
-GitHub also runs them on every push.
+GitHub also runs them on every push. A test that passes only on its second try is
+listed as flaky, and fails the `safari` job of a branch. Look at it before you merge.
 
 This is not Safari on a real iPhone. The tests cannot catch problems with what iOS
 adds: the question before pasting, the share menu, the date picker, the keyboard and
@@ -127,8 +128,8 @@ tell that a real service has changed. Try those on an iPhone.
 
 ## Publishing
 
-Every change merged to `main` is published to GitHub Pages once the `check` job
-passes. It does not wait for the Safari tests.
+Every change merged to `main` is published to GitHub Pages once the `check`
+and `safari` jobs pass. If one of them fails, the site stays as it was.
 
 ## Publish the short link helper
 
