@@ -1,6 +1,6 @@
 ---
 title: Say how to get the right link
-status: ready
+status: done
 owner: claude
 depends:
 ---
@@ -13,10 +13,10 @@ Priority: Medium. Covers F15 of the [review roadmap](../docs/ROADMAP.md).
 
 ## Acceptance criteria
 
-- [ ] The message starts with what to do: in Google Maps, open Directions, then Share, then Copy link
-- [ ] It names the short link as one that works
-- [ ] It is tied to the field, and the field gets the focus
-- [ ] The time to leave that was chosen stays
+- [x] The message starts with what to do: in Google Maps, open Directions, then Share, then Copy link
+- [x] It names the short link as one that works
+- [x] It is tied to the field, and the field gets the focus
+- [x] The time to leave that was chosen stays
 
 ## How to check
 

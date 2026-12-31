@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { expandShortLink } from '../site/js/short-link.js';
-import { LinkError } from '../site/js/link.js';
+import { expandShortLink, LookupError } from '../site/js/short-link.js';
 
 const helper = 'https://helper.example/';
 const full = 'https://www.google.com/maps/dir/Austin/Waco/';
@@ -36,6 +35,6 @@ test('explains what to do when the helper fails', async () => {
     async () => ({ ok: true, text: async () => { throw new TypeError('cut off'); } }),
   ];
   for (const fetchFn of failures) {
-    await assert.rejects(expandShortLink('https://maps.app.goo.gl/abc', helper, fetchFn), (error) => error instanceof LinkError && /copy the full address/.test(error.message));
+    await assert.rejects(expandShortLink('https://maps.app.goo.gl/abc', helper, fetchFn), (error) => error instanceof LookupError && /^Try the short link again.*copy the full address/.test(error.message));
   }
 });
