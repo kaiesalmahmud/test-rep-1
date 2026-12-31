@@ -16,13 +16,16 @@ export function weatherStretches(forecasts) {
 // The same weather, by day or by night, with the same dangers and the same gaps. The temperature may
 // differ, since the row can give a range.
 function isSame(a, b) {
-  const traits = ({ label, icon, level, gusts = 0, sideGusts = 0, visibility = Infinity, newSnow = 0, unknown }) => [label, icon, level, gusts >= WINDY, sideGusts >= SIDE, visibility < POOR_VIEW, newSnow >= SNOWY, unknown].join();
+  const traits = ({ label, icon, level, gusts = 0, sideGusts = 0, visibility = Infinity, newSnow = 0, unknown }) => [label, icon, level, gusts >= WINDY, sideGusts >= SIDE, visibility < POOR_VIEW, newSnow >= SNOWY, level === 0 && unknown].join();
   return traits(a) === traits(b);
 }
 
-// One forecast for all of them, with the worst value of each kind.
+// One forecast for all of them, with the worst value of each kind, or null if none is known.
 export function worstValues(points) {
-  const most = (name) => Math.max(...points.map((point) => point[name] ?? 0));
+  const most = (name) => {
+    const known = points.map((point) => point[name]).filter(Number.isFinite);
+    return known.length ? Math.max(...known) : null;
+  };
   return {
     ...points[0],
     rainChance: most('rainChance'),

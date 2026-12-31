@@ -487,6 +487,15 @@ test('leaves out a temperature that is missing, instead of showing 32°F', async
   await expect(page.locator('#result')).not.toContainText('32°F');
 });
 
+test('names the gusts alone where the wind is missing', async ({ page, context }) => {
+  await changeForecast(context, { wind_speed_10m: null, wind_gusts_10m: 45 });
+  await showTrip(page);
+  const row = page.locator('#road > .weather').first();
+  await row.locator('summary').tap();
+  await expect(row).toContainText('chance of rain or snow, gusts 28 mph');
+  await expect(row).not.toContainText(/at worst|wind 0/i);
+});
+
 test('shows a real 0°C in both units', async ({ page, context }) => {
   await changeForecast(context, { temperature_2m: 0 });
   await showTrip(page);

@@ -12,10 +12,22 @@ test('joins the same weather, but never the start or the arrival', () => {
 });
 
 test('starts a new row for other weather, nightfall, another level or a new danger', () => {
-  for (const change of [{ label: 'Drizzle' }, { icon: 'moon' }, { level: 2 }, { gusts: 60 }, { sideGusts: 50 }, { visibility: 1000 }, { newSnow: 1 }, { unknown: ['visibility'] }]) {
+  for (const change of [{ label: 'Drizzle' }, { icon: 'moon' }, { level: 2 }, { gusts: 60 }, { sideGusts: 50 }, { visibility: 1000 }, { newSnow: 1 }]) {
     assert.deepEqual(sizes([point(1), point(1), point(1, change), point(1), point(1)]), [1, 1, 1, 1, 1], JSON.stringify(change));
   }
   assert.deepEqual(sizes([point(1), point(1), point(9, { gusts: 40 }), point(1)]), [1, 2, 1]);
+});
+
+test('splits at what is not known only where the row says so', () => {
+  const across = (level) => sizes([{}, {}, { unknown: ['gusts'] }, {}].map((change) => point(1, { level, unknown: [], ...change })));
+  assert.deepEqual(across(0), [1, 1, 1, 1]);
+  assert.deepEqual(across(1), [1, 2, 1]);
+});
+
+test('keeps a value that is missing everywhere apart from zero', () => {
+  assert.equal(worstValues([point(1, { wind: null })]).wind, null);
+  assert.equal(worstValues([point(1, { wind: null }), point(1, { wind: 12 })]).wind, 12);
+  assert.equal(worstValues([point(1, { wind: 0 })]).wind, 0);
 });
 
 test('gives the worst values and the range of temperatures', () => {
