@@ -2506,7 +2506,22 @@ for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled te
     await page.getByRole('button', { name: 'Show weather', exact: true }).tap();
     await expect(page.locator('#verdict')).toHaveText(/^Rain/);
     const slider = page.getByRole('slider', { name: 'When to leave' });
-    for (const start of ['the top of the page', 'the slider']) {
+    // The suggestion, another alert and the map may all leave the panel while it moves.
+    for (const start of ['the top of the page', 'the slider', 'a full panel', 'a panel without a map']) {
+      await slider.evaluate((input) => {
+        input.value = 0;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await page.waitForTimeout(400); // Until the slider has rested.
+      if (start.includes('panel')) {
+        await page.evaluate((isFull) => {
+          for (const id of ['alert-first', 'leave-later']) document.getElementById(id).hidden = !isFull;
+          document.getElementById('leave-later').textContent = 'Leave at another time instead, with less rough weather on the way '.repeat(3);
+          document.getElementById('map-space').hidden = !isFull;
+        }, start === 'a full panel');
+      }
+      // On a computer, this gives back the room of the move before.
+      if (width >= 960) await page.evaluate(() => { dispatchEvent(new Event('resize')); });
       if (start === 'the slider') await slider.evaluate((input) => input.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const { by, words } = await slider.evaluate(async (input) => {
         const top = () => input.getBoundingClientRect().top;
@@ -2526,7 +2541,6 @@ for (const [name, width, height] of [['on a phone', 320, 568], ['with doubled te
       });
       expect(words[0].length).toBeGreaterThan(words[1].length);
       for (const moved of by) expect(Math.abs(moved), `from ${start}: ${by}`).toBeLessThanOrEqual(1);
-      await page.waitForTimeout(400); // Until the slider has rested.
     }
   });
 }

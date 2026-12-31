@@ -851,20 +851,23 @@ function slide() {
 function keepSlider(change) {
   const top = () => $('slider').getBoundingClientRect().top;
   const before = top();
-  // The map on a computer would give up its room instead of letting the panel scroll.
+  // The map on a computer would give and take room instead of letting the panel scroll.
+  $('map-space').style.flex = isWide.matches ? 'none' : '';
   for (const id of ['sign', 'answer', ...(isWide.matches ? ['map-space'] : [])]) $(id).style.minHeight = `${$(id).getBoundingClientRect().height}px`;
   change();
   const scroll = () => (isWide.matches ? $('panel') : window).scrollBy({ top: top() - before, behavior: 'instant' });
   scroll();
-  // The panel can be too short to scroll that far. The first room may only fill it.
-  for (let i = 0; i < 2 && isWide.matches && top() - before >= 1; i++) {
-    $('panel').style.paddingBottom = `${parseFloat(getComputedStyle($('panel')).paddingBottom) + top() - before}px`;
-    scroll();
-  }
+  const rest = top() - before;
+  if (!isWide.matches || rest < 1) return;
+  // The panel is too short to scroll that far. The room below its last part counts too.
+  const last = [...$('panel').children].findLast((part) => part.offsetHeight);
+  $('panel').style.paddingBottom = `${Math.max($('panel').getBoundingClientRect().bottom - last.getBoundingClientRect().bottom, 0) + rest}px`;
+  scroll();
 }
 
 function dropRoom() {
   for (const id of ['sign', 'answer', 'map-space']) $(id).style.minHeight = '';
+  $('map-space').style.flex = '';
   $('panel').style.paddingBottom = '';
 }
 
