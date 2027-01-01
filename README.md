@@ -11,7 +11,7 @@ It is free, and has no accounts, ads or visitor tracking.
   <img src="docs/screenshots/road.webp" width="32%" alt="The same drive as a road, with the weather at each time and mile: partly cloudy in Denver, then heavy snow and an official alert in the mountains">
 </p>
 
-<sub>The route in these pictures is real. The weather is made up.</sub>
+<sub>The drive from Denver to Moab is a real route. The weather in the pictures is made up.</sub>
 
 ## How to use it
 
@@ -62,7 +62,7 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 
 ## What you can do
 
-<img src="docs/screenshots/compare-times.webp" align="right" width="280" alt="Times to leave over the next week on a phone: a box for every three hours, marked fine, take care or hazardous, and a field to arrive by a certain time">
+<img src="docs/screenshots/compare-times.webp" align="right" width="280" alt="Times to leave over the next week on a phone: a box for every three hours, marked no rough weather, take care or hazardous, with dashed boxes more than three days ahead, and a field to arrive by a certain time">
 
 - **Compare times or set arrival.** See a table with a departure every three hours
   over the next week, or say when you need to arrive and get the time to leave. Your trip
