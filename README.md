@@ -1,11 +1,17 @@
 # Weathermile
 
-Paste a Google Maps directions link or select two towns, and see the weather along the drive, at the
-time you would reach each part of it: <https://weathermile.com/>
+Paste a Google Maps directions link or select two towns, and see the weather along the
+drive, at the time you would reach each part of it: <https://weathermile.com/>
 
 It is free, and has no accounts, ads or visitor tracking.
 
-<img src="docs/weathermile.png" alt="A drive from Nashville to Asheville with made-up weather, on a phone: a green road sign with the trip, a red card about heavy snow that points at its place in a small picture of the whole drive, a slider for the time to leave, a winter storm warning, a better time to leave, and the start of the road with the weather at each time and mile" width="320">
+<p>
+  <img src="docs/screenshots/first-page.webp" width="32%" alt="The first page on a phone: a field for a Google Maps link, a tab to select towns, the time to leave, three sample trips as road signs, and a road into a sunrise">
+  <img src="docs/screenshots/trip.webp" width="32%" alt="A drive from Denver to Moab: a green road sign with the trip, a red card about heavy snow that points at its place in a small picture of the whole drive, a slider for the time to leave, a winter weather advisory, and a better time to leave">
+  <img src="docs/screenshots/road.webp" width="32%" alt="The same drive as a road, with the weather at each time and mile: partly cloudy in Denver, then heavy snow and an official alert in the mountains">
+</p>
+
+<sub>The drive from Denver to Moab is a real route. The weather in the pictures is made up.</sub>
 
 ## How to use it
 
@@ -18,6 +24,8 @@ It is free, and has no accounts, ads or visitor tracking.
 On a phone, you can add it to the Home Screen from the browser's menu.
 
 ## What it shows
+
+<img src="docs/screenshots/computer.webp" alt="The same drive on a computer: the trip and its warnings on the left, the road with the weather in the middle, and a map with the route in red where it snows on the right">
 
 **At the top:**
 
@@ -54,6 +62,8 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 
 ## What you can do
 
+<img src="docs/screenshots/compare-times.webp" align="right" width="280" alt="Times to leave over the next week on a phone: a box for every three hours, marked no rough weather, take care or hazardous, with dashed boxes more than three days ahead, and a field to arrive by a certain time">
+
 - **Compare times or set arrival.** See a table with a departure every three hours
   over the next week, or say when you need to arrive and get the time to leave. Your trip
   stays in sight above the table, and one tap brings the first time back. Times more
@@ -77,6 +87,8 @@ On a phone, you can add it to the Home Screen from the browser's menu.
 - **Edit the trip**: the link, the start time or the units.
 - **Start over** with New trip. The first page keeps a way back to the trip you left.
 - **Try a sample trip** from the first page, with the weather of the moment.
+
+<br clear="all">
 
 ## What to keep in mind
 
